@@ -5,7 +5,7 @@ use winit::dpi::PhysicalSize;
 
 use crate::bench::IdTranslator;
 use crate::canvas::{Layout, Pane};
-use crate::conversation::{Conversation, Edit, Intent, Tints, tint};
+use crate::conversation::{Colours, Conversation, Edit, Intent, tint};
 
 pub(super) const WINDOW: PhysicalSize<u32> = PhysicalSize::new(2_000, 1_400);
 const FRAME: Duration = Duration::from_millis(16);
@@ -29,7 +29,6 @@ pub struct TintBench {
 }
 
 const SESSION_COLOUR: [u8; 3] = [0xa9, 0x70, 0xff];
-const STOPPED: &str = "stopped";
 
 /// A reply that keeps growing, piece by piece, in a conversation.
 pub struct ReplyBench {
@@ -137,12 +136,11 @@ impl TintBench {
     #[must_use]
     pub fn tint(&self) -> usize {
         let mut panes = self.panes.clone();
-        let tints = Tints {
+        let colours = Colours {
             tool: Some(SESSION_COLOUR),
             states: true,
-            stopped: STOPPED,
         };
-        tint(&mut panes, &tints);
+        tint(&mut panes, colours);
         pieces(&panes)
     }
 

@@ -11,6 +11,7 @@ const ENTER_HEIGHT_SHARE: f32 = 0.8;
 pub(crate) enum Fine {
     Opens,
     Enter,
+    Create,
 }
 
 impl Fine {
@@ -21,8 +22,12 @@ impl Fine {
         color: Paint,
     ) -> Vec<Rectangle> {
         let side = layout.scaled(SIDE).max(Layout::HAIRLINE * 3.0);
+        let side = match self {
+            Self::Create => odd(side),
+            Self::Opens | Self::Enter => side,
+        };
         let tall = match self {
-            Self::Opens => side,
+            Self::Opens | Self::Create => side,
             Self::Enter => (side * ENTER_HEIGHT_SHARE).round(),
         };
         let origin = [
@@ -33,6 +38,7 @@ impl Fine {
         match self {
             Self::Opens => pen.opens(side),
             Self::Enter => pen.enter(side, tall),
+            Self::Create => pen.plus(side),
         }
     }
 }
@@ -62,6 +68,15 @@ impl Pen {
         drawn
     }
 
+    fn plus(&self, side: f32) -> Vec<Rectangle> {
+        let middle = (side / 2.0).floor();
+        vec![
+            self.dot([0.0, middle], [side, 1.0]),
+            self.dot([middle, 0.0], [1.0, middle]),
+            self.dot([middle, middle + 1.0], [1.0, side - middle - 1.0]),
+        ]
+    }
+
     fn diagonal(&self, [x, y]: [f32; 2], steps: f32, down: f32) -> Vec<Rectangle> {
         (0..index(f64::from(steps)))
             .map(|step| {
@@ -80,6 +95,15 @@ impl Pen {
             height,
             color: self.color,
         }
+    }
+}
+
+fn odd(side: f32) -> f32 {
+    let whole = side.round();
+    if whole % 2.0 == 0.0 {
+        whole - 1.0
+    } else {
+        whole
     }
 }
 

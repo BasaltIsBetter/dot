@@ -4,14 +4,14 @@ mod instrument;
 
 use std::time::Instant;
 
-use dot_api::{Text, Translator};
+use dot_api::Translator;
 
 use crate::canvas::{Bounds, Layout, Pane, Scene, TextSize};
 use crate::conversation::flow::Conversation;
 use crate::conversation::flow::reply::Words;
 use crate::conversation::instrument::Shown;
 use crate::conversation::stage::Stage;
-use crate::conversation::tint::{Colours, Tints, tint};
+use crate::conversation::tint::{Colours, tint};
 use dot_transcript::{Placed, TEXT_INDENT, View, index, lines, rows, to_f32};
 
 pub(super) use self::help::Help;
@@ -105,7 +105,7 @@ impl Conversation {
                 lines: running.small,
             });
         }
-        self.tint(&mut panes, translator);
+        self.tint(&mut panes);
         let drawn = (&mut panes, &mut marks);
         self.draw_marker(drawn, (&stage, layout), silhouette, now, translator);
         let beside = self.instrument_drawn(&band, (&stage, layout), silhouette, now, translator);
@@ -132,14 +132,8 @@ impl Conversation {
         scene
     }
 
-    pub(super) fn tint(&self, panes: &mut [Pane], translator: &impl Translator) {
-        let stopped = translator.translate(Text::ToolStopped);
-        let tints = Tints {
-            tool: self.colours.tool,
-            states: self.colours.states,
-            stopped: &stopped,
-        };
-        tint(panes, &tints);
+    pub(super) fn tint(&self, panes: &mut [Pane]) {
+        tint(panes, self.colours);
     }
 
     pub(crate) fn next_change(&self, now: Instant) -> Option<Instant> {

@@ -118,3 +118,47 @@ fn keeps_three_pixels_at_least_on_the_smallest_screen() {
 
     assert!((right - left - 3.0).abs() < 0.01, "{}", right - left);
 }
+
+#[test]
+fn draws_the_created_mark_as_a_hairline_plus_centred_in_its_cell() {
+    let layout = layout_at(2.0);
+    let side = odd(layout.scaled(SIDE));
+    let middle = (side / 2.0).floor();
+    let advance = 14.0;
+
+    let drawn = Fine::Create.drawn([100.0, 200.0, advance, 40.0], &layout, paint());
+
+    let [left, top, right, bottom] = bounds(&drawn);
+    assert!((right - left - side).abs() < 0.01 && (bottom - top - side).abs() < 0.01);
+    assert!(left > 100.0 && right < 100.0 + advance);
+    assert!((left - 100.0 - (right - 100.0 - advance).abs()).abs() <= 1.0);
+    assert!(
+        drawn
+            .iter()
+            .all(|mark| mark.width.min(mark.height) <= Layout::HAIRLINE)
+    );
+    let covering = |x: f32, y: f32| {
+        drawn
+            .iter()
+            .filter(|mark| {
+                x >= mark.left
+                    && x < mark.left + mark.width
+                    && y >= mark.top
+                    && y < mark.top + mark.height
+            })
+            .count()
+    };
+    let centre = [left + middle, top + middle];
+    assert_eq!(covering(centre[0], centre[1]), 1);
+    assert_eq!(covering(left, centre[1]), 1);
+    assert_eq!(covering(centre[0], top), 1);
+    assert_eq!(covering(centre[0], bottom - 1.0), 1);
+    assert_eq!(covering(left, top), 0);
+}
+
+#[test]
+fn makes_the_plus_side_odd_so_its_arms_are_even() {
+    assert!((odd(8.0) - 7.0).abs() < f32::EPSILON);
+    assert!((odd(9.0) - 9.0).abs() < f32::EPSILON);
+    assert!((odd(8.6) - 9.0).abs() < f32::EPSILON);
+}

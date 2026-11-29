@@ -93,8 +93,15 @@ impl Transcript {
         self.push(Entry::new(Kind::Attachment, label, now, self.width), now);
     }
 
-    /// Adds a notice outside a reply.
+    /// Adds a notice outside a reply, unless the last entry is already that same notice.
     pub fn notice(&mut self, text: &str, now: Instant) {
+        let repeated = self
+            .entries
+            .last()
+            .is_some_and(|last| last.kind == Kind::Notice && last.text == text);
+        if repeated {
+            return;
+        }
         self.push(Entry::new(Kind::Notice, text, now, self.width), now);
     }
 

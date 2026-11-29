@@ -165,7 +165,7 @@ fn knows_each_pictogram_the_font_lacks() {
             Some(Drawing::Dots(Icon::Tool(Glyph::Read))),
             Some(Drawing::Dots(Icon::Tool(Glyph::Search))),
             Some(Drawing::Dots(Icon::Tool(Glyph::Edit))),
-            Some(Drawing::Dots(Icon::Tool(Glyph::Create))),
+            Some(Drawing::Fine(Fine::Create)),
             Some(Drawing::Dots(Icon::Tool(Glyph::Agents))),
             Some(Drawing::Dots(Icon::Back)),
             Some(Drawing::Dots(Icon::Forward)),

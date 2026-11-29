@@ -8,7 +8,6 @@ const FAILED: char = '✗';
 const SPACE: char = ' ';
 pub(in crate::conversation) const GOOD: [u8; 3] = [0x4a, 0xde, 0x80];
 const BAD: [u8; 3] = [0xff, 0x5c, 0x5c];
-const WARN: [u8; 3] = [0xfb, 0xbf, 0x24];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Colours {
@@ -16,47 +15,39 @@ pub(crate) struct Colours {
     pub(crate) states: bool,
 }
 
-pub(crate) struct Tints<'a> {
-    pub(crate) tool: Option<[u8; 3]>,
-    pub(crate) states: bool,
-    pub(crate) stopped: &'a str,
-}
-
-pub(crate) fn tint(panes: &mut [Pane], tints: &Tints<'_>) {
-    if tints.tool.is_none() && !tints.states {
+pub(crate) fn tint(panes: &mut [Pane], colours: Colours) {
+    if colours.tool.is_none() && !colours.states {
         return;
     }
     for pane in panes {
         for placed in &mut pane.lines {
-            if may_tint(&placed.line, tints) {
-                tint_line(&mut placed.line, tints);
+            if may_tint(&placed.line, colours) {
+                tint_line(&mut placed.line, colours);
             }
         }
     }
 }
 
-fn may_tint(line: &Line, tints: &Tints<'_>) -> bool {
+fn may_tint(line: &Line, colours: Colours) -> bool {
     line.spans.iter().any(|span| {
-        let tool = tints.tool.is_some() && span.text.contains(TOOL_GLYPHS);
-        let state = tints.states
-            && (span.text.contains([PASSED, FAILED])
-                || (!tints.stopped.is_empty() && span.text.contains(tints.stopped)));
+        let tool = colours.tool.is_some() && span.text.contains(TOOL_GLYPHS);
+        let state = colours.states && span.text.contains([PASSED, FAILED]);
         tool || state
     })
 }
 
-fn tint_line(line: &mut Line, tints: &Tints<'_>) {
+fn tint_line(line: &mut Line, wanted: Colours) {
     let characters: Vec<char> = line
         .spans
         .iter()
         .flat_map(|span| span.text.chars())
         .collect();
     let mut colours = vec![None; characters.len()];
-    if let Some(tool) = tints.tool {
+    if let Some(tool) = wanted.tool {
         mark_tools(&characters, &mut colours, tool);
     }
-    if tints.states {
-        mark_states(&characters, &mut colours, tints.stopped);
+    if wanted.states {
+        mark_states(&characters, &mut colours);
     }
     if colours.iter().all(Option::is_none) {
         return;
@@ -72,7 +63,7 @@ fn mark_tools(characters: &[char], colours: &mut [Option<[u8; 3]>], tool: [u8; 3
     }
 }
 
-fn mark_states(characters: &[char], colours: &mut [Option<[u8; 3]>], stopped: &str) {
+fn mark_states(characters: &[char], colours: &mut [Option<[u8; 3]>]) {
     for (at, &character) in characters.iter().enumerate() {
         let colour = match character {
             PASSED => GOOD,
@@ -82,17 +73,6 @@ fn mark_states(characters: &[char], colours: &mut [Option<[u8; 3]>], stopped: &s
         let start = counted_from(characters, at);
         for slot in &mut colours[start..=at] {
             *slot = Some(colour);
-        }
-    }
-    let word: Vec<char> = stopped.chars().collect();
-    if word.is_empty() {
-        return;
-    }
-    for start in 0..characters.len() {
-        if characters[start..].starts_with(&word) {
-            for slot in &mut colours[start..start + word.len()] {
-                *slot = Some(WARN);
-            }
         }
     }
 }

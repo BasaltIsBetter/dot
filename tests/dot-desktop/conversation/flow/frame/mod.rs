@@ -1,4 +1,4 @@
-use dot_api::{ReplyEvent, ToolKind, ToolUse};
+use dot_api::{ReplyEvent, Text, ToolKind, ToolUse};
 use dot_transcript::{Ink, Span};
 
 use super::*;

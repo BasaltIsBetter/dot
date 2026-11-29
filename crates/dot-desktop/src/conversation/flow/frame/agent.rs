@@ -85,7 +85,7 @@ impl Conversation {
                 || self.crew_is_cooling(now),
             ..Scene::default()
         };
-        self.tint(&mut scene.panes, translator);
+        self.tint(&mut scene.panes);
         let silhouette = self.silhouette_for(layout);
         let beside = self.instrument_drawn(&band, (stage, layout), &silhouette, now, translator);
         if let Some((panes, marks)) = beside {

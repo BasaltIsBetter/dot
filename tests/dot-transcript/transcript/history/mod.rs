@@ -123,6 +123,58 @@ fn adds_a_notice_below() {
     );
 }
 
+#[test]
+fn does_not_repeat_the_last_notice() {
+    let now = Instant::now();
+    let mut transcript = transcript(&["look"], now);
+
+    transcript.notice("editor-failed", now);
+    transcript.notice("editor-failed", now);
+
+    assert_eq!(
+        texts(&transcript),
+        vec![Some("look"), Some("<gap>"), Some("editor-failed")]
+    );
+}
+
+#[test]
+fn adds_a_different_notice_after_another() {
+    let now = Instant::now();
+    let mut transcript = transcript(&["look"], now);
+
+    transcript.notice("editor-failed", now);
+    transcript.notice("image-unsupported", now);
+
+    assert_eq!(
+        texts(&transcript),
+        vec![
+            Some("look"),
+            Some("<gap>"),
+            Some("editor-failed"),
+            Some("<gap>"),
+            Some("image-unsupported"),
+        ]
+    );
+}
+
+#[test]
+fn repeats_a_notice_once_something_came_between() {
+    let now = Instant::now();
+    let mut transcript = transcript(&["look"], now);
+
+    transcript.notice("editor-failed", now);
+    transcript.append("again", now);
+    transcript.notice("editor-failed", now);
+
+    assert_eq!(
+        texts(&transcript)
+            .iter()
+            .filter(|text| **text == Some("editor-failed"))
+            .count(),
+        2
+    );
+}
+
 pub(super) fn long_entries(count: usize) -> Transcript {
     let texts: Vec<String> = (0..count)
         .map(|number| format!("entry {number:02} {}", "word ".repeat(7).trim_end()))

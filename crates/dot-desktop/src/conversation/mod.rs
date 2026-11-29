@@ -16,4 +16,4 @@ pub(crate) use self::prompter::{
 pub(crate) use self::stage::Stage;
 pub(crate) use self::tint::Colours;
 #[cfg(feature = "bench")]
-pub(crate) use self::tint::{Tints, tint};
+pub(crate) use self::tint::tint;

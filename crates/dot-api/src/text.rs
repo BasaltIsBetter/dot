@@ -145,9 +145,6 @@ texts! {
     EffortExtraHigh = "effort-extra-high",
     /// Status bar: maximum effort.
     EffortMax = "effort-max",
-    /// Status bar: label in front of the size of the conversation's base, what Claude reads
-    /// before anything is said.
-    StatusBase = "status-base",
     /// Status bar: label of the Claude plan's usage limit over 5 hours.
     StatusFiveHourLimit = "status-five-hour-limit",
     /// Status bar: label of the Claude plan's usage limit over 7 days.
@@ -519,6 +516,10 @@ texts! {
     SessionsColumnAuto = "sessions-column-auto",
     /// Sessions column: never.
     SessionsColumnNever = "sessions-column-never",
+    /// Setting: whether the status bar shows.
+    SettingStatusBar = "setting-status-bar",
+    /// Setting: what the status bar setting does.
+    SettingStatusBarHint = "setting-status-bar-hint",
     /// Setting: whether states are drawn in their colours.
     SettingStateColors = "setting-state-colors",
     /// Setting: what the state colours setting does.

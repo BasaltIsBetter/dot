@@ -114,6 +114,9 @@ impl<M: Mailbox<SessionStatus>> StatusBar<M> {
         (activity, tuning): (&Activity, &Tuning),
         Spending { usage, limits }: Spending,
     ) -> Option<Strip> {
+        if !layout.has_strip() {
+            return None;
+        }
         let mut status = self.status.clone()?;
         status.usage = usage;
         status.limits.five_hours = limits.five_hours.or(status.limits.five_hours);

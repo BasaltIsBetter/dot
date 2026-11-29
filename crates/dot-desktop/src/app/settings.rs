@@ -121,6 +121,7 @@ impl<P: Parts> DesktopApp<'_, P> {
             widest: self.settings.column.characters(),
             rail: self.settings.sessions_column == SessionsColumn::Auto,
             reading: self.reading.position(now),
+            strip: self.settings.status_bar.is_on() || self.settings_screen.is_open(),
         }
     }
 

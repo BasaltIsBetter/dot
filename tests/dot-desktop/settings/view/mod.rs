@@ -107,7 +107,7 @@ fn lets_each_setting_be_clicked_into_focus() {
         })
         .collect();
     assert!(focused.starts_with(&[1, 2, 3, 4, 5, 7, 8]), "{focused:?}");
-    for section in [0, 6, 16, 22] {
+    for section in [0, 6, 17, 23] {
         assert!(!focused.contains(&section), "{focused:?}");
     }
 }
@@ -145,7 +145,18 @@ fn draws_a_rule_after_each_section_title() {
         .iter()
         .filter(|mark| mark.color.ink == RULE_INK)
         .count();
-    assert_eq!(rules, 3);
+    let texts = texts(&drawn.panes);
+    let titles = [
+        Text::SettingsConversation,
+        Text::SettingsDisplay,
+        Text::SettingsOutputs,
+        Text::SettingsConnection,
+    ]
+    .into_iter()
+    .filter(|title| texts.iter().any(|shown| shown == title.id()))
+    .count();
+    assert!(titles >= 2);
+    assert_eq!(rules, titles);
 }
 
 #[test]

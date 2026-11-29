@@ -54,6 +54,7 @@ pub(crate) const fn test_settings() -> Settings {
         reading_line: ReadingLine::Middle,
         caret: CaretBlink::Blinking,
         sessions_column: SessionsColumn::Auto,
+        status_bar: Toggle::On,
     }
 }
 
@@ -498,7 +499,7 @@ fn counts_every_setting_found_by_a_search() {
     let mut screen = opened(now);
     let mut settings = test_settings();
 
-    assert_eq!(screen.matching(&IdTranslator), 22);
+    assert_eq!(screen.matching(&IdTranslator), 23);
     press(
         &mut screen,
         Gesture::Type("zzz".to_owned()),

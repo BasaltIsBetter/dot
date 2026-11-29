@@ -29,6 +29,7 @@ pub(crate) struct Layout {
     line_points: f32,
     room: Room,
     reading: f32,
+    strip_hidden: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,6 +38,7 @@ pub(crate) struct Fit {
     pub(crate) widest: u16,
     pub(crate) rail: bool,
     pub(crate) reading: f32,
+    pub(crate) strip: bool,
 }
 
 impl Layout {
@@ -91,6 +93,7 @@ impl Layout {
             line_points: READING_LINE_HEIGHT,
             room,
             reading: fit.reading.clamp(0.0, 1.0),
+            strip_hidden: !fit.strip,
             ..centred
         }
     }
@@ -106,6 +109,7 @@ impl Layout {
             line_points: LINE_HEIGHT,
             room: Room::default(),
             reading: Fit::MIDDLE,
+            strip_hidden: false,
         }
     }
 
@@ -228,6 +232,7 @@ impl Default for Fit {
             widest: Layout::WIDEST_COLUMN,
             rail: true,
             reading: Self::MIDDLE,
+            strip: true,
         }
     }
 }

@@ -30,7 +30,7 @@ pub struct Settings {
     /// context gauge when their colours are on. Kept as the colour of the first session at the
     /// next launch; each new session takes one no other session has.
     pub color: Hue,
-    /// `✓` in green, `✗` in red, a stopped reply in amber, and the context gauge in the session's
+    /// `✓` in green, `✗` in red, and the context gauge in the session's
     /// [`color`](Self::color) while it grows and from 80 % on.
     pub state_colors: Toggle,
     /// The glyph of each tool in the session's [`color`](Self::color).
@@ -47,6 +47,9 @@ pub struct Settings {
     pub caret: CaretBlink,
     /// When the column of session cards shows.
     pub sessions_column: SessionsColumn,
+    /// Whether the status bar shows along the bottom of the window; off, it shows only while
+    /// the settings are open, where their search is written.
+    pub status_bar: Toggle,
 }
 
 /// The system refused to keep the settings, with its own words.

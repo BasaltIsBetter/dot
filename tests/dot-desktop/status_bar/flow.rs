@@ -576,3 +576,29 @@ fn shows_a_new_session_s_gauge_at_once_and_never_past_full() {
     assert_eq!(whole(-3.0), 0);
     assert_eq!(whole(2_000.0), 1_000);
 }
+
+#[test]
+fn draws_no_strip_in_a_layout_without_one() {
+    let (mut status_bar, session, _receiver) = status_bar();
+    status_bar.report(FixedSession::default().0);
+    let hidden = Layout::fitted(
+        PhysicalSize::new(2880, 1800),
+        2.0,
+        crate::canvas::Fit {
+            strip: false,
+            ..crate::canvas::Fit::default()
+        },
+    );
+
+    let strip = |layout: &Layout, status_bar: &mut StatusBar<Sender<SessionStatus>>| {
+        status_bar.strip(
+            &ShortTranslator,
+            layout,
+            (&quiet(), &OPUS),
+            session.spending(),
+        )
+    };
+
+    assert!(strip(&hidden, &mut status_bar).is_none());
+    assert!(strip(&wide(), &mut status_bar).is_some());
+}

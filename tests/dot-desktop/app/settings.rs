@@ -665,7 +665,7 @@ fn hands_every_conversation_the_compaction_chosen_and_keeps_it() {
     let tunings = Arc::clone(&chat.tunings);
     let (mut app, _receiver) = keeping_in(preferences.clone(), chat);
     act(&mut app, command(","));
-    for _ in 0..17 {
+    for _ in 0..18 {
         act(&mut app, named(NamedKey::ArrowDown));
     }
     assert!(matches!(app.settings_screen.focus(), Setting::Output(_)));
@@ -692,4 +692,24 @@ fn hands_every_conversation_the_compaction_chosen_and_keeps_it() {
             .last()
             .is_some_and(|saved| saved.tuning.compaction.contents_cut == dot_api::CutLevel::Late)
     });
+}
+
+#[test]
+fn hides_the_status_bar_when_turned_off_but_shows_it_in_the_settings() {
+    let mut app = connected_with_status();
+    app.settings.status_bar = dot_api::Toggle::Off;
+
+    act(&mut app, command(","));
+    settled(&mut app);
+    assert!(app.layout(Instant::now()).has_strip());
+    assert!(canvas_of(&app).shown.strip.is_some());
+
+    act(&mut app, named(NamedKey::Escape));
+    settled(&mut app);
+    assert!(!app.layout(Instant::now()).has_strip());
+    assert_eq!(canvas_of(&app).shown.strip, None);
+
+    app.settings.status_bar = dot_api::Toggle::On;
+    settled(&mut app);
+    assert!(canvas_of(&app).shown.strip.is_some());
 }

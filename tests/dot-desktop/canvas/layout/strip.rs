@@ -1,6 +1,7 @@
 use winit::dpi::PhysicalSize;
 
 use super::*;
+use crate::canvas::layout::Fit;
 use crate::canvas::layout::tests::{RETINA, close, layout};
 
 #[test]
@@ -77,4 +78,23 @@ fn sizes_the_gauge_and_the_zone_rules_in_whole_pixels() {
     let [width, height] = half.gauge_size();
     assert!(width >= 1.0 && height >= 1.0);
     assert!(half.zone_rule_height() >= 1.0);
+}
+
+#[test]
+fn gives_the_whole_height_to_the_window_when_the_strip_is_hidden() {
+    let window = PhysicalSize::new(960, 640);
+    let shown = Layout::fitted(window, RETINA, Fit::default());
+    let hidden = Layout::fitted(
+        window,
+        RETINA,
+        Fit {
+            strip: false,
+            ..Fit::default()
+        },
+    );
+
+    assert!(shown.has_strip());
+    assert!(!hidden.has_strip());
+    assert!(close(hidden.strip_top(), hidden.height()));
+    assert!(shown.strip_top() < hidden.strip_top());
 }

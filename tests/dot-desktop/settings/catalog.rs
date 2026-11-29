@@ -4,7 +4,7 @@ use super::*;
 use crate::app::tests::IdTranslator;
 use crate::settings::tests::test_settings;
 
-const EVERY_SETTING: [Setting; 22] = [
+const EVERY_SETTING: [Setting; 23] = [
     Setting::Model,
     Setting::Effort,
     Setting::Summaries,
@@ -19,6 +19,7 @@ const EVERY_SETTING: [Setting; 22] = [
     Setting::ReadingLine,
     Setting::Caret,
     Setting::SessionsColumn,
+    Setting::StatusBar,
     Setting::Output(OutputPart::Cleaning),
     Setting::Output(OutputPart::Rewriting),
     Setting::Output(OutputPart::Progress),
@@ -42,8 +43,8 @@ fn lists_every_setting_once_under_its_section() {
     assert_eq!(listed, EVERY_SETTING);
     assert_eq!(ENTRIES[0], Entry::Section(Text::SettingsConversation));
     assert_eq!(ENTRIES[6], Entry::Section(Text::SettingsDisplay));
-    assert_eq!(ENTRIES[16], Entry::Section(Text::SettingsOutputs));
-    assert_eq!(ENTRIES[22], Entry::Section(Text::SettingsConnection));
+    assert_eq!(ENTRIES[17], Entry::Section(Text::SettingsOutputs));
+    assert_eq!(ENTRIES[23], Entry::Section(Text::SettingsConnection));
 }
 
 #[test]
@@ -212,4 +213,22 @@ fn names_each_colour_with_its_own_text() {
 
     assert_eq!(texts.len(), Hue::ALL.len());
     assert_eq!(hue_text(Hue::Violet), Text::HueViolet);
+}
+
+#[test]
+fn turns_the_status_bar_off_and_on() {
+    let mut settings = test_settings();
+
+    Setting::StatusBar.choose(1, &mut settings);
+    assert_eq!(settings.status_bar, Toggle::Off);
+    assert_eq!(Setting::StatusBar.chosen(&settings), 1);
+
+    Setting::StatusBar.choose(0, &mut settings);
+    assert_eq!(settings.status_bar, Toggle::On);
+    assert_eq!(Setting::StatusBar.label(), Text::SettingStatusBar);
+    assert_eq!(Setting::StatusBar.hint(), Text::SettingStatusBarHint);
+    assert_eq!(
+        Setting::StatusBar.option_name(1, &IdTranslator),
+        Text::ToggleOff.id()
+    );
 }

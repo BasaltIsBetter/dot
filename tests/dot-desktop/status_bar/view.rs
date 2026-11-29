@@ -16,7 +16,6 @@ impl Translator for ShortTranslator {
         match text {
             Text::StatusFiveHourLimit => Cow::Borrowed("5h"),
             Text::StatusWeeklyLimit => Cow::Borrowed("7d"),
-            Text::StatusBase => Cow::Borrowed("base"),
             Text::EffortHigh => Cow::Borrowed("high"),
             Text::DecimalSeparator => Cow::Borrowed("."),
             other => Cow::Borrowed(other.id()),
@@ -217,7 +216,7 @@ fn draws_a_gauge_before_the_share_of_the_context_and_its_tokens() {
 }
 
 #[test]
-fn adds_the_base_of_the_conversation_once_measured() {
+fn never_shows_the_base_of_the_conversation() {
     let mut measured = status();
     measured.usage.base_tokens = 49_300;
 
@@ -227,7 +226,7 @@ fn adds_the_base_of_the_conversation_once_measured() {
     );
 
     assert!(
-        text_of(&context).ends_with("147k/1.0M base 49k"),
+        text_of(&context).ends_with("147k/1.0M"),
         "{}",
         text_of(&context)
     );

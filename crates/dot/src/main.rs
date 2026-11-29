@@ -137,6 +137,7 @@ const fn defaults(language: Language) -> Settings {
         reading_line: ReadingLine::Middle,
         caret: CaretBlink::Blinking,
         sessions_column: SessionsColumn::Auto,
+        status_bar: Toggle::On,
     }
 }
 

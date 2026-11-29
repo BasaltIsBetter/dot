@@ -29,6 +29,7 @@ pub(crate) enum Setting {
     ReadingLine,
     Caret,
     SessionsColumn,
+    StatusBar,
     Output(OutputPart),
     Account,
     ApiKey,
@@ -42,7 +43,7 @@ pub(crate) enum Kind {
     Action,
 }
 
-pub(crate) const ENTRIES: [Entry; 26] = [
+pub(crate) const ENTRIES: [Entry; 27] = [
     Entry::Section(Text::SettingsConversation),
     Entry::Setting(Setting::Model),
     Entry::Setting(Setting::Effort),
@@ -59,6 +60,7 @@ pub(crate) const ENTRIES: [Entry; 26] = [
     Entry::Setting(Setting::ReadingLine),
     Entry::Setting(Setting::Caret),
     Entry::Setting(Setting::SessionsColumn),
+    Entry::Setting(Setting::StatusBar),
     Entry::Section(Text::SettingsOutputs),
     Entry::Setting(Setting::Output(OutputPart::Cleaning)),
     Entry::Setting(Setting::Output(OutputPart::Rewriting)),
@@ -94,6 +96,7 @@ impl Setting {
             Self::ReadingLine => Text::SettingReadingLine,
             Self::Caret => Text::SettingCaret,
             Self::SessionsColumn => Text::SettingSessionsColumn,
+            Self::StatusBar => Text::SettingStatusBar,
             Self::Output(part) => part.label(),
             Self::Folder => Text::SettingFolder,
             Self::Account => Text::SettingAccount,
@@ -117,6 +120,7 @@ impl Setting {
             Self::ReadingLine => Text::SettingReadingLineHint,
             Self::Caret => Text::SettingCaretHint,
             Self::SessionsColumn => Text::SettingSessionsColumnHint,
+            Self::StatusBar => Text::SettingStatusBarHint,
             Self::Output(part) => part.hint(),
             Self::Folder => Text::SettingFolderHint,
             Self::Account => Text::SettingAccountHint,
@@ -140,7 +144,7 @@ impl Setting {
             Self::Summaries => Summaries::ALL.len(),
             Self::Permissions => PERMISSIONS.len(),
             Self::Color => Hue::ALL.len(),
-            Self::StateColors | Self::ToolColors => TOGGLES.len(),
+            Self::StateColors | Self::ToolColors | Self::StatusBar => TOGGLES.len(),
             Self::Language => Language::ALL.len(),
             Self::Size => InterfaceSize::ALL.len(),
             Self::Column => COLUMNS.len(),
@@ -167,6 +171,7 @@ impl Setting {
             Self::ReadingLine => position(&READING_LINES, &settings.reading_line),
             Self::Caret => position(&CARETS, &settings.caret),
             Self::SessionsColumn => position(&SESSIONS_COLUMNS, &settings.sessions_column),
+            Self::StatusBar => position(&TOGGLES, &settings.status_bar),
             Self::Output(part) => part.chosen(settings.tuning.compaction),
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => 0,
         }
@@ -190,6 +195,7 @@ impl Setting {
             Self::ReadingLine => settings.reading_line = READING_LINES[option],
             Self::Caret => settings.caret = CARETS[option],
             Self::SessionsColumn => settings.sessions_column = SESSIONS_COLUMNS[option],
+            Self::StatusBar => settings.status_bar = TOGGLES[option],
             Self::Output(part) => part.choose(option, &mut settings.tuning.compaction),
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => {}
         }
@@ -234,7 +240,7 @@ impl Setting {
                 PermissionMode::Ask => Text::PermissionsAsk,
             }),
             Self::Color => Hue::ALL.get(option).map(|hue| hue_text(*hue)),
-            Self::StateColors | Self::ToolColors => {
+            Self::StateColors | Self::ToolColors | Self::StatusBar => {
                 TOGGLES.get(option).map(|toggle| match toggle {
                     Toggle::On => Text::ToggleOn,
                     Toggle::Off => Text::ToggleOff,

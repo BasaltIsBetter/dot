@@ -21,6 +21,7 @@ pub(crate) fn defaults() -> Settings {
         reading_line: ReadingLine::Middle,
         caret: CaretBlink::Blinking,
         sessions_column: SessionsColumn::Auto,
+        status_bar: Toggle::On,
     }
 }
 
@@ -48,6 +49,7 @@ fn everything_changed() -> Settings {
         reading_line: ReadingLine::Third,
         caret: CaretBlink::Steady,
         sessions_column: SessionsColumn::Never,
+        status_bar: Toggle::Off,
     }
 }
 
@@ -227,13 +229,14 @@ fn any_settings() -> impl Strategy<Value = Settings> {
             prop::sample::select(CutLevel::ALL.to_vec()),
             prop::sample::select(CutLevel::ALL.to_vec()),
             prop::sample::select(InterfaceSize::ALL.to_vec()),
+            prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
         ),
     )
         .prop_map(
             |(
                 (model, effort, summaries, permissions, color),
                 (states, tools, language, column, reading_line, caret, sessions_column),
-                (cleaning, rewriting, progress, contents_cut, outputs_cut, size),
+                (cleaning, rewriting, progress, contents_cut, outputs_cut, size, status_bar),
             )| Settings {
                 tuning: Tuning {
                     model,
@@ -257,6 +260,7 @@ fn any_settings() -> impl Strategy<Value = Settings> {
                 reading_line,
                 caret,
                 sessions_column,
+                status_bar,
             },
         )
 }

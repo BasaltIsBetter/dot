@@ -262,7 +262,7 @@ fn context(
     let window = tuning.model.context_window;
     let percent = share(used, window, PERCENT).to_string();
 
-    let mut spans = vec![
+    let spans = vec![
         blank(GAUGE_COLUMNS + GAP),
         Span::new(
             translator.with(Text::Percent, &percent),
@@ -270,13 +270,6 @@ fn context(
         ),
         unit(format!(" {}/{}", token_count(used), token_count(window))),
     ];
-    if status.usage.base_tokens > 0 {
-        let name = translator.translate(Text::StatusBase);
-        spans.push(unit(format!(
-            " {name} {}",
-            token_count(status.usage.base_tokens)
-        )));
-    }
     Item {
         field: Field::Context,
         spans,

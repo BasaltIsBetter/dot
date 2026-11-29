@@ -8,7 +8,14 @@ const ZONE_RULE_HEIGHT: f32 = 14.0;
 const MIDDLE_ZONE_FROM: f32 = 640.0;
 
 impl Layout {
+    pub(crate) const fn has_strip(&self) -> bool {
+        !self.strip_hidden
+    }
+
     pub(crate) fn strip_top(&self) -> f32 {
+        if self.strip_hidden {
+            return self.height;
+        }
         (self.height - STRIP_HEIGHT * self.scale).max(0.0).floor()
     }
 

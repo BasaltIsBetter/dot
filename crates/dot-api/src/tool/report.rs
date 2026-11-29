@@ -35,6 +35,8 @@ pub enum ToolKind {
     SearchWeb,
     /// Hands a task to another agent.
     Delegate,
+    /// Writes to another session of the window, or shows what one wrote.
+    Message,
     /// Any other tool; the subject starts with its name.
     Other,
 }
@@ -114,6 +116,7 @@ impl ToolKind {
             Self::Fetch => Text::ToolFetch,
             Self::SearchWeb => Text::ToolSearchWeb,
             Self::Delegate => Text::ToolDelegate,
+            Self::Message => Text::ToolMessage,
             Self::Other => Text::ToolOther,
         }
     }

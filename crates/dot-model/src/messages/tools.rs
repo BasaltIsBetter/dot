@@ -6,6 +6,7 @@ use dot_api::{
 use crate::change::as_shown;
 use crate::live::LiveTail;
 use crate::messages::Hands;
+use crate::neighbours::{self, MESSAGE_SESSION};
 use crate::pricing;
 use crate::stream::{ToolUseBlock, Turn};
 use crate::tool::call_of;
@@ -91,10 +92,16 @@ fn run<T: Toolbox>(
     if !tool.readable {
         return ToolOutput::failed(THE_TOOL_INPUT_IS_NOT_JSON);
     }
+    if let (MESSAGE_SESSION, Some(neighbours)) = (tool.name, hands.neighbours) {
+        return neighbours::tool::run(tool.input, neighbours);
+    }
     let call = match call_of(tool.name, tool.input) {
         Ok(call) => call,
         Err(reason) => return ToolOutput::failed(reason),
     };
+    if let Some(clash) = clash_of(&call, hands) {
+        return ToolOutput::failed(clash);
+    }
 
     let compactor = hands.compactor;
     let mut tail = LiveTail::default();
@@ -113,6 +120,17 @@ fn run<T: Toolbox>(
         &mut on_output,
     );
     shortened(&call, output, compactor)
+}
+
+fn clash_of<T: Toolbox>(call: &ToolCall, hands: &Hands<'_, T>) -> Option<String> {
+    let neighbours = hands.neighbours?;
+    let (ToolCall::Create { path, .. }
+    | ToolCall::Replace { path, .. }
+    | ToolCall::Insert { path, .. }) = call
+    else {
+        return None;
+    };
+    neighbours::clash(path, hands.toolbox.folder(), neighbours)
 }
 
 fn shortened(call: &ToolCall, mut output: ToolOutput, compactor: &dyn Compactor) -> ToolOutput {

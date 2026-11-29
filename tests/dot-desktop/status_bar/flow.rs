@@ -22,7 +22,11 @@ fn quiet() -> Activity {
     Activity::default()
 }
 
-pub(crate) struct FixedSession(pub(crate) SessionStatus, pub(crate) Mutex<Spending>);
+pub(crate) struct FixedSession(
+    pub(crate) SessionStatus,
+    pub(crate) Mutex<Spending>,
+    pub(crate) Mutex<Vec<String>>,
+);
 
 impl Default for FixedSession {
     fn default() -> Self {
@@ -33,6 +37,7 @@ impl Default for FixedSession {
                 usage: Usage::default(),
                 limits: Limits::default(),
             },
+            Mutex::default(),
             Mutex::default(),
         )
     }
@@ -64,6 +69,10 @@ impl Session for FixedSession {
 
     fn clear_context(&self) {
         self.1.lock().unwrap().usage.context_tokens = 0;
+    }
+
+    fn shown_as(&self, name: &str) {
+        self.2.lock().unwrap().push(name.to_owned());
     }
 }
 

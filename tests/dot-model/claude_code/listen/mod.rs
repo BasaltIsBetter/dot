@@ -39,6 +39,7 @@ fn heard(lines: &[&str], decision: Decision) -> (Vec<ReplyEvent>, Vec<dot_api::P
         permissions: &permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     Listener {
         session: &mut session,
@@ -118,6 +119,7 @@ fn base_heard(lines: &[&str], mut session: Option<SessionId>) -> Option<u64> {
         permissions: &permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     let heard = Listener {
         session: &mut session,
@@ -178,6 +180,7 @@ fn ledger_after(lines: &[&str]) -> Ledger {
         permissions: &permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     Listener {
         session: &mut session,
@@ -297,6 +300,7 @@ fn listened(receiver: &Receiver<Incoming>) -> Vec<ReplyEvent> {
         permissions: &permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     Listener {
         session: &mut session,
@@ -367,6 +371,7 @@ fn hands_back_the_error_that_cut_the_stream() {
         permissions: &permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
 
     let listened = Listener {
@@ -390,6 +395,7 @@ fn stops_listening_when_claude_code_can_no_longer_be_answered() {
         permissions: &permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
 
     let heard = Listener {

@@ -3,6 +3,9 @@ use std::path::Path;
 use dot_api::{ToolKind, ToolUse};
 use serde_json::Value;
 
+use crate::neighbours::tool::sending;
+use crate::neighbours::{MESSAGE_SESSION, MESSAGE_TOOL};
+
 const SEPARATOR: char = '/';
 const RESTART: &str = "restart";
 
@@ -27,6 +30,7 @@ pub(crate) fn described<'a>(name: &'a str, input: &'a Value) -> (ToolKind, &'a s
         "web_fetch" | "WebFetch" => (ToolKind::Fetch, field("url")),
         "web_search" | "WebSearch" => (ToolKind::SearchWeb, field("query")),
         "Agent" | "Task" => (ToolKind::Delegate, field("description")),
+        MESSAGE_SESSION | MESSAGE_TOOL => (ToolKind::Message, field("to")),
         other => (ToolKind::Other, other),
     }
 }
@@ -35,6 +39,13 @@ pub(crate) fn shown(name: &str, input: &Value, folder: Option<&Path>) -> ToolUse
     let (kind, subject) = described(name, input);
     let subject = match kind {
         ToolKind::Read | ToolKind::Write | ToolKind::Edit => relative(subject, folder),
+        ToolKind::Message => {
+            let text = input
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            sending(subject, text)
+        }
         _ => subject.to_owned(),
     };
     ToolUse { kind, subject }

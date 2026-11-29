@@ -238,13 +238,14 @@ fn stands_each_glyph_for_a_character() {
         Glyph::Command,
         Glyph::Agents,
         Glyph::Web,
+        Glyph::Message,
         Glyph::Other,
     ]
     .into_iter()
     .map(Glyph::mark)
     .collect();
 
-    assert_eq!(marks, "▤⌕✎✚⌘⧉◎◇");
+    assert_eq!(marks, "▤⌕✎✚⌘⧉◎↔◇");
 }
 
 pub(super) fn edit(label: &str) -> Tool {

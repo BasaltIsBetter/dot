@@ -24,3 +24,7 @@ workspace = true
 [[bench]]
 name = "journal"
 harness = false
+
+[[bench]]
+name = "neighbours"
+harness = false

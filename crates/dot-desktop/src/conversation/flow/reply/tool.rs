@@ -6,6 +6,7 @@ use crate::status_bar::seconds;
 use dot_transcript::{Aside, Glyph, NEW_LINE, Tool, normalized, truncated};
 
 const SUBJECT_MOST_CHARACTERS: usize = 240;
+const MESSAGE_MOST_CHARACTERS: usize = 1_200;
 const RESULT_GAP: &str = "  ";
 const DURATION_GAP: &str = " · ";
 const COMMAND_MARK: &str = "⌘ ";
@@ -29,6 +30,12 @@ const INVISIBLE: [(char, char); 10] = [
 ];
 
 pub(super) fn started(tool: &ToolUse, translator: &impl Translator) -> Tool {
+    if tool.kind == ToolKind::Message {
+        return Tool {
+            glyph: Glyph::Message,
+            label: revealed_within(&tool.subject, MESSAGE_MOST_CHARACTERS),
+        };
+    }
     let subject = first_line(&tool.subject);
     let label = match tool.kind {
         ToolKind::Read | ToolKind::Edit | ToolKind::Write => file_name(&subject).to_owned(),
@@ -38,7 +45,11 @@ pub(super) fn started(tool: &ToolUse, translator: &impl Translator) -> Tool {
             translator.translate(Text::QuoteClose)
         ),
         ToolKind::Fetch => without_scheme(&subject).to_owned(),
-        ToolKind::Run | ToolKind::SearchWeb | ToolKind::Delegate | ToolKind::Other => subject,
+        ToolKind::Run
+        | ToolKind::SearchWeb
+        | ToolKind::Delegate
+        | ToolKind::Message
+        | ToolKind::Other => subject,
     };
     Tool {
         glyph: glyph_of(tool.kind),
@@ -83,13 +94,17 @@ pub(super) fn aside(
     (result, elapsed): (&str, Duration),
     translator: &impl Translator,
 ) -> Option<Summed> {
-    (tool.glyph == Glyph::Command).then(|| {
-        let elapsed = seconds(elapsed, translator);
-        Summed {
-            cut: format!("{COMMAND_MARK}{}", tool.label),
-            kept: format!("{RESULT_GAP}{result}{DURATION_GAP}{elapsed}"),
+    match tool.glyph {
+        Glyph::Command => {
+            let elapsed = seconds(elapsed, translator);
+            Some(Summed {
+                cut: format!("{COMMAND_MARK}{}", tool.label),
+                kept: format!("{RESULT_GAP}{result}{DURATION_GAP}{elapsed}"),
+            })
         }
-    })
+        Glyph::Message => Some(Summed::whole(format!("{}{RESULT_GAP}{result}", tool.label))),
+        _ => None,
+    }
 }
 
 pub(crate) fn revealed(text: &str) -> String {
@@ -117,6 +132,7 @@ const fn glyph_of(kind: ToolKind) -> Glyph {
         ToolKind::Run => Glyph::Command,
         ToolKind::Delegate => Glyph::Agents,
         ToolKind::Fetch | ToolKind::SearchWeb => Glyph::Web,
+        ToolKind::Message => Glyph::Message,
         ToolKind::Other => Glyph::Other,
     }
 }

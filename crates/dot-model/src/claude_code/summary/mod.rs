@@ -5,7 +5,7 @@ use dot_api::{Cancellation, Prompt, ReplyError, ReplyEvent, Summaries};
 use dot_process::read_line;
 
 use crate::claude_code::error::{ClaudeCodeError, failed};
-use crate::claude_code::launch::{Running, command};
+use crate::claude_code::launch::{Running, command, servers};
 use crate::claude_code::listen::LONGEST_LINE;
 use crate::claude_code::output::{Compaction, Line, parse};
 use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE, hand_over};
@@ -52,8 +52,8 @@ impl ClaudeCodeChat {
             .ok_or_else(|| failed(ClaudeCodeError::Missing))?;
         let folder = self.folder(project)?;
         let handed = self.handed(folder);
-        let agents = self.agents_of(project);
-        let options = self.options((handed.as_ref(), agents.as_deref()), None, None);
+        let servers = servers(self.agents_of(project), false);
+        let options = self.options((handed.as_ref(), servers.as_deref()), None, None);
         let launch = command(program, folder, self.model.id, self.effort, options);
         let (running, pipes) = Running::start(launch, cancellation).map_err(failed)?;
 

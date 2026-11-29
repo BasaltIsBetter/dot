@@ -22,7 +22,9 @@ use dot_desktop::{Choices, Keep};
 use dot_i18n::{FluentTranslator, negotiate};
 use dot_model::{ClaudeChat, summaries_for};
 use dot_process::LoginPath;
-use dot_session::{FileArchive, FilePreferences, FilePromptHistory, LocalSession, launch_folder};
+use dot_session::{
+    FileArchive, FilePreferences, FilePromptHistory, LocalSession, Neighbourhood, launch_folder,
+};
 use dot_tool::{LocalToolbox, LocalWorkspace};
 
 const SHELL_STAND_IN: &str = "dot-shell";
@@ -75,9 +77,11 @@ fn main() -> ExitCode {
     let shell = shell_stand_in();
     let agents = home.as_deref().and_then(agents);
     let launched_in = folder.clone();
+    let neighbourhood = Neighbourhood::new();
     let open = {
         let login_path = login_path.clone();
         move |folder: Option<PathBuf>| {
+            let neighbour = neighbourhood.join();
             let toolbox = LocalToolbox::new(folder.clone()).login_path(login_path.clone());
             let mut chat = ClaudeChat::new(
                 TUNING,
@@ -90,11 +94,12 @@ fn main() -> ExitCode {
             .summaries_allowed(summaries_allowed)
             .reading(READING)
             .instructions(INSTRUCTIONS)
-            .login_path(login_path.clone());
+            .login_path(login_path.clone())
+            .among(neighbour.clone());
             if let Some((program, described_in)) = agents.clone() {
                 chat = chat.agents(program, described_in);
             }
-            (LocalSession::new(folder), chat)
+            (LocalSession::new(folder).among(neighbour), chat)
         }
     };
 

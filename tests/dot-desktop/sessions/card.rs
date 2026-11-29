@@ -40,6 +40,21 @@ fn names_the_first_session_after_the_project_and_the_others_by_number() {
 }
 
 #[test]
+fn hands_each_session_the_name_the_window_shows_for_it() {
+    let (sessions, _receiver) = sessions(2);
+    let look = CardLook {
+        project: Some("Dot"),
+        ..CardLook::default()
+    };
+
+    sessions.cards(&look, Instant::now(), &IdTranslator);
+
+    let shown = |index: usize| sessions.opened[index].session.2.lock().unwrap().clone();
+    assert_eq!(shown(0), ["Dot"]);
+    assert_eq!(shown(1), [format!("{} 2", Text::SessionName.id())]);
+}
+
+#[test]
 fn says_which_session_is_shown_writing_paused_unread_or_idle() {
     let now = Instant::now();
     let (mut sessions, _receiver) = sessions(4);

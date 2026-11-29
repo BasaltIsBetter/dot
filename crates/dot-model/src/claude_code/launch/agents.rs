@@ -1,8 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
+use serde_json::{Map, Value, json};
+
+use crate::neighbours::SERVER;
 
 const SERVE: &str = "mcp";
+const AGENTS_SERVER: &str = "dot-agents";
+const SERVED_BY_DOT: &str = "sdk";
 const PROJECT_VARIABLE: &str = "DOT_AGENTS_PROJECT";
 const FOLDER_VARIABLE: &str = "DOT_AGENTS_FOLDER";
 const EXPANDED_BY_CLAUDE_CODE: &str = "${";
@@ -15,22 +19,37 @@ pub(crate) struct AgentServer {
 }
 
 impl AgentServer {
-    /// The MCP configuration that has Claude Code start the program for `folder`; `None` when a
-    /// path cannot be written in it.
+    /// The MCP server that has Claude Code start the program for `folder`; `None` when a path
+    /// cannot be written in it.
     ///
     /// The paths travel in variables: with Dot's stand-in for its shell, Claude Code writes the
     /// program and its arguments on one unquoted line. The program lies beside that stand-in, whose
     /// own path has to be plain for Claude Code to be handed it.
-    pub(crate) fn configuration(&self, folder: &Path) -> Option<String> {
+    pub(crate) fn configuration(&self, folder: &Path) -> Option<Value> {
         let program = as_it_is(&self.program)?;
         let variables = json!({
             PROJECT_VARIABLE: as_it_is(folder)?,
             FOLDER_VARIABLE: as_it_is(&self.described_in)?,
         });
-        let server =
-            json!({"type": "stdio", "command": program, "args": [SERVE], "env": variables});
-        Some(json!({"mcpServers": {"dot-agents": server}}).to_string())
+        Some(json!({"type": "stdio", "command": program, "args": [SERVE], "env": variables}))
     }
+}
+
+/// The MCP configuration handed to Claude Code: the agents' server when there is one, and Dot's
+/// own, served over Claude Code's input and output, when the session meets others; `None` when
+/// there is neither.
+pub(crate) fn servers(agents: Option<Value>, among_others: bool) -> Option<String> {
+    let mut servers = Map::new();
+    if let Some(agents) = agents {
+        servers.insert(AGENTS_SERVER.to_owned(), agents);
+    }
+    if among_others {
+        servers.insert(
+            SERVER.to_owned(),
+            json!({"type": SERVED_BY_DOT, "name": SERVER}),
+        );
+    }
+    (!servers.is_empty()).then(|| json!({ "mcpServers": servers }).to_string())
 }
 
 fn as_it_is(path: &Path) -> Option<&str> {

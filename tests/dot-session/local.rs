@@ -236,3 +236,20 @@ fn keeps_the_base_of_the_conversation_until_it_starts_afresh() {
     assert_eq!(carried_on.context_tokens, 150_000);
     assert_eq!((afresh.base_tokens, afresh.context_tokens), (0, 0));
 }
+
+#[test]
+fn hands_the_name_the_window_shows_to_its_place_among_the_sessions() {
+    let window = crate::Neighbourhood::new();
+    let writer = window.join();
+    writer.shown_as("Dot");
+    let session = LocalSession::new(None).among(window.join());
+
+    session.shown_as("Tests");
+
+    assert!(dot_api::Neighbours::send(&writer, "Tests", "hi").is_ok());
+}
+
+#[test]
+fn a_session_outside_any_window_ignores_its_name() {
+    LocalSession::new(None).shown_as("Tests");
+}

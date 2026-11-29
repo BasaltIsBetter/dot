@@ -81,7 +81,7 @@ const fn did(glyph: Glyph) -> Text {
         Glyph::Command => Text::AgentRan,
         Glyph::Web => Text::AgentBrowsed,
         Glyph::Agents => Text::AgentDelegated,
-        Glyph::Other => Text::AgentUsed,
+        Glyph::Message | Glyph::Other => Text::AgentUsed,
     }
 }
 

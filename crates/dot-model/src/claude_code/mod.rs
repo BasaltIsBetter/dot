@@ -24,7 +24,7 @@ use dot_process::{LiveOutputs, LoginPath};
 
 use crate::claude_code::error::{ClaudeCodeError, failed, no_result};
 use crate::claude_code::launch::{
-    AgentServer, Handed, Options, Running, SessionId, command, hand_over, handed,
+    AgentServer, Handed, Options, Running, SessionId, command, hand_over, handed, servers,
 };
 use crate::claude_code::listen::{Heard, Listener, live_outputs};
 use crate::claude_code::output::Compaction;
@@ -154,7 +154,8 @@ impl ClaudeCodeChat {
             .and_then(|_| live_outputs(self.workspace.as_deref()));
         let handed = self.handed(folder);
         let agents = self.agents_of(hands.toolbox.folder());
-        let told = (handed.as_ref(), agents.as_deref());
+        let servers = servers(agents, hands.neighbours.is_some());
+        let told = (handed.as_ref(), servers.as_deref());
         let options = self.options(told, self.summary_window(), live.as_ref());
         let launch = command(program, folder, self.model.id, self.effort, options);
         let (running, pipes) = Running::start(launch, cancellation).map_err(failed)?;
@@ -206,7 +207,7 @@ impl ClaudeCodeChat {
 
     fn options<'a>(
         &'a self,
-        (handed, agents): (Option<&'a Handed>, Option<&'a str>),
+        (handed, servers): (Option<&'a Handed>, Option<&'a str>),
         summary_window: Option<u64>,
         live: Option<&'a LiveOutputs>,
     ) -> Options<'a> {
@@ -219,12 +220,12 @@ impl ClaudeCodeChat {
             summary_window,
             reading: self.reading,
             instructions: handed,
-            agents,
+            servers,
         }
     }
 
     /// Agents work in the user's project, never in Dot's own folder.
-    fn agents_of(&self, project: Option<&Path>) -> Option<String> {
+    fn agents_of(&self, project: Option<&Path>) -> Option<serde_json::Value> {
         self.agents.as_ref()?.configuration(project?)
     }
 

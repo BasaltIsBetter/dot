@@ -72,6 +72,16 @@ const WEB: Dots = [
     "..#####..",
 ];
 
+const MESSAGE: Dots = [
+    ".........",
+    "..#...#..",
+    ".#.....#.",
+    "#########",
+    ".#.....#.",
+    "..#...#..",
+    ".........",
+];
+
 const OTHER: Dots = [
     "....#....",
     "...#.#...",
@@ -91,6 +101,7 @@ pub(super) const fn tool(glyph: Glyph) -> Dots {
         Glyph::Command => COMMAND,
         Glyph::Agents => AGENTS,
         Glyph::Web => WEB,
+        Glyph::Message => MESSAGE,
         Glyph::Other => OTHER,
     }
 }

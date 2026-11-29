@@ -134,6 +134,29 @@ fn sums_up_a_command_with_its_result_and_how_long_it_took() {
 }
 
 #[test]
+fn shows_a_message_between_sessions_whole_with_how_it_went() {
+    let long = format!("→ Session 2: {}", "word ".repeat(100));
+    let sent = started(&tool(ToolKind::Message, &long), &IdTranslator);
+    let took = std::time::Duration::from_millis(5);
+
+    let summed = aside(&sent, ("✓", took), &IdTranslator);
+
+    assert_eq!(sent.glyph, Glyph::Message);
+    assert_eq!(sent.label, long);
+    assert_eq!(summed, Some(Summed::whole(format!("{long}  ✓"))));
+}
+
+#[test]
+fn bounds_and_cleans_what_a_message_line_shows() {
+    let huge = format!("← Dot: \u{202e}{}", "x".repeat(5_000));
+
+    let shown = started(&tool(ToolKind::Message, &huge), &IdTranslator).label;
+
+    assert_eq!(shown.chars().count(), MESSAGE_MOST_CHARACTERS);
+    assert!(!shown.contains('\u{202e}'));
+}
+
+#[test]
 fn hands_the_command_over_to_be_cut_and_the_rest_to_be_kept_whole() {
     let summed = Summed {
         cut: "⌘ ls".to_owned(),

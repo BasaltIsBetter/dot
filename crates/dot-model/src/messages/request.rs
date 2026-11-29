@@ -25,6 +25,7 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(300);
 const TOOLS_FIELD: &[u8] = br#","tools":"#;
 const MESSAGES_FIELD: &[u8] = br#","messages":["#;
+const TOOLS_END: &str = "]";
 const MESSAGES_END: &[u8] = b"]}";
 const SEPARATOR: u8 = b',';
 
@@ -121,7 +122,12 @@ pub(crate) fn post(
     request.send(SendBody::from_reader(&mut body))
 }
 
-pub(crate) fn head(model: &str, effort: Effort, system: &str) -> serde_json::Result<Vec<u8>> {
+pub(crate) fn head(
+    model: &str,
+    effort: Effort,
+    system: &str,
+    also: Option<&str>,
+) -> serde_json::Result<Vec<u8>> {
     let settings = Settings {
         model,
         max_tokens: MAX_TOKENS,
@@ -143,7 +149,12 @@ pub(crate) fn head(model: &str, effort: Effort, system: &str) -> serde_json::Res
     let mut head = serde_json::to_vec(&settings)?;
     head.pop();
     head.extend_from_slice(TOOLS_FIELD);
-    head.extend_from_slice(TOOLS.as_bytes());
+    head.extend_from_slice(TOOLS.strip_suffix(TOOLS_END).unwrap_or(TOOLS).as_bytes());
+    if let Some(tool) = also {
+        head.push(SEPARATOR);
+        head.extend_from_slice(tool.as_bytes());
+    }
+    head.extend_from_slice(TOOLS_END.as_bytes());
     head.extend_from_slice(MESSAGES_FIELD);
     Ok(head)
 }

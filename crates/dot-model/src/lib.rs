@@ -24,6 +24,7 @@ mod content;
 mod context;
 mod live;
 mod messages;
+mod neighbours;
 mod pricing;
 mod stream;
 mod tool;

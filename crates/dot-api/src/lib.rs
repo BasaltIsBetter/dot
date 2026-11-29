@@ -6,6 +6,7 @@ mod chat;
 mod compaction;
 mod connection;
 mod file;
+mod neighbours;
 mod session;
 mod settings;
 mod text;
@@ -30,6 +31,7 @@ pub use crate::connection::{
 pub use crate::file::{
     FileChange, Hunk, LARGEST_EDITED, PatchLine, Siblings, Workspace, WorkspaceError,
 };
+pub use crate::neighbours::{AtWork, Briefing, Clash, Message, Neighbours, SendError, Sent};
 pub use crate::session::{
     Cost, Instructions, Limits, Reading, Session, SessionStatus, Spending, Usage,
 };

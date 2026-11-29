@@ -130,6 +130,7 @@ fn reply_to(chat: &mut MessagesChat, prompt: &str) -> (Result<Reply, ReplyError>
             permissions: &Answering::with(Decision::Deny),
             cancellation: &Cancellation::new(),
             compactor: &Untouched,
+            neighbours: None,
         },
         &mut |event| heard.push(event),
     );
@@ -221,6 +222,7 @@ fn sends_an_account_token_as_bearer_with_the_oauth_beta() {
             permissions: &Answering::with(Decision::Deny),
             cancellation: &Cancellation::new(),
             compactor: &Untouched,
+            neighbours: None,
         },
         &mut |_| {},
     )
@@ -484,6 +486,7 @@ fn stops_at_once_when_cancelled_mid_reply() {
                     permissions: &Answering::with(Decision::Deny),
                     cancellation: &cancellation,
                     compactor: &Untouched,
+                    neighbours: None,
                 },
                 &mut |event| {
                     heard_sender.send(event).unwrap();
@@ -553,6 +556,7 @@ fn sends_the_images_of_a_prompt_before_its_text() {
             permissions: &Answering::with(Decision::Deny),
             cancellation: &Cancellation::new(),
             compactor: &Untouched,
+            neighbours: None,
         },
         &mut |_| {},
     )
@@ -598,6 +602,7 @@ fn reply_with_tools(
         permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     let result = chat.reply(
         text("Lance les tests"),
@@ -796,6 +801,7 @@ fn stops_without_running_tools_once_cancelled() {
         permissions: &Answering::with(Decision::Allow),
         cancellation: &cancellation,
         compactor: &Untouched,
+        neighbours: None,
     };
 
     let result = chat.reply(

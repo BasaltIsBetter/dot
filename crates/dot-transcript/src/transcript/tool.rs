@@ -19,6 +19,8 @@ pub enum Glyph {
     Agents,
     /// Reaches the web.
     Web,
+    /// Writes to another session of the window, or shows what one wrote.
+    Message,
     /// Any other tool.
     Other,
 }
@@ -36,6 +38,7 @@ impl Glyph {
             Self::Command => '⌘',
             Self::Agents => '⧉',
             Self::Web => '◎',
+            Self::Message => '↔',
             Self::Other => '◇',
         }
     }

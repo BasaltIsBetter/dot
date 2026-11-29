@@ -1,15 +1,15 @@
-use std::io::{self, Write};
+mod response;
 
-use dot_api::{Action, Decision, Permission, ToolKind, Toolbox, USER_REFUSED_THE_TOOL};
-use serde::{Deserialize, Serialize};
+use dot_api::{Action, Permission, ToolKind, Toolbox};
+use serde::Deserialize;
 use serde_json::Value;
 
-use crate::claude_code::NEW_LINE;
+use crate::neighbours::{MESSAGE_TOOL, SERVER};
 use crate::tool::described;
 
 const CAN_USE_TOOL: &str = "can_use_tool";
-const CONTROL_RESPONSE: &str = "control_response";
-const DOT_DOES_NOT_HANDLE_THIS_REQUEST: &str = "Dot does not handle this request.";
+const MCP_MESSAGE: &str = "mcp_message";
+const SERVED_BY_DOT: &str = "sdk";
 const SEARCHED: &str = "path";
 
 #[derive(Debug)]
@@ -29,39 +29,20 @@ pub(crate) struct Request {
     tool_use_id: String,
     #[serde(default)]
     description: Option<String>,
+    #[serde(default)]
+    server_name: String,
+    #[serde(default)]
+    message: Value,
+    #[serde(default)]
+    mcp_server: Option<McpServer>,
 }
 
-#[derive(Serialize)]
-struct ControlResponse<'a> {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    response: Body<'a>,
-}
-
-#[derive(Serialize)]
-#[serde(tag = "subtype", rename_all = "snake_case")]
-enum Body<'a> {
-    Success {
-        request_id: &'a Value,
-        response: Verdict<'a>,
-    },
-    Error {
-        request_id: &'a Value,
-        error: &'static str,
-    },
-}
-
-#[derive(Serialize)]
-#[serde(tag = "behavior", rename_all = "snake_case")]
-enum Verdict<'a> {
-    Allow {
-        #[serde(rename = "updatedInput")]
-        updated_input: &'a Value,
-    },
-    Deny {
-        message: &'static str,
-        interrupt: bool,
-    },
+#[derive(Debug, Default, Deserialize)]
+struct McpServer {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    source: String,
 }
 
 impl ControlRequest {
@@ -76,34 +57,31 @@ impl ControlRequest {
         })
     }
 
-    pub(crate) fn answer(&self, decision: Option<Decision>, to: &mut impl Write) -> io::Result<()> {
-        let request_id = &self.request_id;
-        let response = match decision {
-            Some(Decision::Allow) => Body::Success {
-                request_id,
-                response: Verdict::Allow {
-                    updated_input: &self.request.input,
-                },
-            },
-            Some(Decision::Deny) => Body::Success {
-                request_id,
-                response: Verdict::Deny {
-                    message: USER_REFUSED_THE_TOOL,
-                    interrupt: false,
-                },
-            },
-            None => Body::Error {
-                request_id,
-                error: DOT_DOES_NOT_HANDLE_THIS_REQUEST,
-            },
-        };
-        let mut line = serde_json::to_vec(&ControlResponse {
-            kind: CONTROL_RESPONSE,
-            response,
-        })?;
-        line.extend_from_slice(NEW_LINE);
-        to.write_all(&line)?;
-        to.flush()
+    pub(crate) fn served_by_dot(&self) -> Option<&Value> {
+        let request = &self.request;
+        (request.subtype == MCP_MESSAGE && request.server_name == SERVER)
+            .then_some(&request.message)
+    }
+
+    pub(crate) fn uses_dot_s_tool(&self) -> bool {
+        let request = &self.request;
+        request.subtype == CAN_USE_TOOL
+            && request.tool_name == MESSAGE_TOOL
+            && request
+                .mcp_server
+                .as_ref()
+                .is_some_and(|server| server.name == SERVER && server.source == SERVED_BY_DOT)
+    }
+
+    pub(crate) fn written_file(&self) -> Option<&str> {
+        let request = &self.request;
+        if request.subtype != CAN_USE_TOOL {
+            return None;
+        }
+        match described(&request.tool_name, &request.input) {
+            (ToolKind::Write | ToolKind::Edit, path) => Some(path),
+            _ => None,
+        }
     }
 }
 
@@ -120,7 +98,7 @@ impl Request {
             },
             ToolKind::Fetch => Action::Fetch { url: subject },
             ToolKind::SearchWeb => Action::SearchWeb { query: subject },
-            ToolKind::Delegate | ToolKind::Other => self.use_of_the_tool(),
+            ToolKind::Delegate | ToolKind::Message | ToolKind::Other => self.use_of_the_tool(),
         }
     }
 
@@ -148,5 +126,5 @@ impl Request {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-model/claude_code/control.rs"]
-mod tests;
+#[path = "../../../../../tests/dot-model/claude_code/control/mod.rs"]
+pub(crate) mod tests;

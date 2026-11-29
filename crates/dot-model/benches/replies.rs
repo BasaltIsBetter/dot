@@ -3,13 +3,15 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
+use dot_api::{Detail, ReplyEvent, ToolEnd, ToolKind, ToolUse};
 use dot_model::bench::{
-    claude_code_output, prepare_request, read_claude_code, read_claude_code_directly, read_reply,
-    reply_stream,
+    claude_code_output, existing_file, hand_over, prepare_request, read_claude_code,
+    read_claude_code_directly, read_reply, reply_stream,
 };
 
 const LONG_REPLY: usize = 100 * 1_024;
 const HISTORY: usize = 1_024 * 1_024;
+const PIECES: usize = 5_000;
 
 fn reading_a_long_reply(criterion: &mut Criterion) {
     let stream = reply_stream(LONG_REPLY);
@@ -35,10 +37,38 @@ fn preparing_a_request(criterion: &mut Criterion) {
     });
 }
 
+fn watching_what_claude_reads(criterion: &mut Criterion) {
+    let pieces = vec![ReplyEvent::Text("a few words of text ".to_owned()); PIECES];
+    criterion.bench_function("neighbours/hand_over_5000_pieces_alone", |bench| {
+        bench.iter(|| black_box(hand_over(black_box(&pieces), false, None)));
+    });
+    criterion.bench_function("neighbours/hand_over_5000_pieces_among_others", |bench| {
+        bench.iter(|| black_box(hand_over(black_box(&pieces), true, None)));
+    });
+    let file = existing_file();
+    let read = [
+        ReplyEvent::ToolStarted {
+            id: "toolu_1".to_owned(),
+            tool: ToolUse {
+                kind: ToolKind::Read,
+                subject: file.to_string_lossy().into_owned(),
+            },
+        },
+        ReplyEvent::ToolEnded {
+            id: "toolu_1".to_owned(),
+            end: ToolEnd::Done(Detail::Lines(40)),
+        },
+    ];
+    criterion.bench_function("neighbours/notice_a_file_read", |bench| {
+        bench.iter(|| black_box(hand_over(black_box(&read), true, file.parent())));
+    });
+}
+
 criterion_group!(
     replies,
     reading_a_long_reply,
     reading_claude_code,
-    preparing_a_request
+    preparing_a_request,
+    watching_what_claude_reads
 );
 criterion_main!(replies);

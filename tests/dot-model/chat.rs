@@ -39,6 +39,7 @@ fn chat_with(url: &str) -> ClaudeChat<FakeToolbox, Untouched> {
     ClaudeChat {
         toolbox: FakeToolbox::without_folder(),
         compactor: Untouched,
+        neighbours: None,
         messages: MessagesChat::at(url, Model::OPUS_5_5, Effort::High),
         claude_code: ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None),
     }
@@ -812,4 +813,226 @@ fn a_memory_it_cannot_read_leaves_the_conversation_empty() {
             String::from_utf8_lossy(&memory)
         );
     }
+}
+
+struct Shared(std::sync::Arc<crate::neighbours::tests::Witness>);
+
+impl Neighbours for Shared {
+    fn read(&self, file: &std::path::Path, now: std::time::Instant) {
+        self.0.read(file, now);
+    }
+
+    fn wrote(&self, file: &std::path::Path, now: std::time::Instant) {
+        self.0.wrote(file, now);
+    }
+
+    fn clash(&self, file: &std::path::Path, now: std::time::Instant) -> Option<dot_api::Clash> {
+        self.0.clash(file, now)
+    }
+
+    fn begin(
+        &self,
+        folder: Option<&std::path::Path>,
+        prompt: &str,
+        now: std::time::Instant,
+    ) -> Option<dot_api::Briefing> {
+        self.0.begin(folder, prompt, now)
+    }
+
+    fn end(&self, now: std::time::Instant) {
+        self.0.end(now);
+    }
+
+    fn reset(&self) {
+        self.0.reset();
+    }
+
+    fn send(&self, to: &str, text: &str) -> Result<dot_api::Sent, dot_api::SendError> {
+        self.0.send(to, text)
+    }
+}
+
+fn among(
+    url: &str,
+    witness: &std::sync::Arc<crate::neighbours::tests::Witness>,
+) -> ClaudeChat<FakeToolbox, Untouched> {
+    ClaudeChat {
+        toolbox: FakeToolbox::in_folder("/project"),
+        neighbours: Some(Box::new(Shared(std::sync::Arc::clone(witness)))),
+        ..chat_with(url)
+    }
+}
+
+fn wants(tool: &str, input: &str) -> String {
+    let input = serde_json::to_string(input).unwrap();
+    let events = [
+        r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":1}}}"#.to_owned(),
+        format!(r#"{{"type":"content_block_start","index":0,"content_block":{{"type":"tool_use","id":"toolu_1","name":"{tool}","input":{{}}}}}}"#),
+        format!(r#"{{"type":"content_block_delta","index":0,"delta":{{"type":"input_json_delta","partial_json":{input}}}}}"#),
+        r#"{"type":"content_block_stop","index":0}"#.to_owned(),
+        r#"{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":5}}"#.to_owned(),
+        r#"{"type":"message_stop"}"#.to_owned(),
+    ];
+    streamed(
+        &events
+            .iter()
+            .flat_map(|event| ["data: ", event.as_str(), "\n\n"])
+            .collect::<String>(),
+    )
+}
+
+fn key() -> Credential {
+    Credential::ApiKey(ApiKey::parse("sk-ant-api03-0123456789abcdef").unwrap())
+}
+
+fn replied(chat: &mut ClaudeChat<FakeToolbox, Untouched>, prompt: &str) -> Vec<ReplyEvent> {
+    let mut heard = Vec::new();
+    chat.reply(
+        text(prompt),
+        &key(),
+        &Cancellation::new(),
+        &Answering::with(Decision::Allow),
+        &mut |event| heard.push(event),
+    )
+    .unwrap();
+    heard
+}
+
+fn last_tool_result(request: &serde_json::Value) -> serde_json::Value {
+    let messages = request["messages"].as_array().unwrap();
+    messages.last().unwrap()["content"][0].clone()
+}
+
+#[test]
+fn among_others_claude_gets_the_note_the_tool_and_the_messages_first() {
+    use crate::neighbours::tests::{Seen, Witness};
+
+    let server = serve(vec![streamed(REPLY)]);
+    let witness = std::sync::Arc::new(Witness {
+        briefing: Some(dot_api::Briefing {
+            at_work: Vec::new(),
+            messages: vec![dot_api::Message {
+                from: Some("Dot".to_owned()),
+                text: "leave chat.rs".to_owned(),
+            }],
+        }),
+        ..Witness::default()
+    });
+    let mut chat = among(&server.url, &witness);
+
+    let heard = replied(&mut chat, "go");
+
+    let request = server.requests.recv().unwrap().body;
+    let tools = request["tools"].as_array().unwrap();
+    assert_eq!(tools.last().unwrap()["name"], "message_session");
+    let asked = request["messages"][0]["content"].as_str().unwrap();
+    assert!(asked.starts_with("go\n\nDot: other sessions"), "{asked}");
+    assert!(matches!(
+        &heard[0],
+        ReplyEvent::ToolStarted { tool, .. } if tool.subject == "← Dot: leave chat.rs"
+    ));
+    assert_eq!(
+        witness.seen(),
+        [Seen::Begin(None, "go".to_owned()), Seen::End]
+    );
+}
+
+#[test]
+fn leaves_the_message_claude_writes_and_tells_it_how_it_went() {
+    use crate::neighbours::tests::{Seen, Witness};
+
+    let server = serve(vec![
+        wants("message_session", r#"{"to":"Session 2","text":"wait"}"#),
+        streamed(REPLY),
+    ]);
+    let witness = std::sync::Arc::new(Witness::default());
+    let mut chat = among(&server.url, &witness);
+
+    let heard = replied(&mut chat, "go");
+
+    server.requests.recv().unwrap();
+    let result = last_tool_result(&server.requests.recv().unwrap().body);
+    assert!(
+        result["content"]
+            .as_str()
+            .unwrap()
+            .starts_with("Sent to Session 2.")
+    );
+    assert!(
+        witness
+            .seen()
+            .contains(&Seen::Send("Session 2".to_owned(), "wait".to_owned()))
+    );
+    assert!(heard.contains(&ReplyEvent::ToolStarted {
+        id: "toolu_1".to_owned(),
+        tool: dot_api::ToolUse {
+            kind: dot_api::ToolKind::Message,
+            subject: "→ Session 2: wait".to_owned(),
+        },
+    }));
+    assert_eq!(chat.toolbox.calls(), []);
+}
+
+#[test]
+fn refuses_to_write_over_a_change_another_session_made() {
+    use crate::neighbours::tests::Witness;
+
+    let server = serve(vec![
+        wants(
+            "str_replace_based_edit_tool",
+            r#"{"command":"create","path":"/project/a.rs","file_text":"x"}"#,
+        ),
+        streamed(REPLY),
+    ]);
+    let witness = std::sync::Arc::new(Witness {
+        clash: Some(dot_api::Clash {
+            by: Some("Session 2".to_owned()),
+            ago: std::time::Duration::from_secs(40),
+        }),
+        ..Witness::default()
+    });
+    let mut chat = among(&server.url, &witness);
+
+    replied(&mut chat, "go");
+
+    server.requests.recv().unwrap();
+    let result = last_tool_result(&server.requests.recv().unwrap().body);
+    assert_eq!(result["is_error"], true);
+    assert!(
+        result["content"]
+            .as_str()
+            .unwrap()
+            .contains("Session 2 changed a.rs 40 s ago")
+    );
+    assert_eq!(chat.toolbox.calls(), []);
+}
+
+#[test]
+fn starting_afresh_tells_the_other_sessions() {
+    use crate::neighbours::tests::{Seen, Witness};
+
+    let witness = std::sync::Arc::new(Witness::default());
+    let mut chat = among("http://127.0.0.1:9/v1/messages", &witness);
+
+    chat.reset();
+
+    assert_eq!(witness.seen(), [Seen::Reset]);
+}
+
+#[test]
+fn alone_claude_gets_no_message_tool() {
+    let server = serve(vec![streamed(REPLY)]);
+    let mut chat = chat_with(&server.url);
+
+    replied(&mut chat, "go");
+
+    let request = server.requests.recv().unwrap().body;
+    let names: Vec<&str> = request["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert!(!names.contains(&"message_session"));
+    assert_eq!(request["messages"][0]["content"], "go");
 }

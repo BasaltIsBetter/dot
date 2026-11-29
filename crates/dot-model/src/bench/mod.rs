@@ -6,10 +6,18 @@ use std::io::{BufReader, Cursor};
 use std::sync::mpsc;
 use std::thread;
 
-use dot_api::{Cancellation, Effort, Model};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use dot_api::{
+    Briefing, Cancellation, Clash, Effort, Model, Neighbours, ReplyEvent, SendError, Sent,
+};
 
 use crate::claude_code::{Incoming, QUEUED, parse, read_lines};
 use crate::messages::{self, BenchTurn as Turn};
+use crate::neighbours::Sightings;
+
+struct Quiet;
 
 const SYSTEM: &str = "You are Claude, working in a folder of the user's Mac.";
 
@@ -63,7 +71,7 @@ pub fn read_reply(stream: &[u8]) -> usize {
 /// returns how many bytes the request carries in all.
 #[must_use]
 pub fn prepare_request(history: &[u8]) -> usize {
-    let head = messages::head(Model::OPUS_5_5.id, Effort::High, SYSTEM);
+    let head = messages::head(Model::OPUS_5_5.id, Effort::High, SYSTEM, None);
     head.map_or(0, |head| head.len() + history.len())
 }
 
@@ -109,4 +117,50 @@ pub fn read_claude_code_directly(output: &[u8]) -> usize {
         }
     }
     decoded
+}
+
+/// Hands `events` over as a reply does and returns how many arrived: through what watches the
+/// files Claude reads and writes when `among_others`, straight otherwise. `folder` is the
+/// session's.
+#[must_use]
+pub fn hand_over(events: &[ReplyEvent], among_others: bool, folder: Option<&Path>) -> usize {
+    let quiet = Quiet;
+    let mut sightings = among_others.then(|| Sightings::new(&quiet, folder.map(Path::to_path_buf)));
+    let mut arrived = 0;
+    for event in events {
+        if let Some(sightings) = sightings.as_mut() {
+            sightings.notice(event);
+        }
+        std::hint::black_box(event);
+        arrived += 1;
+    }
+    arrived
+}
+
+impl Neighbours for Quiet {
+    fn read(&self, _file: &Path, _now: Instant) {}
+
+    fn wrote(&self, _file: &Path, _now: Instant) {}
+
+    fn clash(&self, _file: &Path, _now: Instant) -> Option<Clash> {
+        None
+    }
+
+    fn begin(&self, _folder: Option<&Path>, _prompt: &str, _now: Instant) -> Option<Briefing> {
+        None
+    }
+
+    fn end(&self, _now: Instant) {}
+
+    fn reset(&self) {}
+
+    fn send(&self, to: &str, _text: &str) -> Result<Sent, SendError> {
+        Ok(Sent { to: to.to_owned() })
+    }
+}
+
+/// Returns the path of a file that exists, for the benches that follow what Claude reads.
+#[must_use]
+pub fn existing_file() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")
 }

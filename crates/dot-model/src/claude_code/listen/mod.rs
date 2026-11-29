@@ -1,4 +1,5 @@
 mod agents;
+mod answer;
 mod channel;
 mod live;
 
@@ -11,7 +12,7 @@ use std::process::ChildStdin;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Instant;
 
-use dot_api::{Decision, Limits, Reply, ReplyEvent, Toolbox};
+use dot_api::{Limits, Reply, ReplyEvent, Toolbox};
 
 use crate::claude_code::control::ControlRequest;
 use crate::claude_code::launch::SessionId;
@@ -22,6 +23,7 @@ use crate::pricing;
 use crate::stream::{Event, Turn};
 
 use self::agents::{Agents, end_tools};
+use self::answer::answer;
 pub(crate) use self::channel::Incoming;
 use self::live::{LiveCommands, SHOW_EVERY};
 
@@ -166,26 +168,18 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
     }
 
     fn answer(&mut self, request: &ControlRequest, refused: &mut Vec<String>) -> io::Result<()> {
+        let hands = self.hands;
         let Some(stdin) = self.stdin.as_mut() else {
             return Err(io::Error::new(
                 io::ErrorKind::BrokenPipe,
                 NO_LONGER_ANSWERED,
             ));
         };
-        let permission = request.permission(&*self.hands.toolbox);
-        let decision = permission.as_ref().map(|permission| {
-            self.hands
-                .permissions
-                .ask(permission, self.hands.cancellation)
-        });
-        if let (Some(permission), Some(Decision::Deny)) = (permission, decision) {
-            refused.push(permission.tool_id);
-        }
-        if let Err(error) = request.answer(decision, stdin) {
+        let answered = answer(hands, request, refused, stdin);
+        if answered.is_err() {
             *self.stdin = None;
-            return Err(error);
         }
-        Ok(())
+        answered
     }
 }
 

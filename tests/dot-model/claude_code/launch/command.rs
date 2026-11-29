@@ -21,7 +21,7 @@ const NOTHING_MORE: Options<'static> = Options {
     summary_window: None,
     reading: Reading::ByClaude,
     instructions: None,
-    agents: None,
+    servers: None,
 };
 
 fn launched(options: Options<'_>) -> Command {
@@ -298,7 +298,7 @@ fn hands_claude_code_dot_s_reader_and_says_when_to_use_it_only_when_asked_to() {
 #[test]
 fn hands_claude_code_the_agents_of_containers_only_when_there_are_some() {
     let with = launched(Options {
-        agents: Some(r#"{"mcpServers":{}}"#),
+        servers: Some(r#"{"mcpServers":{}}"#),
         ..NOTHING_MORE
     });
 

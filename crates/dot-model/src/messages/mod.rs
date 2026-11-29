@@ -7,12 +7,13 @@ use std::path::Path;
 use std::time::Duration;
 
 use dot_api::{
-    Cancellation, Compactor, Effort, Model, Permissions, Prompt, Reply, ReplyError, ReplyEvent,
-    ReplyFailure, Toolbox,
+    Cancellation, Compactor, Effort, Model, Neighbours, Permissions, Prompt, Reply, ReplyError,
+    ReplyEvent, ReplyFailure, Toolbox,
 };
 use ureq::Agent;
 use ureq::http::Response;
 
+use crate::neighbours::MESSAGE_DEFINITION;
 use crate::stream::Turn;
 use crate::tool::system_prompt;
 
@@ -40,6 +41,7 @@ pub(crate) struct Hands<'a, T> {
     pub(crate) permissions: &'a dyn Permissions,
     pub(crate) cancellation: &'a Cancellation,
     pub(crate) compactor: &'a dyn Compactor,
+    pub(crate) neighbours: Option<&'a dyn Neighbours>,
 }
 
 #[derive(Debug, Default)]
@@ -115,8 +117,14 @@ impl MessagesChat {
         let cancellation = hands.cancellation;
         let folder = hands.toolbox.folder().map(Path::to_path_buf);
         let folder = folder.as_deref();
-        let head =
-            request::head(self.model.id, self.effort, &system_prompt(folder)).map_err(rejected)?;
+        let message_tool = hands.neighbours.map(|_| MESSAGE_DEFINITION);
+        let head = request::head(
+            self.model.id,
+            self.effort,
+            &system_prompt(folder),
+            message_tool,
+        )
+        .map_err(rejected)?;
         let agent = request::agent();
         let interrupted = agent.clone();
         let _shutdown = cancellation.on_cancel(move || interrupted.shutdown());

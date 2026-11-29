@@ -331,6 +331,8 @@ texts! {
     ToolSearchWeb = "tool-search-web",
     /// Conversation: a tool that hands a task to another agent.
     ToolDelegate = "tool-delegate",
+    /// Conversation: a message written to another session of the window, or received from one.
+    ToolMessage = "tool-message",
     /// Conversation: any other tool, in front of its name.
     ToolOther = "tool-other",
     /// Conversation: a tool could not do what Claude asked.

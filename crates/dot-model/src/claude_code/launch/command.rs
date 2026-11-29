@@ -63,7 +63,7 @@ pub(crate) struct Options<'a> {
     pub(crate) summary_window: Option<u64>,
     pub(crate) reading: Reading,
     pub(crate) instructions: Option<&'a Handed>,
-    pub(crate) agents: Option<&'a str>,
+    pub(crate) servers: Option<&'a str>,
 }
 
 pub(crate) fn command(
@@ -92,8 +92,8 @@ pub(crate) fn command(
     if let Some(handed) = options.instructions {
         command.args([SETTINGS, &handed.settings]);
     }
-    if let Some(agents) = options.agents {
-        command.args([MCP_SERVERS, agents]);
+    if let Some(servers) = options.servers {
+        command.args([MCP_SERVERS, servers]);
     }
     if let Some(SessionId(session)) = options.session {
         command.args([RESUME, session]);

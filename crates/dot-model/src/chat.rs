@@ -2,8 +2,8 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use dot_api::{
-    Cancellation, Chat, Compactor, Credential, Instructions, Permissions, Prompt, Reading, Reply,
-    ReplyError, ReplyEvent, Summaries, Toolbox, Tuning,
+    Cancellation, Chat, Compactor, Credential, Instructions, Neighbours, Permissions, Prompt,
+    Reading, Reply, ReplyError, ReplyEvent, Summaries, Toolbox, Tuning,
 };
 use dot_process::LoginPath;
 use serde::Serialize;
@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::claude_code::{ClaudeCodeChat, Kept};
 use crate::messages::{Authorization, Hands, MessagesChat};
+use crate::neighbours::Visit;
 
 const MEMORY_FORMAT: u64 = 1;
 const FORMAT: &str = "format";
@@ -46,6 +47,7 @@ const END_OF_HEADER: u8 = b'\n';
 pub struct ClaudeChat<T, C> {
     toolbox: T,
     compactor: C,
+    neighbours: Option<Box<dyn Neighbours>>,
     messages: MessagesChat,
     claude_code: ClaudeCodeChat,
 }
@@ -83,6 +85,7 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
         Self {
             toolbox,
             compactor,
+            neighbours: None,
             messages: MessagesChat::new(tuning.model, tuning.effort),
             claude_code: ClaudeCodeChat::new(
                 tuning.model,
@@ -151,6 +154,20 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
         self
     }
 
+    /// Lets this conversation meet the other sessions of the window through `neighbours`; alone
+    /// unless this is called.
+    ///
+    /// Both ways, Claude then gets Dot's `message_session` tool, which leaves a message for
+    /// another session, and a note after the prompt whenever the other sessions at work in the
+    /// same project changed since the previous reply, with the messages left for it, which the
+    /// reply also shows. Dot refuses to write a file another session changed since Claude last
+    /// read it, and tells Claude why: Claude reads it again before changing it.
+    #[must_use]
+    pub fn among(mut self, neighbours: impl Neighbours + 'static) -> Self {
+        self.neighbours = Some(Box::new(neighbours));
+        self
+    }
+
     /// Has Claude Code, and the commands it runs, find programs where the user's login shell
     /// finds them, as in a terminal; in Dot's own `PATH` unless this is called.
     ///
@@ -167,17 +184,28 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
 impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
     fn reply(
         &mut self,
-        prompt: Prompt,
+        mut prompt: Prompt,
         credential: &Credential,
         cancellation: &Cancellation,
         permissions: &dyn Permissions,
         on_event: &mut dyn FnMut(ReplyEvent),
     ) -> Result<Reply, ReplyError> {
+        let neighbours = self.neighbours.as_deref();
+        let folder = self.toolbox.folder();
+        let mut visit = neighbours
+            .map(|neighbours| Visit::begin(neighbours, folder, &mut prompt, &mut *on_event));
+        let on_event = &mut |event: ReplyEvent| {
+            if let Some(visit) = visit.as_mut() {
+                visit.notice(&event);
+            }
+            on_event(event);
+        };
         let mut hands = Hands {
             toolbox: &mut self.toolbox,
             permissions,
             cancellation,
             compactor: &self.compactor,
+            neighbours,
         };
         let authorization = match credential {
             Credential::ApiKey(key) => Authorization::ApiKey(key),
@@ -193,6 +221,9 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
     fn reset(&mut self) {
         self.messages.reset();
         self.claude_code.reset();
+        if let Some(neighbours) = &self.neighbours {
+            neighbours.reset();
+        }
     }
 
     fn tune(&mut self, tuning: Tuning) {

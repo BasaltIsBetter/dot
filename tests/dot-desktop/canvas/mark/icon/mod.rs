@@ -26,6 +26,7 @@ fn every_icon() -> Vec<Icon> {
         Glyph::Command,
         Glyph::Agents,
         Glyph::Web,
+        Glyph::Message,
         Glyph::Other,
     ];
     std::iter::once(Icon::Model)

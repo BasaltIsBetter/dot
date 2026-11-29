@@ -14,7 +14,7 @@ fn text(prompt: &str) -> Prompt {
 }
 
 fn body(model: &str, effort: Effort, system: &str, history: &[u8]) -> serde_json::Result<Vec<u8>> {
-    let head = head(model, effort, system)?;
+    let head = head(model, effort, system, None)?;
     Ok([head.as_slice(), history, MESSAGES_END].concat())
 }
 

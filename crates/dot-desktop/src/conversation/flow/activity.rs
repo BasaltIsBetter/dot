@@ -98,7 +98,7 @@ const fn verb_of(glyph: Glyph) -> Text {
         Glyph::Create => Text::StateCreating,
         Glyph::Command => Text::StateRunning,
         Glyph::Web => Text::StateBrowsing,
-        Glyph::Agents | Glyph::Other => Text::StateUsing,
+        Glyph::Agents | Glyph::Message | Glyph::Other => Text::StateUsing,
     }
 }
 

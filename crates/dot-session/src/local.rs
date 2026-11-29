@@ -5,6 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use dot_api::{Cost, Reply, Session, SessionStatus, Spending};
 
 use crate::git;
+use crate::neighbours::Neighbour;
 use crate::readable::is_readable;
 
 const UNREADABLE_CHARACTER: char = char::REPLACEMENT_CHARACTER;
@@ -13,6 +14,7 @@ const UNREADABLE_CHARACTER: char = char::REPLACEMENT_CHARACTER;
 #[derive(Debug)]
 pub struct LocalSession {
     folder: Option<PathBuf>,
+    neighbour: Option<Neighbour>,
     spending: Mutex<Spending>,
 }
 
@@ -24,8 +26,17 @@ impl LocalSession {
     pub fn new(folder: Option<PathBuf>) -> Self {
         Self {
             folder,
+            neighbour: None,
             spending: Mutex::default(),
         }
+    }
+
+    /// Returns the session with its place among the other sessions of the window, where the name
+    /// the window shows for it goes ([`Session::shown_as`]).
+    #[must_use]
+    pub fn among(mut self, neighbour: Neighbour) -> Self {
+        self.neighbour = Some(neighbour);
+        self
     }
 
     fn spent(&self) -> MutexGuard<'_, Spending> {
@@ -78,6 +89,12 @@ impl Session for LocalSession {
         let mut spent = self.spent();
         spent.usage.context_tokens = 0;
         spent.usage.base_tokens = 0;
+    }
+
+    fn shown_as(&self, name: &str) {
+        if let Some(neighbour) = &self.neighbour {
+            neighbour.shown_as(name);
+        }
     }
 }
 

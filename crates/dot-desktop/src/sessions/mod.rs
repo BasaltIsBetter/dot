@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use dot_api::{Archive, Hue, KeptId, Opening, PermissionMode, Prompt, Translator, Tuning};
+use dot_api::{Archive, Hue, KeptId, Opening, PermissionMode, Prompt, Session, Translator, Tuning};
 
 use crate::app::Parts;
 use crate::conversation::{Conversation, Recall};
@@ -243,7 +243,11 @@ impl<P: Parts> Sessions<P> {
         self.opened
             .iter()
             .enumerate()
-            .map(|(index, opened)| Card::of(opened, index == self.active, look, now, translator))
+            .map(|(index, opened)| {
+                let card = Card::of(opened, index == self.active, look, now, translator);
+                opened.session.shown_as(&card.name);
+                card
+            })
             .collect()
     }
 

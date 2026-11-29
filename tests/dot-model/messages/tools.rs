@@ -44,6 +44,7 @@ fn answered(turn: &Turn<'_>, runs: bool, cancellation: &Cancellation) -> Answere
         permissions: &Answering::with(Decision::Allow),
         cancellation,
         compactor: &Untouched,
+        neighbours: None,
     };
     let mut heard = Vec::new();
     let results = answer(turn, runs, &mut hands, &mut |event| heard.push(event));
@@ -91,6 +92,7 @@ fn hands_over_what_a_running_command_prints_as_a_person_reads_it() {
         permissions: &Answering::with(Decision::Allow),
         cancellation: &Cancellation::new(),
         compactor: &Naming,
+        neighbours: None,
     };
     let mut heard = Vec::new();
 

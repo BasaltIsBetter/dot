@@ -129,6 +129,7 @@ fn reply_with(
         permissions,
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     let result = chat.reply(text(prompt), &hands, &mut |event| {
         heard.push(event);
@@ -334,6 +335,7 @@ fn stops_at_once_when_cancelled_mid_reply() {
                 permissions: &Answering::with(Decision::Deny),
                 cancellation: &cancellation,
                 compactor: &Untouched,
+                neighbours: None,
             };
             chat.reply(text("Salut"), &hands, &mut |event| {
                 heard_sender.send(event).unwrap();
@@ -389,6 +391,7 @@ fn hands_the_images_over_with_the_text() {
         permissions: &Answering::with(Decision::Deny),
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
     claude.chat().reply(prompt, &hands, &mut |_| {}).unwrap();
 
@@ -413,6 +416,7 @@ fn reads_a_line_of_claude_code_up_to_sixteen_mebibytes() {
         permissions: &Answering::with(Decision::Deny),
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
 
     let listened = Listener {
@@ -535,6 +539,7 @@ fn runs_claude_code_in_the_project_folder() {
         permissions: &Answering::with(Decision::Deny),
         cancellation: &Cancellation::new(),
         compactor: &Untouched,
+        neighbours: None,
     };
 
     claude
@@ -977,4 +982,40 @@ fn resumes_a_session_taken_up_from_a_memory_and_bills_only_what_is_new() {
             .ends_with(&format!("--resume\n{SESSION}\n"))
     );
     assert_eq!(reply.cost, Cost::from_micro_dollars(100));
+}
+
+#[test]
+fn among_other_sessions_claude_code_is_handed_dot_s_own_server() {
+    let claude = FakeClaude::printing("among", &whole_reply(), "");
+    let witness = crate::neighbours::tests::Witness::default();
+    let hands = Hands {
+        toolbox: &mut FakeToolbox::without_folder(),
+        permissions: &Answering::with(Decision::Deny),
+        cancellation: &Cancellation::new(),
+        compactor: &Untouched,
+        neighbours: Some(&witness),
+    };
+
+    claude
+        .chat()
+        .reply(text("go"), &hands, &mut |_| {})
+        .unwrap();
+
+    let arguments = claude.read("arguments.txt");
+    let mut lines = arguments.lines();
+    lines.find(|line| *line == "--mcp-config").unwrap();
+    let servers: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+    assert_eq!(
+        servers["mcpServers"]["dot"],
+        serde_json::json!({"type": "sdk", "name": "dot"})
+    );
+}
+
+#[test]
+fn alone_claude_code_is_handed_no_server() {
+    let claude = FakeClaude::printing("alone", &whole_reply(), "");
+
+    reply_to(&mut claude.chat(), "go").0.unwrap();
+
+    assert!(!claude.read("arguments.txt").contains("--mcp-config"));
 }

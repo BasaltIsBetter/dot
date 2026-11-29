@@ -114,6 +114,13 @@ pub trait Session: Send + Sync {
     /// Empties the context and forgets its base: the conversation starts afresh. What was spent
     /// stays counted.
     fn clear_context(&self);
+
+    /// Takes `name` as the name the window shows for the session, for the other sessions' Claude
+    /// to tell it apart and write to it.
+    ///
+    /// Called each time the window draws the session's name, so it must stay cheap when the name
+    /// has not changed. Does nothing for a [`Session`] that leaves this method alone.
+    fn shown_as(&self, _name: &str) {}
 }
 
 impl Cost {

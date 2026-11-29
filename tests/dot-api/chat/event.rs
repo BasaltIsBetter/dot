@@ -32,6 +32,20 @@ fn keeps_pieces_of_text_under_stable_names() {
 }
 
 #[test]
+fn keeps_a_message_between_sessions_under_a_stable_name() {
+    written_as(
+        &ReplyEvent::ToolStarted {
+            id: "m1".to_owned(),
+            tool: ToolUse {
+                kind: ToolKind::Message,
+                subject: "→ Session 2: wait".to_owned(),
+            },
+        },
+        r#"{"tool-started":{"id":"m1","tool":{"kind":"message","subject":"→ Session 2: wait"}}}"#,
+    );
+}
+
+#[test]
 fn keeps_tools_under_stable_names() {
     written_as(
         &ReplyEvent::ToolStarted {

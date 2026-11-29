@@ -52,6 +52,7 @@ fn window_in(folder: Option<&str>) -> Window {
         ((PermissionMode::Ask, test_settings().tuning), &sender),
         (Hue::Violet, 7),
         Arc::new(archive.clone()),
+        Arc::default(),
     );
     sessions.active_mut().folder = folder.map(PathBuf::from);
     Window {

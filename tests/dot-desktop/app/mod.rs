@@ -11,6 +11,7 @@ use crate::canvas::{Bounds, Reticle, Scene};
 use crate::editor::tests::MemoryWorkspace;
 use crate::event::Keystroke;
 use crate::keeping::tests::{MemoryArchive, MemoryPrompts};
+use crate::reply::RecordingWakefulness;
 use crate::reply::tests::ScriptedChat;
 use crate::settings::tests::{MemoryPreferences, test_settings};
 use crate::sign_in::{FakeConnector, Report};
@@ -99,6 +100,7 @@ impl Parts for TestParts {
     type Preferences = MemoryPreferences;
     type Archive = MemoryArchive;
     type Prompts = MemoryPrompts;
+    type Wakefulness = RecordingWakefulness;
     type Mailbox = Sender<Delivery>;
     type Canvas = RecordingCanvas;
 }
@@ -141,7 +143,7 @@ pub(crate) fn app_chatting_with(
         connector,
         opener(chat),
         (choices_with(MemoryPreferences::default()), test_keep()),
-        (sender, Arc::new(MemoryWorkspace::default())),
+        (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
     );
     app.canvas = Some(RecordingCanvas::default());
     app.window.size = RETINA_SIZE;
@@ -334,7 +336,7 @@ fn events_before_the_window_opens_change_nothing() {
         FakeConnector::default(),
         opener(ScriptedChat::default()),
         (choices_with(MemoryPreferences::default()), test_keep()),
-        (sender, Arc::new(MemoryWorkspace::default())),
+        (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
     );
 
     assert_eq!(act(&mut app, WindowAction::Paint), Flow::Continue);

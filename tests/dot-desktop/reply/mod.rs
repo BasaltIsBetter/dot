@@ -11,6 +11,7 @@ use dot_api::{
 
 use super::*;
 use crate::keeping::tests::{MemoryArchive, MemoryJournal};
+use crate::reply::RecordingWakefulness;
 use crate::sign_in::FakeConnector;
 use crate::status_bar::FixedSession;
 use crate::worker::join;
@@ -131,8 +132,14 @@ pub(crate) fn wait_until(what: &str, happened: impl Fn() -> bool) {
     }
 }
 
-pub(crate) type TestReplies =
-    Replies<FakeConnector, FixedSession, ScriptedChat, Sender<ReplyNews>, MemoryJournal>;
+pub(crate) type TestReplies = Replies<
+    FakeConnector,
+    FixedSession,
+    ScriptedChat,
+    Sender<ReplyNews>,
+    MemoryJournal,
+    RecordingWakefulness,
+>;
 
 pub(crate) fn unkept() -> Recorder<MemoryJournal> {
     let archive = MemoryArchive::default();
@@ -176,7 +183,7 @@ pub(crate) fn replies_with_session(
     let (sender, receiver) = mpsc::channel();
     let session = Arc::new(FixedSession::default());
     let replies = Replies::new(
-        Arc::new(connector),
+        (Arc::new(connector), Arc::default()),
         Arc::clone(&session),
         (chat, unkept()),
         mode,

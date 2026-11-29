@@ -6,3 +6,8 @@ Pushing the tag `vx.y.z` publishes the version with this section as its notes; t
 the section is missing or empty.
 
 ## [Unreleased]
+
+### New
+
+- While Claude works in a session, the Mac no longer falls asleep on its own, however long you
+  stay away; the screen still turns off. It may sleep again while a question waits for your answer.

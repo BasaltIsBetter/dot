@@ -31,6 +31,7 @@ pub(crate) fn sessions(count: usize) -> (TestSessions, Receiver<Delivery>) {
         ((PermissionMode::Ask, test_settings().tuning), &sender),
         (Hue::Violet, 7),
         Arc::new(MemoryArchive::default()),
+        Arc::default(),
     );
     for _ in 1..count {
         sessions.open(
@@ -212,6 +213,7 @@ fn recorded() -> Recorded {
         (answering, &sender),
         (Hue::Violet, 7),
         Arc::new(MemoryArchive::default()),
+        Arc::default(),
     );
     sessions.open(
         (FixedSession::default(), second),

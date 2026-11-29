@@ -1,9 +1,10 @@
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use dot_api::{Cancellation, Decision, Permission, PermissionMode, Permissions, Policy, Verdict};
 
+use crate::reply::awake::{Vigil, Wakefulness};
 use crate::reply::{News, ReplyNews};
 
 const CANCELLATION_CHECK: Duration = Duration::from_millis(50);
@@ -24,10 +25,11 @@ struct Shared {
     policy: Policy,
 }
 
-pub(crate) struct Asker<'d> {
+pub(crate) struct Asker<'d, W: Wakefulness> {
     pub(crate) id: u64,
     pub(crate) asking: Asking,
     pub(crate) deliver: &'d dyn Fn(ReplyNews),
+    pub(crate) vigil: &'d Vigil<'d, W>,
 }
 
 impl Asking {
@@ -62,7 +64,7 @@ impl Asking {
     }
 }
 
-impl Permissions for Asker<'_> {
+impl<W: Wakefulness> Permissions for Asker<'_, W> {
     fn ask(&self, permission: &Permission, cancellation: &Cancellation) -> Decision {
         if cancellation.is_cancelled() {
             return Decision::Deny;
@@ -77,18 +79,24 @@ impl Permissions for Asker<'_> {
             shared.waiting = Some(sender);
             answers
         };
-        (self.deliver)(ReplyNews {
-            id: self.id,
-            news: News::Asked(permission.clone()),
-        });
 
-        loop {
-            match answers.recv_timeout(CANCELLATION_CHECK) {
-                Ok(decision) => return decision,
-                Err(RecvTimeoutError::Timeout) if !cancellation.is_cancelled() => {}
-                Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-                    return Decision::Deny;
-                }
+        self.vigil.rest_while(|| {
+            (self.deliver)(ReplyNews {
+                id: self.id,
+                news: News::Asked(permission.clone()),
+            });
+            answered(&answers, cancellation)
+        })
+    }
+}
+
+fn answered(answers: &Receiver<Decision>, cancellation: &Cancellation) -> Decision {
+    loop {
+        match answers.recv_timeout(CANCELLATION_CHECK) {
+            Ok(decision) => return decision,
+            Err(RecvTimeoutError::Timeout) if !cancellation.is_cancelled() => {}
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
+                return Decision::Deny;
             }
         }
     }

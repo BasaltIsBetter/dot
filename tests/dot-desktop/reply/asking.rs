@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use dot_api::Action;
 
 use super::*;
+use crate::reply::RecordingWakefulness;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 const PROMPT: Duration = Duration::from_millis(500);
@@ -32,16 +33,29 @@ fn ask_in_the_background(
     permission: Permission,
     cancellation: &Cancellation,
 ) -> (Receiver<Decision>, Receiver<ReplyNews>) {
+    let wakefulness = RecordingWakefulness::default();
+    ask_watched(asking, permission, cancellation, &wakefulness)
+}
+
+fn ask_watched(
+    asking: &Asking,
+    permission: Permission,
+    cancellation: &Cancellation,
+    wakefulness: &RecordingWakefulness,
+) -> (Receiver<Decision>, Receiver<ReplyNews>) {
     let (sender, receiver) = mpsc::channel();
     let (decide, decision) = mpsc::channel();
     let asking = asking.clone();
     let cancellation = cancellation.clone();
+    let wakefulness = wakefulness.clone();
     thread::spawn(move || {
         let deliver = move |news: ReplyNews| sender.send(news).unwrap();
+        let vigil = Vigil::keep(&wakefulness);
         let asker = Asker {
             id: 7,
             asking,
             deliver: &deliver,
+            vigil: &vigil,
         };
         decide.send(asker.ask(&permission, &cancellation)).unwrap();
     });
@@ -187,4 +201,39 @@ fn always_on_a_change_never_lets_a_git_hook_through() {
 
     assert!(!asks_again(&asking, change("README.md")));
     assert!(asks_again(&asking, change(".git/hooks/pre-commit")));
+}
+
+#[test]
+fn lets_the_computer_sleep_while_the_question_waits_then_keeps_it_awake_again() {
+    let asking = Asking::new(PermissionMode::Ask);
+    let permission = run("ls");
+    let wakefulness = RecordingWakefulness::default();
+    let (asked, news) = ask_watched(
+        &asking,
+        permission.clone(),
+        &Cancellation::new(),
+        &wakefulness,
+    );
+    news.recv_timeout(PATIENCE).unwrap();
+    let held_while_waiting = wakefulness.held();
+
+    assert!(asking.answer(Answer::Allow, &permission));
+    assert_eq!(asked.recv_timeout(PATIENCE), Ok(Decision::Allow));
+
+    assert_eq!(held_while_waiting, 0);
+    assert_eq!(wakefulness.taken(), 2);
+}
+
+#[test]
+fn an_action_allowed_without_a_question_never_lets_the_computer_sleep() {
+    let wakefulness = RecordingWakefulness::default();
+    let (asked, _news) = ask_watched(
+        &Asking::new(PermissionMode::Bypass),
+        run("ls"),
+        &Cancellation::new(),
+        &wakefulness,
+    );
+
+    assert_eq!(asked.recv_timeout(PATIENCE), Ok(Decision::Allow));
+    assert_eq!(wakefulness.taken(), 1);
 }

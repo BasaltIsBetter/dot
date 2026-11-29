@@ -42,6 +42,7 @@ pub(crate) type SessionReplies<P> = Replies<
     <P as Parts>::Chat,
     Tagged<<P as Parts>::Mailbox>,
     <<P as Parts>::Archive as Archive>::Journal,
+    <P as Parts>::Wakefulness,
 >;
 
 pub(crate) struct WindowSession<P: Parts> {
@@ -75,6 +76,7 @@ impl<P: Parts> WindowSession<P> {
 
 pub(crate) struct Sessions<P: Parts> {
     archive: Arc<P::Archive>,
+    wakefulness: Arc<P::Wakefulness>,
     opened: Vec<WindowSession<P>>,
     stopping: Vec<JoinHandle<()>>,
     active: usize,
@@ -90,9 +92,11 @@ impl<P: Parts> Sessions<P> {
         (answering, mailbox): ((PermissionMode, Tuning), &P::Mailbox),
         (first, seed): (Hue, u64),
         archive: Arc<P::Archive>,
+        wakefulness: Arc<P::Wakefulness>,
     ) -> Self {
         let mut sessions = Self {
             archive,
+            wakefulness,
             opened: Vec::new(),
             stopping: Vec::new(),
             active: 0,
@@ -310,7 +314,7 @@ impl<P: Parts> Sessions<P> {
         let tagged = Tagged::new(mailbox.clone(), key);
         let recorder = Recorder::new(self.archive.journal(kept), clock);
         let mut replies = Replies::new(
-            Arc::clone(connector),
+            (Arc::clone(connector), Arc::clone(&self.wakefulness)),
             Arc::clone(&session),
             (chat, recorder),
             mode,

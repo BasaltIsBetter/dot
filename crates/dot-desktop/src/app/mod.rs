@@ -25,7 +25,7 @@ use crate::editor::DiskNews;
 use crate::error::DesktopError;
 use crate::event::{Delivery, Flow, WindowAction};
 use crate::keeping::{Keeping, KeptNews};
-use crate::reply::ReplyNews;
+use crate::reply::{ReplyNews, SystemWakefulness, Wakefulness};
 use crate::sessions::{NameField, SessionKey, Sessions};
 use crate::settings::{Keeper, SettingsNews, SettingsScreen};
 use crate::shell::ChosenFolder;
@@ -44,6 +44,7 @@ pub(crate) trait Parts {
     type Preferences: Preferences + 'static;
     type Archive: Archive + 'static;
     type Prompts: PromptHistory + 'static;
+    type Wakefulness: Wakefulness;
     type Mailbox: Mailbox<Report>
         + Mailbox<SessionStatus>
         + Mailbox<(SessionKey, ReplyNews)>
@@ -136,6 +137,7 @@ where
     type Preferences = F;
     type Archive = A;
     type Prompts = R;
+    type Wakefulness = SystemWakefulness;
     type Mailbox = Arc<EventLoopProxy<Delivery>>;
     type Canvas = GpuCanvas;
 }
@@ -146,7 +148,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
         connector: P::Connector,
         mut open: Opener<P>,
         (choices, keep): Starting<P>,
-        (mailbox, workspace): (P::Mailbox, Arc<P::Workspace>),
+        (mailbox, workspace, wakefulness): (P::Mailbox, Arc<P::Workspace>, Arc<P::Wakefulness>),
     ) -> Self {
         let connector = Arc::new(connector);
         let archive = Arc::new(keep.archive);
@@ -164,6 +166,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             (answering, &mailbox),
             (settings.color, seed),
             Arc::clone(&archive),
+            wakefulness,
         );
         sessions.active_mut().folder.clone_from(&folder);
         Self {

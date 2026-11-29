@@ -34,6 +34,7 @@ use winit::event_loop::EventLoop;
 
 use crate::app::{DesktopApp, OnDesktop};
 use crate::event::Delivery;
+use crate::reply::SystemWakefulness;
 
 pub use crate::error::DesktopError;
 
@@ -79,6 +80,12 @@ pub struct Keep<A, R> {
 /// session's conversation in the background, with the credential `connector` hands out, and the
 /// reply streams in as it arrives, even while another session is shown; escape stops it.
 ///
+/// While a session works, from the prompt sent until its reply ends, summary between two
+/// prompts included, the Mac does not fall asleep on its own nor puts Dot in App Nap, however
+/// long the user stays away; the screen still dims and sleeps. The Mac may sleep again while
+/// Claude waits for the user to answer a question. Nothing keeps it awake when the user puts it
+/// to sleep or closes its lid, nor on Linux.
+///
 /// The user's settings, in [`Choices`], decide the model, the effort and the summaries of every
 /// reply, whether each action Claude wants to take on the Mac is put to the user in place of the
 /// prompter or allowed at once, and how the window looks. They open over the conversation with
@@ -121,7 +128,7 @@ where
 {
     let event_loop = EventLoop::<Delivery>::with_user_event().build()?;
     let proxy = Arc::new(event_loop.create_proxy());
-    let parts = (proxy, Arc::new(workspace));
+    let parts = (proxy, Arc::new(workspace), Arc::new(SystemWakefulness));
     let open = Box::new(open);
     let mut app = DesktopApp::<OnDesktop<T, K, S, H, W, F, A, R>>::new(
         translator,

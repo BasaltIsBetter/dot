@@ -38,7 +38,7 @@ fn keeping_in(preferences: MemoryPreferences, chat: ScriptedChat) -> (TestApp, R
         connected(),
         opener(chat),
         (choices_with(preferences), test_keep()),
-        (sender, Arc::new(MemoryWorkspace::default())),
+        (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
     );
     app.canvas = Some(RecordingCanvas::default());
     app.window.size = RETINA_SIZE;

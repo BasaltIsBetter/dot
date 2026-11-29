@@ -1,4 +1,5 @@
 mod asking;
+mod awake;
 mod recorder;
 mod runner;
 
@@ -15,12 +16,16 @@ use crate::worker::Mailbox;
 
 pub(crate) use self::asking::Answer;
 use self::asking::Asking;
+#[cfg(test)]
+pub(crate) use self::awake::tests::RecordingWakefulness;
+pub(crate) use self::awake::{SystemWakefulness, Wakefulness};
 pub(crate) use self::recorder::{Clock, Opened, Recorder};
 use self::runner::{Crew, Job, Runner};
 
-pub(crate) struct Replies<K, S, H, M, J> {
+pub(crate) struct Replies<K, S, H, M, J, W> {
     connector: Arc<K>,
     session: Arc<S>,
+    wakefulness: Arc<W>,
     mailbox: M,
     chat: Option<(H, Recorder<J>)>,
     runner: Option<Runner>,
@@ -49,16 +54,17 @@ struct Live {
     cancellation: Cancellation,
 }
 
-impl<K, S, H, M, J> Replies<K, S, H, M, J>
+impl<K, S, H, M, J, W> Replies<K, S, H, M, J, W>
 where
     K: Connector + 'static,
     S: Session + 'static,
     H: Chat + 'static,
     M: Mailbox<ReplyNews>,
     J: Journal + 'static,
+    W: Wakefulness,
 {
     pub(crate) fn new(
-        connector: Arc<K>,
+        (connector, wakefulness): (Arc<K>, Arc<W>),
         session: Arc<S>,
         chat: (H, Recorder<J>),
         mode: PermissionMode,
@@ -67,6 +73,7 @@ where
         Self {
             connector,
             session,
+            wakefulness,
             mailbox,
             chat: Some(chat),
             runner: None,
@@ -165,6 +172,7 @@ where
             let crew = Crew {
                 connector: Arc::clone(&self.connector),
                 session: Arc::clone(&self.session),
+                wakefulness: Arc::clone(&self.wakefulness),
                 asking: self.asking.clone(),
                 mailbox: self.mailbox.clone(),
             };
@@ -174,7 +182,7 @@ where
     }
 }
 
-impl<K, S, H, M, J> Replies<K, S, H, M, J> {
+impl<K, S, H, M, J, W> Replies<K, S, H, M, J, W> {
     fn stop_settling(&mut self) {
         if let Some(settling) = self.settling.take() {
             settling.cancel();
@@ -182,7 +190,7 @@ impl<K, S, H, M, J> Replies<K, S, H, M, J> {
     }
 }
 
-impl<K, S, H, M, J> Drop for Replies<K, S, H, M, J> {
+impl<K, S, H, M, J, W> Drop for Replies<K, S, H, M, J, W> {
     fn drop(&mut self) {
         if let Some(live) = self.live.take() {
             live.cancellation.cancel();

@@ -9,6 +9,7 @@ use dot_api::{
 
 use super::*;
 use crate::keeping::tests::{MemoryArchive, MemoryJournal};
+use crate::reply::RecordingWakefulness;
 use crate::reply::recorder::Clock;
 use crate::reply::tests::{ScriptedChat, Settling, asked, connected, unkept, wait_until};
 use crate::sign_in::FakeConnector;
@@ -24,11 +25,27 @@ fn started_keeping(
     chat: ScriptedChat,
     recorder: Recorder<MemoryJournal>,
 ) -> (Runner, Arc<FixedSession>, Receiver<ReplyNews>) {
+    let wakefulness = RecordingWakefulness::default();
+    started_with(chat, recorder, &wakefulness)
+}
+
+fn started_watched(chat: ScriptedChat) -> (Runner, RecordingWakefulness, Receiver<ReplyNews>) {
+    let wakefulness = RecordingWakefulness::default();
+    let (runner, _session, received) = started_with(chat, unkept(), &wakefulness);
+    (runner, wakefulness, received)
+}
+
+fn started_with(
+    chat: ScriptedChat,
+    recorder: Recorder<MemoryJournal>,
+    wakefulness: &RecordingWakefulness,
+) -> (Runner, Arc<FixedSession>, Receiver<ReplyNews>) {
     let (mailbox, received) = mpsc::channel();
     let session = Arc::new(FixedSession::default());
-    let crew: Crew<FakeConnector, FixedSession, Sender<ReplyNews>> = Crew {
+    let crew: Crew<FakeConnector, FixedSession, Sender<ReplyNews>, RecordingWakefulness> = Crew {
         connector: Arc::new(connected()),
         session: Arc::clone(&session),
+        wakefulness: Arc::new(wakefulness.clone()),
         asking: Asking::new(PermissionMode::Bypass),
         mailbox,
     };
@@ -281,6 +298,72 @@ fn hands_the_settling_its_own_way_to_be_stopped() {
 
     assert!(!stopped_by_the_reply);
     assert!(stopped.load(Ordering::Relaxed));
+}
+
+#[test]
+fn keeps_the_computer_awake_while_a_reply_works_then_lets_it_sleep() {
+    let chat = ScriptedChat {
+        waits_to_be_stopped: true,
+        ..ScriptedChat::default()
+    };
+    let prompts = Arc::clone(&chat.prompts);
+    let (runner, wakefulness, received) = started_watched(chat);
+    let cancellation = Cancellation::new();
+
+    runner.send(reply(0, &cancellation));
+    wait_until("the reply never started", || {
+        !prompts.lock().unwrap().is_empty()
+    });
+    let held_while_replying = wakefulness.held();
+    cancellation.cancel();
+    end_of(&received, 0);
+
+    assert_eq!(held_while_replying, 1);
+    wait_until("the computer was still held awake", || {
+        wakefulness.held() == 0
+    });
+    assert_eq!(wakefulness.taken(), 1);
+}
+
+#[test]
+fn keeps_the_computer_awake_while_the_conversation_settles() {
+    let chat = ScriptedChat {
+        settling: Settling::UntilReleased,
+        ..ScriptedChat::default()
+    };
+    let (settles, released) = (Arc::clone(&chat.settles), Arc::clone(&chat.released));
+    let (runner, wakefulness, received) = started_watched(chat);
+
+    runner.send(reply(0, &Cancellation::new()));
+    assert!(matches!(end_of(&received, 0), News::Ended(Ok(_))));
+    wait_until("nothing was settled", || {
+        settles.load(Ordering::Relaxed) == 1
+    });
+    let held_while_settling = wakefulness.held();
+    released.store(true, Ordering::Relaxed);
+
+    assert_eq!(held_while_settling, 1);
+    wait_until("the computer was still held awake", || {
+        wakefulness.held() == 0
+    });
+}
+
+#[test]
+fn starting_over_or_tuning_keeps_nothing_awake() {
+    let chat = ScriptedChat::default();
+    let (resets, tunings) = (Arc::clone(&chat.resets), Arc::clone(&chat.tunings));
+    let (runner, wakefulness, _received) = started_watched(chat);
+
+    runner.send(Job::Reset);
+    runner.send(Job::Tune(crate::settings::tests::test_settings().tuning));
+    wait_until("the conversation was not started over", || {
+        resets.load(Ordering::Relaxed) == 1
+    });
+    wait_until("the conversation was not tuned", || {
+        !tunings.lock().unwrap().is_empty()
+    });
+
+    assert_eq!(wakefulness.taken(), 0);
 }
 
 fn kept_by(archive: &MemoryArchive) -> Vec<Happened<'static>> {

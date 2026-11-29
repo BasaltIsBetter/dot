@@ -12,6 +12,7 @@ use dot_api::{
 
 use crate::error::Problem;
 use crate::reply::asking::{Asker, Asking};
+use crate::reply::awake::{Vigil, Wakefulness};
 use crate::reply::recorder::{Opened, Recorder};
 use crate::reply::{News, ReplyNews};
 use crate::worker::{Mailbox, join};
@@ -33,17 +34,18 @@ pub(crate) enum Job {
     Tune(Tuning),
 }
 
-pub(crate) struct Crew<K, S, M> {
+pub(crate) struct Crew<K, S, M, W> {
     pub(crate) connector: Arc<K>,
     pub(crate) session: Arc<S>,
+    pub(crate) wakefulness: Arc<W>,
     pub(crate) asking: Asking,
     pub(crate) mailbox: M,
 }
 
 impl Runner {
-    pub(crate) fn start<K, S, H, M, J>(
+    pub(crate) fn start<K, S, H, M, J, W>(
         (chat, mut recorder): (H, Recorder<J>),
-        crew: Crew<K, S, M>,
+        crew: Crew<K, S, M, W>,
     ) -> Self
     where
         K: Connector + 'static,
@@ -51,6 +53,7 @@ impl Runner {
         H: Chat + 'static,
         M: Mailbox<ReplyNews>,
         J: Journal + 'static,
+        W: Wakefulness,
     {
         let (jobs, received) = mpsc::channel();
         let thread = thread::spawn(move || serve(chat, &mut recorder, &crew, &received));
@@ -87,10 +90,10 @@ impl Drop for Runner {
     }
 }
 
-fn serve<K, S, H, M, J>(
+fn serve<K, S, H, M, J, W>(
     mut chat: H,
     recorder: &mut Recorder<J>,
-    crew: &Crew<K, S, M>,
+    crew: &Crew<K, S, M, W>,
     jobs: &Receiver<Job>,
 ) where
     K: Connector,
@@ -98,6 +101,7 @@ fn serve<K, S, H, M, J>(
     H: Chat,
     M: Mailbox<ReplyNews>,
     J: Journal,
+    W: Wakefulness,
 {
     for job in jobs {
         match job {
@@ -114,8 +118,10 @@ fn serve<K, S, H, M, J>(
                 cancellation,
                 settling,
             } => {
+                let vigil = Vigil::keep(crew.wakefulness.as_ref());
                 recorder.asked(&prompt, opened, Instant::now());
-                let (ended, spent) = answer(&mut chat, crew, recorder, (id, prompt), &cancellation);
+                let answering = (&cancellation, &vigil);
+                let (ended, spent) = answer(&mut chat, crew, recorder, (id, prompt), answering);
                 recorder.ended(&ended, spent, Instant::now());
                 let ended_well = ended.is_ok();
                 crew.mailbox.deliver(ReplyNews {
@@ -131,12 +137,12 @@ fn serve<K, S, H, M, J>(
     }
 }
 
-fn answer<K, S, H, M, J>(
+fn answer<K, S, H, M, J, W>(
     chat: &mut H,
-    crew: &Crew<K, S, M>,
+    crew: &Crew<K, S, M, W>,
     recorder: &mut Recorder<J>,
     (id, prompt): (u64, Prompt),
-    cancellation: &Cancellation,
+    (cancellation, vigil): (&Cancellation, &Vigil<'_, W>),
 ) -> (Result<Reply, Problem>, Reply)
 where
     K: Connector,
@@ -144,6 +150,7 @@ where
     H: Chat,
     M: Mailbox<ReplyNews>,
     J: Journal,
+    W: Wakefulness,
 {
     if cancellation.is_cancelled() {
         let stopped = Problem::plain(ReplyFailure::Stopped.text());
@@ -158,6 +165,7 @@ where
         id,
         asking: crew.asking.clone(),
         deliver: &deliver,
+        vigil,
     };
 
     let mut spent = Reply::default();
@@ -196,7 +204,7 @@ fn settle(chat: &mut impl Chat, settling: &Cancellation) {
     }
 }
 
-fn start_over<K, S, H: Chat, M>(chat: &mut H, crew: &Crew<K, S, M>)
+fn start_over<K, S, H: Chat, M, W>(chat: &mut H, crew: &Crew<K, S, M, W>)
 where
     S: Session,
 {

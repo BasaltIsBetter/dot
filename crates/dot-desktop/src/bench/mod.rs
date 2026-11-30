@@ -12,8 +12,8 @@ mod tool;
 use std::borrow::Cow;
 
 use dot_api::{
-    Effort, Language, Limits, Model, OutputCompaction, Reply, Session, SessionStatus, Spending,
-    Summaries, Text, Translator, Tuning, Usage,
+    Effort, Language, Limits, Listing, Model, OutputCompaction, Reply, Session, SessionStatus,
+    Spending, Summaries, Text, Translator, Tuning, Usage,
 };
 use std::time::Instant;
 
@@ -38,6 +38,8 @@ const TUNING: Tuning = Tuning {
     effort: Effort::High,
     summaries: Summaries::WhenTheyPay,
     compaction: OutputCompaction::FULL,
+    skills: Listing::WhenNamed,
+    agents: Listing::WhenNamed,
 };
 
 /// The status bar of a session, made into its strip like at every frame.

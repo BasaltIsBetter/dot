@@ -106,8 +106,11 @@ fn lets_each_setting_be_clicked_into_focus() {
             Hit::Choose(..) => None,
         })
         .collect();
-    assert!(focused.starts_with(&[1, 2, 3, 4, 5, 7, 8]), "{focused:?}");
-    for section in [0, 6, 17, 23] {
+    assert!(
+        focused.starts_with(&[1, 2, 3, 4, 5, 6, 7, 9, 10]),
+        "{focused:?}"
+    );
+    for section in [0, 8, 19, 25] {
         assert!(!focused.contains(&section), "{focused:?}");
     }
 }
@@ -123,7 +126,8 @@ fn writes_each_label_and_section_title() {
         Text::SettingsConversation,
         Text::SettingsDisplay,
         Text::SettingModel,
-        Text::SettingSessionsColumn,
+        Text::SettingSkills,
+        Text::SettingColumn,
     ] {
         assert!(texts.iter().any(|shown| shown == text.id()), "{text:?}");
     }
@@ -375,8 +379,8 @@ fn lays_the_row_in_focus_on_the_band_and_the_next_ones_under_its_hint() {
     );
     let gap = layout.scaled(draw::SECTION_GAP);
     assert_eq!(
-        top_of(&drawn, Hit::Focus(7)),
-        Some((frame.band_top + 6.0 * row + gap + hint).round())
+        top_of(&drawn, Hit::Focus(9)),
+        Some((frame.band_top + 8.0 * row + gap + hint).round())
     );
 }
 

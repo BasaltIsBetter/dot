@@ -78,3 +78,41 @@ fn a_damaged_bill_or_ledger_costs_only_itself() {
     assert_eq!(after.billed, 0);
     assert_eq!(after.ledger, Ledger::NOTHING_YET);
 }
+
+#[test]
+fn takes_up_what_the_conversation_named() {
+    let mut before = fresh();
+    before.session = SessionId::parse(SESSION_ID);
+    before.named.skills.insert("simplify".to_owned());
+    before.named.agents.insert("reviewer".to_owned());
+    before.named.containers = true;
+    let mut after = fresh();
+
+    after.take_up(&kept_of(&before));
+
+    assert_eq!(after.named, before.named);
+}
+
+#[test]
+fn writes_nothing_named_until_something_is() {
+    let mut chat = fresh();
+    chat.session = SessionId::parse(SESSION_ID);
+
+    assert_eq!(kept_of(&chat).get("named"), None);
+}
+
+#[test]
+fn takes_up_nothing_named_from_a_value_of_another_shape() {
+    for named in [
+        json!("simplify"),
+        json!({"skills": "simplify"}),
+        json!(null),
+    ] {
+        let mut chat = fresh();
+        chat.named.skills.insert("left".to_owned());
+
+        chat.take_up(&json!({"session": SESSION_ID, "billed": 0, "named": named}));
+
+        assert_eq!(chat.named, Named::default(), "{named}");
+    }
+}

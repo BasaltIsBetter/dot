@@ -1,17 +1,39 @@
 use std::io::{self, BufReader};
 use std::process::{ChildStdout, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
+use std::time::Instant;
 
-use dot_api::Toolbox;
+use dot_api::{Prompt, Toolbox};
 use dot_process::{LiveOutputs, LivePiece, read_line};
 
 use crate::claude_code::EXIT_GRACE;
-use crate::claude_code::launch::{CANCEL_GRACE, Running};
+use crate::claude_code::launch::{CANCEL_GRACE, Running, hand_over};
+use crate::claude_code::listen::answer::Opened;
 use crate::claude_code::listen::{Heard, LONGEST_LINE, Listener};
+use crate::claude_code::listing::{self, Opening, PATIENCE, rewritten};
 
 pub(crate) const QUEUED: usize = 64;
+
+pub(crate) struct Asking<'a> {
+    pub(crate) prompt: Prompt,
+    pub(crate) typed: usize,
+    pub(crate) opening: Opening<'a>,
+}
+
+pub(crate) struct Listened<'h> {
+    pub(crate) heard: io::Result<Heard<'h>>,
+    pub(crate) status: io::Result<ExitStatus>,
+    pub(crate) handed: io::Result<()>,
+}
+
+pub(crate) struct Early<'r> {
+    incoming: &'r Receiver<Incoming>,
+    until: Instant,
+    pub(crate) kept: Vec<Incoming>,
+    ended: bool,
+}
 
 #[derive(Debug)]
 pub(crate) enum Incoming {
@@ -35,7 +57,8 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         stdout: Option<ChildStdout>,
         live: Option<&LiveOutputs>,
         running: &Running,
-    ) -> (io::Result<Heard<'h>>, io::Result<ExitStatus>) {
+        asking: Asking<'_>,
+    ) -> Listened<'h> {
         let cancellation = self.hands.cancellation;
         let finished = AtomicBool::new(false);
         thread::scope(|scope| {
@@ -63,7 +86,8 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
             scope.spawn(|| running.end_when_cancelled(cancellation, &finished, CANCEL_GRACE));
             drop(sender);
 
-            let heard = self.listen(&receiver);
+            let (kept, handed) = self.ask(asking, &receiver);
+            let heard = self.listen_after(kept, &receiver);
             drop(self.stdin.take());
             let grace = if cancellation.is_cancelled() {
                 CANCEL_GRACE
@@ -72,8 +96,62 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
             };
             let status = running.finish(grace);
             drop(ending);
-            (heard, status)
+            Listened {
+                heard,
+                status,
+                handed,
+            }
         })
+    }
+
+    fn ask(
+        &mut self,
+        asking: Asking<'_>,
+        incoming: &Receiver<Incoming>,
+    ) -> (Vec<Incoming>, io::Result<()>) {
+        let Asking {
+            mut prompt,
+            typed,
+            opening,
+        } = asking;
+        let mut early = Early::new(incoming);
+        let typed_text = prompt.text.get(..typed).unwrap_or_default();
+        let mut inbox = Opened {
+            listener: self,
+            early: &mut early,
+        };
+        let rewrites = listing::open(opening, typed_text, &mut inbox);
+        if !rewrites.is_empty() {
+            prompt.text = rewritten(&prompt.text, &rewrites);
+        }
+        let handed = hand_over(self.stdin.as_mut(), &prompt);
+        (early.kept, handed)
+    }
+}
+
+impl<'r> Early<'r> {
+    pub(crate) fn new(incoming: &'r Receiver<Incoming>) -> Self {
+        Self {
+            incoming,
+            until: Instant::now() + PATIENCE,
+            kept: Vec::new(),
+            ended: false,
+        }
+    }
+
+    pub(crate) fn next_line(&mut self) -> Option<Vec<u8>> {
+        while !self.ended {
+            let left = self.until.saturating_duration_since(Instant::now());
+            match self.incoming.recv_timeout(left) {
+                Ok(Incoming::Line(line)) => return Some(line),
+                Ok(other) => {
+                    self.ended = matches!(other, Incoming::Ended(_));
+                    self.kept.push(other);
+                }
+                Err(_) => return None,
+            }
+        }
+        None
     }
 }
 

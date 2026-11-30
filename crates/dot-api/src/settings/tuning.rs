@@ -38,6 +38,17 @@ pub enum Summaries {
     WhenTheyPay,
 }
 
+/// Which of the skills or of the agents the user installed Claude is told of, through Claude
+/// Code: each one it is told of is read again with every request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listing {
+    /// Only those the user names in a prompt, `@name` or `/name`, from that prompt to the end of
+    /// the conversation: the others cost nothing.
+    WhenNamed,
+    /// All of them, at every request, as Claude Code does on its own.
+    Always,
+}
+
 /// How Claude answers: what the user may change between two prompts of a conversation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tuning {
@@ -49,6 +60,11 @@ pub struct Tuning {
     pub summaries: Summaries,
     /// How what Claude reads from commands and searches is shortened.
     pub compaction: OutputCompaction,
+    /// Which of the user's skills Claude is told of, through Claude Code.
+    pub skills: Listing,
+    /// Which of the user's agents Claude is told of, through Claude Code: those of Claude Code
+    /// and those that live in containers.
+    pub agents: Listing,
 }
 
 impl Model {
@@ -152,6 +168,20 @@ impl Summaries {
         match allowed {
             Self::LeftToClaude => Self::LeftToClaude,
             Self::WhenTheyPay => self,
+        }
+    }
+}
+
+impl Listing {
+    /// Both choices, Dot's own first.
+    pub const ALL: [Self; 2] = [Self::WhenNamed, Self::Always];
+
+    /// Returns the text that names the choice to the user.
+    #[must_use]
+    pub const fn text(self) -> Text {
+        match self {
+            Self::WhenNamed => Text::ListingWhenNamed,
+            Self::Always => Text::ListingAlways,
         }
     }
 }

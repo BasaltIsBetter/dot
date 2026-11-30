@@ -9,7 +9,7 @@ use dot_process::LoginPath;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::claude_code::{ClaudeCodeChat, Kept};
+use crate::claude_code::{ClaudeCodeChat, Kept, Listings};
 use crate::messages::{Authorization, Hands, MessagesChat};
 use crate::neighbours::Visit;
 
@@ -31,6 +31,20 @@ const END_OF_HEADER: u8 = b'\n';
 /// through Claude Code, Claude Code's own tools, settings, skills, agents and MCP servers, as in
 /// the user's terminal. Both ways, what writes, runs a command or leaves the folder goes through
 /// the reply's [`Permissions`] first.
+///
+/// Through Claude Code, the [`Tuning`] says which of the user's skills and agents Claude is told
+/// of, since each one it is told of is read again with every request. With
+/// [`Listing::WhenNamed`](dot_api::Listing::WhenNamed), before each prompt Dot asks Claude Code
+/// which skills and agents it has, then has it hide all of them but those a prompt of the
+/// conversation named: `/name` for a skill, `@name` for an agent of Claude Code, an agent that
+/// lives in a container, or a skill, in that order. Claude Code's own agents (`general-purpose`,
+/// `Explore`, `Plan`) and Dot's stay listed; a skill of a plugin, which Claude Code does not let
+/// Dot hide, is listed by its name alone. The prompt reaches Claude Code with `@name` written its
+/// own way: `@agent-name` for an agent, `/name` for a skill the user may type. A name stays
+/// listed until the conversation starts over, after a restart too; a skill or agent hidden later
+/// in a conversation stays in what Claude already read. Code spans and fenced blocks name
+/// nothing, nor does what Dot adds after the prompt. When Claude Code does not answer within 20
+/// seconds, the prompt goes as it was typed, with everything listed.
 ///
 /// What a command prints is shortened once before Claude reads it, both ways, because every
 /// token of an output is read again with each later request: through the Messages API by the
@@ -63,8 +77,8 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
     /// Creates the conversation, without touching the network, the disk or Claude Code yet.
     ///
     /// `tuning` says which model writes the replies, how much it thinks first, when the
-    /// conversation is summarized and how outputs are shortened, until [`Chat::tune`] changes
-    /// it. `claude_code` is the path
+    /// conversation is summarized, how outputs are shortened and which skills and agents Claude
+    /// is told of through Claude Code, until [`Chat::tune`] changes it. `claude_code` is the path
     /// of Claude Code's `claude` program, `None` when it is not installed. `workspace` is a
     /// folder of Dot's own, where Claude Code runs when `toolbox` has no folder; it is created
     /// at the first reply that needs it. `shell` is the path of Dot's stand-in for the shell of
@@ -95,7 +109,8 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
                 shell,
             )
             .summarizing(tuning.summaries)
-            .compacting(tuning.compaction),
+            .compacting(tuning.compaction)
+            .listing(Listings::of(&tuning)),
         }
     }
 
@@ -147,7 +162,9 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
     ///
     /// `program` is the path of Dot's `dot-agents`, which Claude Code starts as one more MCP server
     /// for the folder Claude works in; `described_in` is the folder where the user describes the
-    /// agents. The MCP servers the user installed stay as they are.
+    /// agents. The MCP servers the user installed stay as they are. Unless the [`Tuning`] lists
+    /// every agent, the server comes along only from the first prompt whose `@name` is that of a
+    /// file `name.json` of `described_in`, to the end of the conversation.
     #[must_use]
     pub fn agents(mut self, program: PathBuf, described_in: PathBuf) -> Self {
         self.claude_code = self.claude_code.agents(program, described_in);
@@ -192,6 +209,7 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
     ) -> Result<Reply, ReplyError> {
         let neighbours = self.neighbours.as_deref();
         let folder = self.toolbox.folder();
+        let typed = prompt.text.len();
         let mut visit = neighbours
             .map(|neighbours| Visit::begin(neighbours, folder, &mut prompt, &mut *on_event));
         let on_event = &mut |event: ReplyEvent| {
@@ -211,7 +229,7 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
             Credential::ApiKey(key) => Authorization::ApiKey(key),
             Credential::AccessToken(token) => Authorization::Bearer(token),
             Credential::ClaudeCode => {
-                return self.claude_code.reply(prompt, &hands, on_event);
+                return self.claude_code.reply((prompt, typed), &hands, on_event);
             }
         };
         self.messages

@@ -3,8 +3,16 @@ use std::io::{self, Write};
 use dot_api::{Decision, Toolbox};
 
 use crate::claude_code::control::ControlRequest;
+use crate::claude_code::listen::{Early, Incoming, Listener, NO_LONGER_ANSWERED};
+use crate::claude_code::listing::Inbox;
+use crate::claude_code::output::{Line, parse};
 use crate::messages::Hands;
 use crate::neighbours::{self, tool};
+
+pub(super) struct Opened<'e, 'r, 'l, 'h, T> {
+    pub(super) listener: &'e mut Listener<'l, 'h, T>,
+    pub(super) early: &'e mut Early<'r>,
+}
 
 pub(super) fn answer<T: Toolbox>(
     hands: &Hands<'_, T>,
@@ -38,6 +46,32 @@ pub(super) fn answer<T: Toolbox>(
         _ => {}
     }
     request.answer(decision, to)
+}
+
+impl<T: Toolbox> Inbox for Opened<'_, '_, '_, '_, T> {
+    fn send(&mut self, line: &[u8]) -> io::Result<()> {
+        let stdin = self
+            .listener
+            .stdin
+            .as_mut()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::BrokenPipe, NO_LONGER_ANSWERED))?;
+        stdin.write_all(line)?;
+        stdin.flush()
+    }
+
+    fn next_line(&mut self) -> Option<Vec<u8>> {
+        self.early.next_line()
+    }
+
+    fn aside(&mut self, line: Vec<u8>) {
+        let Ok(Line::Control(request)) = parse(&line) else {
+            self.early.kept.push(Incoming::Line(line));
+            return;
+        };
+        if let Err(error) = self.listener.answer(&request, &mut Vec::new()) {
+            tracing::warn!(%error, "Dot could not answer Claude Code before the prompt");
+        }
+    }
 }
 
 #[cfg(test)]

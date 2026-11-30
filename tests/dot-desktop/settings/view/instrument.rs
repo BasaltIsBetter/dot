@@ -80,7 +80,7 @@ fn tells_the_default_and_the_place_of_the_setting_in_focus() {
         texts[0],
         format!("{}  {}", Text::SettingsDefault.id(), Text::EffortHigh.id())
     );
-    assert_eq!(texts[1], format!("{}  2 / 23", Text::SettingsRank.id()));
+    assert_eq!(texts[1], format!("{}  2 / 25", Text::SettingsRank.id()));
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn measures_the_colour_with_its_swatches() {
 fn counts_three_blocks_for_the_column() {
     let now = Instant::now();
     let mut reel = Reel::new();
-    for _ in 0..10 {
+    for _ in 0..12 {
         reel.step(Step::Down, &IdTranslator, now);
     }
     let settings = Settings {

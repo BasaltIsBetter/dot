@@ -2,6 +2,7 @@ mod control;
 mod error;
 mod launch;
 mod listen;
+mod listing;
 mod memory;
 
 #[cfg(feature = "bench")]
@@ -17,22 +18,24 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use dot_api::{
-    Effort, Instructions, Model, OutputCompaction, Prompt, Reading, Reply, ReplyError, ReplyEvent,
-    ReplyFailure, Summaries, Toolbox, Tuning,
+    Effort, Instructions, Listing, Model, OutputCompaction, Prompt, Reading, Reply, ReplyError,
+    ReplyEvent, ReplyFailure, Summaries, Toolbox, Tuning,
 };
 use dot_process::{LiveOutputs, LoginPath};
 
 use crate::claude_code::error::{ClaudeCodeError, failed, no_result};
 use crate::claude_code::launch::{
-    AgentServer, Handed, Options, Running, SessionId, command, hand_over, handed, servers,
+    AgentServer, Handed, Options, Running, SessionId, command, handed, servers,
 };
-use crate::claude_code::listen::{Heard, Listener, live_outputs};
+use crate::claude_code::listen::{Asking, Heard, Listened, Listener, live_outputs};
+use crate::claude_code::listing::{Named, Opening, names_a_container};
 use crate::claude_code::output::Compaction;
 use crate::context::Ledger;
 use crate::messages::Hands;
 use crate::pricing;
 
 pub use self::launch::summaries_for;
+pub(crate) use self::listing::Listings;
 pub(crate) use self::memory::Kept;
 
 pub(crate) const EXIT_GRACE: Duration = Duration::from_secs(5);
@@ -51,6 +54,8 @@ pub(crate) struct ClaudeCodeChat {
     reading: Reading,
     instructions: Instructions,
     agents: Option<AgentServer>,
+    listings: Listings,
+    named: Named,
     session: Option<SessionId>,
     ledger: Ledger,
     unannounced: Option<Compaction>,
@@ -78,6 +83,8 @@ impl ClaudeCodeChat {
             reading: Reading::ByClaude,
             instructions: Instructions::LoadedByClaudeCode,
             agents: None,
+            listings: Listings::ALWAYS,
+            named: Named::default(),
             session: None,
             ledger: Ledger::NOTHING_YET,
             unannounced: None,
@@ -103,6 +110,11 @@ impl ClaudeCodeChat {
         self
     }
 
+    pub(crate) const fn listing(mut self, listings: Listings) -> Self {
+        self.listings = listings;
+        self
+    }
+
     pub(crate) const fn summarizing(mut self, summaries: Summaries) -> Self {
         self.summaries = summaries;
         self
@@ -123,6 +135,7 @@ impl ClaudeCodeChat {
         self.effort = tuning.effort;
         self.summaries = tuning.summaries;
         self.compaction = tuning.compaction;
+        self.listings = Listings::of(&tuning);
     }
 
     const fn summaries(&self) -> Summaries {
@@ -136,7 +149,7 @@ impl ClaudeCodeChat {
 
     pub(crate) fn reply<T: Toolbox>(
         &mut self,
-        prompt: Prompt,
+        (prompt, typed): (Prompt, usize),
         hands: &Hands<'_, T>,
         on_event: &mut dyn FnMut(ReplyEvent),
     ) -> Result<Reply, ReplyError> {
@@ -153,7 +166,8 @@ impl ClaudeCodeChat {
             .as_ref()
             .and_then(|_| live_outputs(self.workspace.as_deref()));
         let handed = self.handed(folder);
-        let agents = self.agents_of(hands.toolbox.folder());
+        let typed_text = prompt.text.get(..typed).unwrap_or_default();
+        let agents = self.agents_of(hands.toolbox.folder(), typed_text);
         let servers = servers(agents, hands.neighbours.is_some());
         let told = (handed.as_ref(), servers.as_deref());
         let options = self.options(told, self.summary_window(), live.as_ref());
@@ -161,16 +175,29 @@ impl ClaudeCodeChat {
         let (running, pipes) = Running::start(launch, cancellation).map_err(failed)?;
 
         let mut stdin = pipes.stdin;
-        let handed = hand_over(stdin.as_mut(), &prompt);
-        drop(prompt);
-        let (heard, status) = Listener {
+        let containers = self.agents.as_ref();
+        let describes = |name: &str| containers.is_some_and(|server| server.describes(name));
+        let asking = Asking {
+            prompt,
+            typed,
+            opening: Opening {
+                listings: self.listings,
+                named: &mut self.named,
+                describes: &describes,
+            },
+        };
+        let Listened {
+            heard,
+            status,
+            handed,
+        } = Listener {
             session: &mut self.session,
             ledger: &mut self.ledger,
             stdin: &mut stdin,
             hands,
             on_event,
         }
-        .listen_to(pipes.stdout, live.as_ref(), &running);
+        .listen_to(pipes.stdout, live.as_ref(), &running, asking);
         let status = status.map_err(failed)?;
         if cancellation.is_cancelled() {
             let spent = heard
@@ -203,6 +230,7 @@ impl ClaudeCodeChat {
         self.ledger = Ledger::NOTHING_YET;
         self.unannounced = None;
         self.billed = 0;
+        self.named = Named::default();
     }
 
     fn options<'a>(
@@ -225,8 +253,12 @@ impl ClaudeCodeChat {
     }
 
     /// Agents work in the user's project, never in Dot's own folder.
-    fn agents_of(&self, project: Option<&Path>) -> Option<serde_json::Value> {
-        self.agents.as_ref()?.configuration(project?)
+    fn agents_of(&self, project: Option<&Path>, typed: &str) -> Option<serde_json::Value> {
+        let server = self.agents.as_ref()?;
+        let wanted = self.listings.agents == Listing::Always
+            || self.named.containers
+            || names_a_container(typed, &|name| server.describes(name));
+        wanted.then(|| server.configuration(project?)).flatten()
     }
 
     fn handed(&self, folder: &Path) -> Option<Handed> {

@@ -48,6 +48,11 @@ Shortcuts: return sends, shift+return starts a new line, esc stops the reply, cm
 an image, cmd+N starts a new conversation, ↑ and ↓ bring back the prompts already sent. Under
 Linux, ctrl replaces cmd, and ctrl+Q quits.
 
+With a Claude plan, Claude sees your skills and your agents only once you name them in a prompt:
+`/name` for a skill, `@name` for an agent of Claude Code or of a container (`@name` finds a skill
+too), from that prompt to the end of the conversation; the others cost no token. The Skills and
+Agents settings bring back Claude Code's own way: all of them, at every request.
+
 The log is written to `~/Library/Logs/Dot/dot.log` on Mac, to `~/.local/state/dot/dot.log` under
 Linux (1 MiB at most, the previous one kept in `dot.log.1`); it never holds a key or a token.
 
@@ -87,7 +92,8 @@ only the project, at the same path as on the machine; the whole home folder and 
 disk are refused. Inside, Claude Code asks for no permission: the container bounds the agent. An
 agent in `write` can therefore change anything in the project, `.git/hooks` included. Claude can
 call the agents in Dot when `dot-agents` sits beside `dot` and the connection goes through Claude
-Code; not yet with an API key.
+Code; not yet with an API key. Unless the Agents setting says always, Claude is told of them from
+the first prompt that names one.
 
 ## Check
 

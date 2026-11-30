@@ -1,17 +1,26 @@
-use std::io::{self, BufReader};
+use std::io::{self, Write};
 use std::path::Path;
+use std::process::ChildStdin;
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
 
 use dot_api::{Cancellation, Prompt, ReplyError, ReplyEvent, Summaries};
-use dot_process::read_line;
 
 use crate::claude_code::error::{ClaudeCodeError, failed};
-use crate::claude_code::launch::{Running, command, servers};
-use crate::claude_code::listen::LONGEST_LINE;
+use crate::claude_code::launch::{Running, command, hand_over, servers};
+use crate::claude_code::listen::{Early, Incoming, QUEUED, read_lines};
+use crate::claude_code::listing::{self, Inbox, Opening};
 use crate::claude_code::output::{Compaction, Line, parse};
-use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE, hand_over};
+use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE};
 use crate::pricing;
 
 const SUMMARIZE: &str = "/compact";
+const NOTHING_TYPED: &str = "";
+
+struct Settling<'a, 'r> {
+    stdin: &'a mut Option<ChildStdin>,
+    early: Early<'r>,
+}
 
 impl ClaudeCodeChat {
     pub(super) fn summary_window(&self) -> Option<u64> {
@@ -52,18 +61,24 @@ impl ClaudeCodeChat {
             .ok_or_else(|| failed(ClaudeCodeError::Missing))?;
         let folder = self.folder(project)?;
         let handed = self.handed(folder);
-        let servers = servers(self.agents_of(project), false);
+        let servers = servers(self.agents_of(project, NOTHING_TYPED), false);
         let options = self.options((handed.as_ref(), servers.as_deref()), None, None);
         let launch = command(program, folder, self.model.id, self.effort, options);
         let (running, pipes) = Running::start(launch, cancellation).map_err(failed)?;
 
         let mut stdin = pipes.stdin;
+        let (sender, receiver) = mpsc::sync_channel(QUEUED);
+        match pipes.stdout {
+            Some(stdout) => drop(thread::spawn(move || read_lines(stdout, &sender))),
+            None => drop(sender.send(Incoming::Ended(Ok(())))),
+        }
+        let kept = self.hide_listings(&mut stdin, &receiver);
         let asked = Prompt {
             text: SUMMARIZE.to_owned(),
             images: Vec::new(),
         };
         let handed = hand_over(stdin.as_mut(), &asked);
-        let summarized = pipes.stdout.map_or(Ok(None), heard_a_summary);
+        let summarized = heard_a_summary(kept, &receiver);
         drop(stdin);
         running.finish(EXIT_GRACE).map_err(failed)?;
         handed.map_err(failed)?;
@@ -74,17 +89,59 @@ impl ClaudeCodeChat {
         }
         Ok(())
     }
+
+    fn hide_listings(
+        &mut self,
+        stdin: &mut Option<ChildStdin>,
+        incoming: &Receiver<Incoming>,
+    ) -> Vec<Incoming> {
+        let containers = self.agents.as_ref();
+        let describes = |name: &str| containers.is_some_and(|server| server.describes(name));
+        let opening = Opening {
+            listings: self.listings,
+            named: &mut self.named,
+            describes: &describes,
+        };
+        let mut settling = Settling {
+            stdin,
+            early: Early::new(incoming),
+        };
+        listing::open(opening, NOTHING_TYPED, &mut settling);
+        settling.early.kept
+    }
 }
 
-fn heard_a_summary(stdout: impl io::Read) -> io::Result<Option<Compaction>> {
-    let mut reader = BufReader::new(stdout);
-    let mut line = Vec::new();
-    let mut summarized = None;
+impl Inbox for Settling<'_, '_> {
+    fn send(&mut self, line: &[u8]) -> io::Result<()> {
+        let stdin = self
+            .stdin
+            .as_mut()
+            .ok_or_else(|| io::Error::from(io::ErrorKind::BrokenPipe))?;
+        stdin.write_all(line)?;
+        stdin.flush()
+    }
 
-    while let Some(read) = read_line(&mut reader, &mut line, LONGEST_LINE)? {
-        if read == dot_process::Line::Cut {
-            continue;
-        }
+    fn next_line(&mut self) -> Option<Vec<u8>> {
+        self.early.next_line()
+    }
+
+    fn aside(&mut self, _before_the_summary: Vec<u8>) {}
+}
+
+fn heard_a_summary(
+    kept: Vec<Incoming>,
+    incoming: &Receiver<Incoming>,
+) -> io::Result<Option<Compaction>> {
+    let mut summarized = None;
+    for arrived in kept.into_iter().chain(incoming.iter()) {
+        let line = match arrived {
+            Incoming::Line(line) => line,
+            Incoming::Piece { .. } => continue,
+            Incoming::Ended(ended) => {
+                ended?;
+                break;
+            }
+        };
         match parse(&line) {
             Ok(Line::System {
                 compaction: Some(compaction),

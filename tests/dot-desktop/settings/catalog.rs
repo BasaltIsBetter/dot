@@ -4,10 +4,12 @@ use super::*;
 use crate::app::tests::IdTranslator;
 use crate::settings::tests::test_settings;
 
-const EVERY_SETTING: [Setting; 23] = [
+const EVERY_SETTING: [Setting; 25] = [
     Setting::Model,
     Setting::Effort,
     Setting::Summaries,
+    Setting::Listed(Listed::Skills),
+    Setting::Listed(Listed::Agents),
     Setting::Permissions,
     Setting::Folder,
     Setting::Color,
@@ -42,9 +44,9 @@ fn lists_every_setting_once_under_its_section() {
 
     assert_eq!(listed, EVERY_SETTING);
     assert_eq!(ENTRIES[0], Entry::Section(Text::SettingsConversation));
-    assert_eq!(ENTRIES[6], Entry::Section(Text::SettingsDisplay));
-    assert_eq!(ENTRIES[17], Entry::Section(Text::SettingsOutputs));
-    assert_eq!(ENTRIES[23], Entry::Section(Text::SettingsConnection));
+    assert_eq!(ENTRIES[8], Entry::Section(Text::SettingsDisplay));
+    assert_eq!(ENTRIES[19], Entry::Section(Text::SettingsOutputs));
+    assert_eq!(ENTRIES[25], Entry::Section(Text::SettingsConnection));
 }
 
 #[test]

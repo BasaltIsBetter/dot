@@ -6,6 +6,12 @@ use super::*;
 use crate::claude_code::listen::channel::read_lines;
 use crate::tool::tests::{Answering, FakeToolbox, Untouched};
 
+impl<'h, T: Toolbox> Listener<'_, 'h, T> {
+    pub(crate) fn listen(&mut self, incoming: &Receiver<Incoming>) -> io::Result<Heard<'h>> {
+        self.listen_after(Vec::new(), incoming)
+    }
+}
+
 const ASKED: &str = r#"{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"},"tool_use_id":"toolu_1"}}"#;
 const ENDED: &str = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","is_error":true}]}}"#;
 const FAILED: &str = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","is_error":true}]}}"#;

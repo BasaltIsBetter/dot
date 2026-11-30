@@ -1,36 +1,27 @@
+mod script;
+
+use std::path::PathBuf;
+
 use crate::engine::EngineKind;
 use crate::fleet::project::Project;
 use crate::spec::{Access, AgentName, AgentSpec, Network};
+
+pub(crate) use self::script::Ending;
 
 pub(crate) const AGENT_LABEL: &str = "dev.dot.agent";
 pub(crate) const FOLDER_LABEL: &str = "dev.dot.folder";
 pub(crate) const FINGERPRINT_LABEL: &str = "dev.dot.fingerprint";
 pub(crate) const CALL_VARIABLE: &str = "DOT_CALL";
 const HOME: &str = "/home/agent";
+const TEMPORARY: &str = "/tmp";
 const CLAUDE: &str = "claude";
-const STAY_ALIVE: [&str; 2] = ["sleep", "infinity"];
+const PROCESSES: &str = "/proc";
+const SECONDS_BETWEEN_LOOKS: &str = "10";
+const LOOKS_BEFORE_SLEEPING: &str = "6";
+const KIB: u64 = 1_024;
+const SMALLEST_TEMPORARY_KIB: u64 = 1;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
-
-/// Ends what a call started: every process of the container that carries its mark. A process
-/// cannot lose it by leaving its group, and the processes of other calls carry another. It is
-/// asked to end, then ended, by one command, which goes on when whoever ran it is gone.
-const END_CALL: &str = r#"command -v tr >/dev/null && command -v grep >/dev/null || exit 1
-signal() {
-  found=1
-  for process in /proc/[0-9]*; do
-    if tr '\0' '\n' 2>/dev/null < "$process/environ" | grep -qx "DOT_CALL=$1"; then
-      found=0
-      kill -s "$2" "${process#/proc/}"
-    fi
-  done
-  return "$found"
-}
-if signal "$1" TERM; then
-  sleep 1
-  signal "$1" KILL
-fi
-exit 0"#;
 
 /// Who the container runs as: the user, so that what it writes in the project is theirs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,17 +30,35 @@ pub(crate) struct Owner {
     pub(crate) group: u32,
 }
 
+/// Where a container works, and for whom.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Site<'a> {
+    pub(crate) project: &'a Project,
+    /// What of the project stays read-only for an agent that may change it: see
+    /// [`Project::protected`].
+    pub(crate) protected: &'a [PathBuf],
+    pub(crate) kind: EngineKind,
+    pub(crate) owner: Owner,
+}
+
 pub(crate) fn container_name(name: &AgentName, project: &Project) -> String {
     format!("dot-{name}-{:016x}", hash(project.text().as_bytes()))
 }
 
+/// The volume that is the agent's home in one project, for one user: its sign-in, its
+/// conversations and its settings are seen from no other project, and by no other user of the
+/// same engine.
+pub(crate) fn home_volume(name: &AgentName, site: &Site<'_>) -> String {
+    let owned = format!("{}\0{}", site.owner.user, site.project.text());
+    format!("dot-agent-{name}-{:016x}", hash(owned.as_bytes()))
+}
+
 pub(crate) fn create(
     container: &str,
-    (name, spec): (&AgentName, &AgentSpec),
-    project: &Project,
-    (kind, owner): (EngineKind, Owner),
+    agent: (&AgentName, &AgentSpec),
+    site: &Site<'_>,
 ) -> Vec<String> {
-    let settings = settings((name, spec), project, (kind, owner));
+    let settings = settings(agent, site);
     let fingerprint = fingerprint(&settings);
     let mut arguments = strings(&["create", "--name", container]);
     arguments.extend(strings(&["--label"]));
@@ -59,12 +68,8 @@ pub(crate) fn create(
 }
 
 /// The mark of everything a container was created with: another one means another container.
-pub(crate) fn fingerprint_of(
-    agent: (&AgentName, &AgentSpec),
-    project: &Project,
-    run: (EngineKind, Owner),
-) -> String {
-    fingerprint(&settings(agent, project, run))
+pub(crate) fn fingerprint_of(agent: (&AgentName, &AgentSpec), site: &Site<'_>) -> String {
+    fingerprint(&settings(agent, site))
 }
 
 pub(crate) fn call(
@@ -87,15 +92,17 @@ pub(crate) fn call(
     arguments
 }
 
-pub(crate) fn end_call(container: &str, mark: &str) -> Vec<String> {
+pub(crate) fn end_call(container: &str, mark: &str, ending: Ending) -> Vec<String> {
+    let script = script::end_call();
     strings(&[
         "exec",
         container,
         "sh",
         "-c",
-        END_CALL,
+        &script,
         "dot-end-call",
         mark,
+        ending.word(),
     ])
 }
 
@@ -115,21 +122,19 @@ pub(crate) fn sign_in(container: &str) -> Vec<String> {
     ])
 }
 
-fn settings(
-    (name, spec): (&AgentName, &AgentSpec),
-    project: &Project,
-    (kind, owner): (EngineKind, Owner),
-) -> Vec<String> {
-    let folder = project.text();
-    let mut arguments = strings(&["--init", "--cap-drop", "ALL"]);
+/// Nothing of the image can be changed: what an agent keeps lies in its home, what it needs for a
+/// while in a `/tmp` of half its memory at most, which ends with the container.
+fn settings((name, spec): (&AgentName, &AgentSpec), site: &Site<'_>) -> Vec<String> {
+    let folder = site.project.text();
+    let mut arguments = strings(&["--init", "--cap-drop", "ALL", "--read-only"]);
     arguments.extend(strings(&["--security-opt", "no-new-privileges"]));
     arguments.extend(strings(&["--memory", &spec.memory]));
     arguments.extend(strings(&["--memory-swap", &spec.memory]));
     arguments.extend(strings(&["--cpus", &spec.cpus.to_string()]));
     arguments.extend(strings(&["--pids-limit", &spec.processes.to_string()]));
     arguments.push("--user".to_owned());
-    arguments.push(format!("{}:{}", owner.user, owner.group));
-    if kind == EngineKind::Podman {
+    arguments.push(format!("{}:{}", site.owner.user, site.owner.group));
+    if site.kind == EngineKind::Podman {
         arguments.push("--userns=keep-id".to_owned());
     }
     if spec.network == Network::None {
@@ -142,23 +147,44 @@ fn settings(
     arguments.push("--env".to_owned());
     arguments.push(format!("HOME={HOME}"));
     arguments.push("--mount".to_owned());
-    arguments.push(format!("type=volume,source=dot-agent-{name},target={HOME}"));
+    arguments.push(format!(
+        "type=volume,source={},target={HOME}",
+        home_volume(name, site)
+    ));
+    let temporary = (spec.memory_in_bytes() / 2 / KIB).max(SMALLEST_TEMPORARY_KIB);
+    arguments.push("--tmpfs".to_owned());
+    arguments.push(format!(
+        "{TEMPORARY}:rw,exec,nosuid,nodev,size={temporary}k,mode=1777"
+    ));
     match spec.workspace {
         Access::None => {}
         Access::Read => arguments.extend(mount(&folder, ",readonly")),
-        Access::Write => arguments.extend(mount(&folder, "")),
+        Access::Write => {
+            arguments.extend(mount(&folder, ""));
+            for protected in site.protected {
+                arguments.extend(mount(&protected.display().to_string(), ",readonly"));
+            }
+        }
     }
     arguments.push("--entrypoint".to_owned());
     arguments.push(String::new());
     arguments.push(spec.image.clone());
-    arguments.extend(strings(&STAY_ALIVE));
+    arguments.extend(strings(&[
+        "sh",
+        "-c",
+        &script::keeper(),
+        "dot-agent-keeper",
+        PROCESSES,
+        SECONDS_BETWEEN_LOOKS,
+        LOOKS_BEFORE_SLEEPING,
+    ]));
     arguments
 }
 
-fn mount(folder: &str, mode: &str) -> [String; 2] {
+fn mount(path: &str, mode: &str) -> [String; 2] {
     [
         "--mount".to_owned(),
-        format!("type=bind,source={folder},target={folder}{mode}"),
+        format!("type=bind,source={path},target={path}{mode}"),
     ]
 }
 
@@ -212,5 +238,5 @@ fn strings(arguments: &[&str]) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-container/fleet/arguments.rs"]
+#[path = "../../../../../tests/dot-container/fleet/arguments/mod.rs"]
 mod tests;

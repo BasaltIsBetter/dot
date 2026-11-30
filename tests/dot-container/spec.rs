@@ -94,3 +94,47 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn tells_the_memory_of_an_agent_in_bytes() {
+    let memory = |memory: &str| {
+        AgentSpec {
+            memory: memory.to_owned(),
+            ..AgentSpec::default()
+        }
+        .memory_in_bytes()
+    };
+
+    assert_eq!(memory("2g"), 2 * 1_024 * 1_024 * 1_024);
+    assert_eq!(memory("512m"), 512 * 1_024 * 1_024);
+    assert_eq!(memory("100k"), 100 * 1_024);
+    assert_eq!(memory("7b"), 7);
+    assert_eq!(memory("7"), 7);
+    assert_eq!(memory("18446744073709551615g"), u64::MAX);
+    assert_eq!(memory("lots"), 0);
+}
+
+proptest! {
+    #[test]
+    fn a_size_in_bytes_is_its_number_times_its_unit(amount in 1_u64..1_000_000, unit in 0_usize..5) {
+        let (letter, factor) = [("", 1), ("b", 1), ("k", 1_024), ("m", 1_024 * 1_024), ("g", 1_024 * 1_024 * 1_024)][unit];
+        let spec = AgentSpec {
+            memory: format!("{amount}{letter}"),
+            ..AgentSpec::default()
+        };
+
+        prop_assert_eq!(spec.memory_in_bytes(), amount * factor);
+    }
+
+    #[test]
+    fn a_memory_the_spec_takes_is_never_nothing(memory in "[0-9bkmg]{0,12}|.{0,12}") {
+        let spec = AgentSpec {
+            memory,
+            ..AgentSpec::default()
+        };
+
+        let bytes = spec.memory_in_bytes();
+
+        prop_assert!(bytes > 0 || !is_a_size(&spec.memory), "{}", spec.memory);
+    }
+}

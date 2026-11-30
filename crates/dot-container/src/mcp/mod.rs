@@ -23,12 +23,20 @@ const METHOD_NOT_FOUND: i32 = -32_601;
 const INVALID_PARAMETERS: i32 = -32_602;
 const PARSE_ERROR: i32 = -32_700;
 const QUEUED: usize = 16;
+const MOST_CALLS: usize = 4;
+const ID_IN_USE: &str = "a call with this id goes on already";
 const LOOK: Duration = Duration::from_millis(100);
 const NEW_LINE: &[u8] = b"\n";
 
 enum Received {
     Message(Vec<u8>),
     TooLong,
+}
+
+enum Admitted {
+    Yes,
+    IdInUse,
+    TooMany,
 }
 
 struct Server<'a, W> {
@@ -43,7 +51,8 @@ struct Server<'a, W> {
 /// `input` ends or `cancellation` is raised; every call still going on is then stopped.
 ///
 /// Claude finds two tools: `list_agents`, the agents described in the folder `agents`, read again
-/// each time; and `call_agent`, which calls one in `project`. Several calls go on at once.
+/// each time; and `call_agent`, which calls one in `project`. Four calls go on at once at most, a
+/// fifth is refused; so is a call under the id of one going on.
 ///
 /// # Errors
 ///
@@ -133,10 +142,24 @@ impl<W: Write + Send> Server<'_, W> {
             Asked::Ping => self.send(&success(&id, &json!({}))),
             Asked::ListTools => self.send(&success(&id, &tools())),
             Asked::ListAgents => self.send(&success(&id, &self.list_agents())),
-            Asked::CallAgent(arguments) => {
-                let cancellation = Cancellation::new();
-                let key = id.to_string();
-                self.calls().insert(key.clone(), cancellation.clone());
+            Asked::CallAgent(arguments) => self.begin_call(id, arguments, scope),
+            Asked::Malformed(why) => self.send(&failure(&id, INVALID_PARAMETERS, &why)),
+            Asked::Cancelled(_) | Asked::Unknown => {
+                self.send(&failure(&id, METHOD_NOT_FOUND, "unknown method"));
+            }
+        }
+    }
+
+    fn begin_call<'scope>(
+        &'scope self,
+        id: Value,
+        arguments: CallArguments,
+        scope: &'scope thread::Scope<'scope, '_>,
+    ) {
+        let cancellation = Cancellation::new();
+        let key = id.to_string();
+        match self.admit(&key, &cancellation) {
+            Admitted::Yes => {
                 scope.spawn(move || {
                     let answered = self.call_agent(&arguments, &cancellation);
                     self.calls().remove(&key);
@@ -145,9 +168,12 @@ impl<W: Write + Send> Server<'_, W> {
                     }
                 });
             }
-            Asked::Malformed(why) => self.send(&failure(&id, INVALID_PARAMETERS, &why)),
-            Asked::Cancelled(_) | Asked::Unknown => {
-                self.send(&failure(&id, METHOD_NOT_FOUND, "unknown method"));
+            Admitted::IdInUse => self.send(&failure(&id, INVALID_REQUEST, ID_IN_USE)),
+            Admitted::TooMany => {
+                let told = format!(
+                    "{MOST_CALLS} calls go on already: call this agent again once one of them has answered"
+                );
+                self.send(&success(&id, &tool_answer(&told, true)));
             }
         }
     }
@@ -199,6 +225,20 @@ impl<W: Write + Send> Server<'_, W> {
             Ok(answer) => tool_answer(&answer.text, false),
             Err(why) => tool_answer(&why, true),
         }
+    }
+
+    /// Takes the call `key` among those going on, unless a call goes on under the same id, which
+    /// could then no longer be stopped, or as many as may.
+    fn admit(&self, key: &str, cancellation: &Cancellation) -> Admitted {
+        let mut calls = self.calls();
+        if calls.contains_key(key) {
+            return Admitted::IdInUse;
+        }
+        if calls.len() >= MOST_CALLS {
+            return Admitted::TooMany;
+        }
+        calls.insert(key.to_owned(), cancellation.clone());
+        Admitted::Yes
     }
 
     fn stop(&self, id: &Value) {

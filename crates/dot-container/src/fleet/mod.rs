@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use dot_api::Cancellation;
 
-use self::arguments::{AGENT_LABEL, FINGERPRINT_LABEL, FOLDER_LABEL, Owner};
+use self::arguments::{AGENT_LABEL, FINGERPRINT_LABEL, FOLDER_LABEL, Owner, Site};
 use crate::engine::{Engine, EngineError};
-use crate::spec::{AgentName, AgentSpec};
+use crate::spec::{Access, AgentName, AgentSpec};
 
 pub use self::answer::{Answer, CallEvent};
 pub use self::call::Call;
@@ -55,12 +55,16 @@ pub enum CallError {
     /// The engine did not do what it was asked.
     #[error(transparent)]
     Engine(#[from] EngineError),
-    /// The container was made from another description of the agent. It is not replaced by
-    /// itself: what the agent left in it would be lost.
+    /// The container was made from another description of the agent, or before what the project
+    /// protects changed, and it still runs: it is replaced once it sleeps, which it does a
+    /// minute after the last call.
     #[error(
-        "{0} was described differently when its container was created: `dot-agents stop {0}`, then `dot-agents remove {0}`, and call it again"
+        "{0} was described differently when its container was created, and the container still runs: call it again once it sleeps, or put it to sleep first with `dot-agents stop {0}`"
     )]
     Outdated(AgentName),
+    /// The project cannot be handed to the agent as it is.
+    #[error(transparent)]
+    Project(#[from] ProjectError),
     /// Dot's own image was never built.
     #[error("the image of the agents is not built yet: `dot-agents build`")]
     NotBuilt,
@@ -81,7 +85,11 @@ pub enum CallError {
 #[derive(Debug, PartialEq, Eq)]
 enum State {
     Absent,
-    Present { running: bool, fingerprint: String },
+    Present {
+        running: bool,
+        fingerprint: String,
+        id: String,
+    },
 }
 
 impl Fleet {
@@ -97,13 +105,15 @@ impl Fleet {
         }
     }
 
-    /// Has the agent live: creates its container for `project` when there is none, starts it
-    /// when it sleeps, and returns its name.
+    /// Has the agent live: creates its container for `project` when there is none, replaces it
+    /// when it sleeps and was created from another description of the agent or before what the
+    /// project protects changed, starts it when it sleeps, and returns its name. It sleeps again
+    /// a minute after the last call made in it.
     ///
     /// # Errors
     ///
-    /// Returns an error if the engine refuses, if the image is missing, or if the container was
-    /// created from another description of the agent.
+    /// Returns an error if the engine refuses, if the image is missing, if the project cannot be
+    /// handed to the agent as it is, or if the container still runs and was created otherwise.
     pub fn start(
         &self,
         (name, spec): (&AgentName, &AgentSpec),
@@ -111,21 +121,19 @@ impl Fleet {
         cancellation: &Cancellation,
     ) -> Result<String, CallError> {
         let container = arguments::container_name(name, project);
-        let run = (self.engine.kind(), self.owner);
-        let mut state = self.state(&container, cancellation)?;
-        if state == State::Absent {
-            self.need_image(spec, cancellation)?;
-            let create = arguments::create(&container, (name, spec), project, run);
-            let created = self.engine.ask(create, CREATE, cancellation);
-            state = self.state(&container, cancellation)?;
-            if state == State::Absent {
-                created?;
-            }
-        }
-        match state {
-            State::Present { fingerprint, .. }
-                if fingerprint != arguments::fingerprint_of((name, spec), project, run) =>
-            {
+        let protected = match spec.workspace {
+            Access::Write => project.protected()?,
+            Access::None | Access::Read => Vec::new(),
+        };
+        let site = Site {
+            project,
+            protected: &protected,
+            kind: self.engine.kind(),
+            owner: self.owner,
+        };
+        let expected = arguments::fingerprint_of((name, spec), &site);
+        match self.made(&container, (name, spec), (&site, &expected), cancellation)? {
+            State::Present { fingerprint, .. } if fingerprint != expected => {
                 Err(CallError::Outdated(name.clone()))
             }
             State::Present { running: true, .. } => Ok(container),
@@ -137,7 +145,8 @@ impl Fleet {
         }
     }
 
-    /// Calls the agent: has it live, hands it the prompt, and waits for its answer.
+    /// Calls the agent: has it live, hands it the prompt, and waits for its answer. A call whose
+    /// container went to sleep as it began, before the agent said anything, is made once more.
     ///
     /// # Errors
     ///
@@ -151,8 +160,27 @@ impl Fleet {
         cancellation: &Cancellation,
         on_event: &mut dyn FnMut(CallEvent),
     ) -> Result<Answer, CallError> {
-        let container = self.start(agent, project, cancellation)?;
         let spec = agent.1;
+        let container = self.start(agent, project, cancellation)?;
+        let unanswered = match call::run(
+            &self.engine,
+            &container,
+            (spec, project),
+            call,
+            cancellation,
+            on_event,
+        ) {
+            Ok(answer) => return Ok(answer),
+            Err(unanswered) => unanswered,
+        };
+        let still_running = matches!(
+            self.state(&container, cancellation),
+            Ok(State::Present { running: true, .. }) | Err(_)
+        );
+        if !unanswered.may_be_made_again() || still_running {
+            return Err(unanswered.error);
+        }
+        let container = self.start(agent, project, cancellation)?;
         call::run(
             &self.engine,
             &container,
@@ -161,6 +189,7 @@ impl Fleet {
             cancellation,
             on_event,
         )
+        .map_err(|unanswered| unanswered.error)
     }
 
     /// Puts the agent to sleep: its container stops, and keeps what it holds.
@@ -238,8 +267,9 @@ impl Fleet {
     }
 
     fn state(&self, container: &str, cancellation: &Cancellation) -> Result<State, EngineError> {
-        let format =
-            format!("{{{{.State.Status}}}}\t{{{{index .Config.Labels \"{FINGERPRINT_LABEL}\"}}}}");
+        let format = format!(
+            "{{{{.State.Status}}}}\t{{{{index .Config.Labels \"{FINGERPRINT_LABEL}\"}}}}\t{{{{.Id}}}}"
+        );
         let arguments = [
             "inspect",
             "--type",
@@ -250,18 +280,46 @@ impl Fleet {
         ];
         match self.engine.ask(arguments, QUICK, cancellation) {
             Ok(printed) => {
-                let (state, fingerprint) = printed
-                    .trim()
-                    .split_once(FIELD)
-                    .unwrap_or((printed.trim(), ""));
+                let mut fields = printed.trim().splitn(3, FIELD);
+                let mut field = || fields.next().unwrap_or_default().to_owned();
                 Ok(State::Present {
-                    running: state == RUNNING,
-                    fingerprint: fingerprint.to_owned(),
+                    running: field() == RUNNING,
+                    fingerprint: field(),
+                    id: field(),
                 })
             }
             Err(EngineError::Refused(why)) if tells_of_absence(&why) => Ok(State::Absent),
             Err(error) => Err(error),
         }
+    }
+
+    /// The state of `container` once it is made as `site` wants it, with the fingerprint
+    /// `expected`, when it can: created when missing, removed then created again when it sleeps
+    /// and was made otherwise.
+    fn made(
+        &self,
+        container: &str,
+        (name, spec): (&AgentName, &AgentSpec),
+        (site, expected): (&Site<'_>, &str),
+        cancellation: &Cancellation,
+    ) -> Result<State, CallError> {
+        let mut state = self.state(container, cancellation)?;
+        if let Some(outdated) = outdated_and_asleep(&state, expected) {
+            if let Err(error) = self.engine.ask(["rm", outdated], STOP, cancellation) {
+                tracing::warn!(%error, "a container made otherwise could not be removed");
+            }
+            state = self.state(container, cancellation)?;
+        }
+        if state == State::Absent {
+            self.need_image(spec, cancellation)?;
+            let create = arguments::create(container, (name, spec), site);
+            let created = self.engine.ask(create, CREATE, cancellation);
+            state = self.state(container, cancellation)?;
+            if state == State::Absent {
+                created?;
+            }
+        }
+        Ok(state)
     }
 
     fn need_image(&self, spec: &AgentSpec, cancellation: &Cancellation) -> Result<(), CallError> {
@@ -274,6 +332,19 @@ impl Fleet {
             Err(EngineError::Refused(why)) if tells_of_absence(&why) => Err(CallError::NotBuilt),
             Err(error) => Err(error.into()),
         }
+    }
+}
+
+/// The identifier of the container when it sleeps and was made otherwise: removing it by its
+/// identifier never removes the one another call may have made meanwhile under the same name.
+fn outdated_and_asleep<'a>(state: &'a State, expected: &str) -> Option<&'a str> {
+    match state {
+        State::Present {
+            running: false,
+            fingerprint,
+            id,
+        } if fingerprint != expected => Some(id),
+        State::Present { .. } | State::Absent => None,
     }
 }
 

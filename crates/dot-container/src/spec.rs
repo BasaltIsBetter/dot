@@ -14,6 +14,7 @@ const DEFAULT_MINUTES: u32 = 30;
 const MOST_MINUTES: u32 = 24 * 60;
 const OPTION_PREFIX: char = '-';
 const SIZE_UNITS: [char; 4] = ['b', 'k', 'm', 'g'];
+const KIB: u64 = 1_024;
 
 /// The name of an agent: lowercase letters, digits and inner dashes, 32 characters at most.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -185,6 +186,20 @@ impl AgentSpec {
     #[must_use]
     pub const fn default_image() -> &'static str {
         DEFAULT_IMAGE
+    }
+
+    /// The memory the agent may take, in bytes; 0 when [`AgentSpec::memory`] is not a size.
+    pub(crate) fn memory_in_bytes(&self) -> u64 {
+        let digits = self.memory.trim_end_matches(SIZE_UNITS);
+        let unit = match self.memory.strip_prefix(digits) {
+            Some("k") => KIB,
+            Some("m") => KIB * KIB,
+            Some("g") => KIB * KIB * KIB,
+            _ => 1,
+        };
+        digits
+            .parse::<u64>()
+            .map_or(0, |amount| amount.saturating_mul(unit))
     }
 
     fn check(&self) -> Result<(), SpecError> {

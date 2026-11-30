@@ -1,12 +1,14 @@
 use std::io::BufReader;
 use std::time::Instant;
 
+use proptest::prelude::*;
+
 use super::*;
 use crate::engine::tests::Scratch;
 use crate::fleet::tests::Fake;
 
 const ANSWERS: &str = r#"cat > /dev/null; echo '{"type":"result","result":"Done."}'"#;
-const HANGS: &str = r#"case "$*" in *dot-end-call*) : > "$HERE/ended" ;; *) sleep 30 ;; esac"#;
+const HANGS: &str = "sleep 30";
 
 #[derive(Clone, Default)]
 struct Shared(std::sync::Arc<Mutex<Vec<u8>>>);
@@ -42,10 +44,9 @@ impl Exchange {
     fn new(name: &str, exec: &str) -> Self {
         let agents = Scratch::new("agents");
         agents.write("reviewer.json", r#"{"description": "Reviews"}"#);
-        Self {
-            fake: Fake::new(name, exec),
-            agents,
-        }
+        let fake = Fake::new(name, exec);
+        fake.on_end(r#": > "$HERE/ended""#);
+        Self { fake, agents }
     }
 
     fn talk(&self, until: impl Fn(&Shared) -> bool, messages: &[Value]) -> Vec<Value> {
@@ -215,4 +216,76 @@ fn what_is_no_message_is_told_and_does_not_end_the_exchange() {
 
     assert_eq!(answers[0]["error"]["code"], PARSE_ERROR);
     assert_eq!(answers[1]["result"], json!({}));
+}
+
+#[test]
+fn a_call_under_the_id_of_one_going_on_is_refused_and_the_first_still_stops() {
+    let exchange = Exchange::new("mcp-same-id", HANGS);
+    exchange.fake.start().unwrap();
+
+    let answers = exchange.talk(
+        |heard| !heard.messages().is_empty() && exchange.fake.runs_of("exec --interactive") == 1,
+        &[call(7, "reviewer"), call(7, "reviewer")],
+    );
+
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0]["id"], 7);
+    assert_eq!(answers[0]["error"]["code"], INVALID_REQUEST);
+    assert_eq!(answers[0]["error"]["message"], ID_IN_USE);
+    assert_eq!(exchange.fake.runs_of("exec --interactive"), 1);
+    assert!(exchange.fake.scratch.path().join("ended").exists());
+}
+
+#[test]
+fn so_many_calls_go_on_at_once_and_no_more() {
+    let exchange = Exchange::new("mcp-many", HANGS);
+    exchange.fake.start().unwrap();
+    let calls: Vec<Value> = (1..=5).map(|id| call(id, "reviewer")).collect();
+
+    let answers = exchange.talk(
+        |heard| !heard.messages().is_empty() && exchange.fake.runs_of("exec --interactive") == 4,
+        &calls,
+    );
+
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0]["id"], 5);
+    assert_eq!(answers[0]["result"]["isError"], true);
+    let told = answers[0]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(told.starts_with(&format!("{MOST_CALLS} calls go on already")));
+    assert_eq!(exchange.fake.runs_of("exec --interactive"), MOST_CALLS);
+}
+
+#[test]
+fn admits_each_id_once_and_so_many_calls_at_once() {
+    let exchange = Exchange::new("mcp-admit", ANSWERS);
+    let server = Server {
+        fleet: &exchange.fake.fleet,
+        agents: exchange.agents.path(),
+        project: &exchange.fake.project,
+        output: Mutex::new(Vec::new()),
+        calls: Mutex::default(),
+    };
+
+    proptest!(|(ids in proptest::collection::vec(0_u8..8, 0..12))| {
+        server.calls().clear();
+        let mut going_on: Vec<u8> = Vec::new();
+        for id in ids {
+            let admitted = server.admit(&json!(id).to_string(), &Cancellation::new());
+            let expected = if going_on.contains(&id) {
+                "id in use"
+            } else if going_on.len() >= MOST_CALLS {
+                "too many"
+            } else {
+                going_on.push(id);
+                "yes"
+            };
+            let told = match admitted {
+                Admitted::Yes => "yes",
+                Admitted::IdInUse => "id in use",
+                Admitted::TooMany => "too many",
+            };
+            prop_assert_eq!(told, expected);
+        }
+        prop_assert_eq!(server.calls().len(), going_on.len());
+    });
 }

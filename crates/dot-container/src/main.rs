@@ -19,9 +19,10 @@ const USAGE: &str = "dot-agents: agents that live in containers
   dot-agents new NAME                          describe a new agent
   dot-agents build                             build the image of the agents
   dot-agents list                              the agents, and their containers
-  dot-agents login NAME                        sign the agent in to Claude
+  dot-agents login NAME                        sign the agent in to Claude, in this project
   dot-agents call NAME [--continue] [PROMPT]   call it; the prompt is read from the input if left out
-  dot-agents start NAME | stop NAME            wake it, put it to sleep
+  dot-agents start NAME | stop NAME            wake it, put it to sleep; it sleeps by itself a
+                                               minute after its last call
   dot-agents remove NAME                       remove its container; its home is kept
   dot-agents mcp                               serve the calls to Claude
 
@@ -99,7 +100,7 @@ fn run(cancellation: &Cancellation) -> Result<(), Failure> {
         "list" => list(&place, cancellation),
         "start" => {
             let (name, spec) = place.agent(name()?)?;
-            let container = fleet()?.start((&name, &spec), &place.project()?, cancellation)?;
+            let container = fleet()?.start((&name, &spec), &place.workplace()?, cancellation)?;
             println!("{container}");
             Ok(())
         }
@@ -107,13 +108,13 @@ fn run(cancellation: &Cancellation) -> Result<(), Failure> {
         "remove" => Ok(fleet()?.remove(&name()?, &place.project()?, cancellation)?),
         "login" => {
             let (name, spec) = place.agent(name()?)?;
-            fleet()?.sign_in((&name, &spec), &place.project()?, cancellation)?;
+            fleet()?.sign_in((&name, &spec), &place.workplace()?, cancellation)?;
             Ok(())
         }
         CALL => call(&place, name()?, &rest[1..], cancellation),
         "mcp" => {
             let exchange = (BufReader::new(io::stdin()), io::stdout());
-            let project = place.project()?;
+            let project = place.workplace()?;
             dot_container::serve(
                 &fleet()?,
                 &place.agents()?,
@@ -151,13 +152,14 @@ fn call(
     };
     cancel_on_signals(cancellation)?;
     let (name, spec) = place.agent(name)?;
+    let project = place.workplace()?;
     let asked = Call {
         prompt: &prompt,
         goes_on,
     };
     let answer = fleet()?.call(
         (&name, &spec),
-        &place.project()?,
+        &project,
         &asked,
         cancellation,
         &mut |event| match event {
@@ -195,7 +197,13 @@ impl Place {
 
     fn project(&self) -> Result<Project, Failure> {
         let folder = self.folder.as_deref().unwrap_or_else(|| Path::new("."));
-        Ok(Project::new(folder, self.home.as_deref())?)
+        Ok(Project::new(folder, self.home.as_deref(), None)?)
+    }
+
+    fn workplace(&self) -> Result<Project, Failure> {
+        let folder = self.folder.as_deref().unwrap_or_else(|| Path::new("."));
+        let agents = self.agents()?;
+        Ok(Project::new(folder, self.home.as_deref(), Some(&agents))?)
     }
 
     fn agent(&self, name: AgentName) -> Result<(AgentName, AgentSpec), Failure> {

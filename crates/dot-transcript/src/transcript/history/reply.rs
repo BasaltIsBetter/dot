@@ -29,6 +29,7 @@ impl Transcript {
         if !self.is_live() {
             return;
         }
+        self.finish_last(now);
         let silent = self.reply == Reply::Waiting && !self.has_reply_rows();
         self.reply = Reply::Idle;
         self.settle_running_tools(now);

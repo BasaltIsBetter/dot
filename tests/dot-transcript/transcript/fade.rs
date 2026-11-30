@@ -2,6 +2,7 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::line::TextWidth;
+use crate::markdown::Face;
 use crate::transcript::tool::{Glyph, Tool};
 
 fn at(start: Instant, milliseconds: u64) -> Instant {
@@ -14,7 +15,15 @@ fn width() -> TextWidth {
 
 fn pieces(entry: &Entry, row: Range<usize>, now: Instant) -> Vec<(Range<usize>, u8)> {
     let mut pieces = Vec::new();
-    entry.each_piece(row, now, |piece, heat| pieces.push((piece, heat)));
+    entry.each_piece(row, now, |piece, heat, _| pieces.push((piece, heat)));
+    pieces
+}
+
+fn looks(entry: &Entry, row: Range<usize>, now: Instant) -> Vec<(Range<usize>, u8, Face)> {
+    let mut pieces = Vec::new();
+    entry.each_piece(row, now, |piece, heat, look| {
+        pieces.push((piece, heat, look.style.face));
+    });
     pieces
 }
 
@@ -151,4 +160,119 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn splits_a_row_where_its_look_changes() {
+    let now = Instant::now();
+    let entry = Entry::new(Kind::Answer, "a **b** c", now, width());
+
+    assert_eq!(
+        looks(&entry, 0..5, at(now, 1_500)),
+        vec![
+            (0..2, 0, Face::Regular),
+            (2..3, 0, Face::Bold),
+            (3..5, 0, Face::Regular),
+        ]
+    );
+}
+
+#[test]
+fn splits_a_row_where_either_its_heat_or_its_look_changes() {
+    let start = Instant::now();
+    let mut entry = Entry::new(Kind::Answer, "a **bc", start, width());
+    entry.extend("d** e", at(start, 600), width());
+    let now = at(start, 600);
+
+    assert_eq!(
+        looks(&entry, 0..6, now),
+        vec![
+            (0..2, 80, Face::Regular),
+            (2..4, 80, Face::Bold),
+            (4..5, u8::MAX, Face::Bold),
+            (5..6, u8::MAX, Face::Regular),
+        ]
+    );
+}
+
+#[test]
+fn starts_a_row_in_the_look_it_started_in() {
+    let now = Instant::now();
+    let entry = Entry::new(Kind::Answer, "**abc def**", now, width());
+
+    assert_eq!(
+        looks(&entry, 4..7, at(now, 1_500)),
+        vec![(4..7, 0, Face::Bold)]
+    );
+    assert_eq!(
+        looks(&entry, 0..3, at(now, 1_500)),
+        vec![(0..3, 0, Face::Bold)]
+    );
+}
+
+#[test]
+fn stops_a_row_at_its_end_whatever_comes_after() {
+    let now = Instant::now();
+    let entry = Entry::new(Kind::Answer, "ab **cd**", now, width());
+
+    assert_eq!(
+        looks(&entry, 0..3, at(now, 1_500)),
+        vec![(0..3, 0, Face::Regular)]
+    );
+}
+
+#[test]
+fn heats_from_where_the_text_changed() {
+    let start = Instant::now();
+    let mut entry = Entry::new(Kind::Answer, "**kwargs", start, width());
+    entry.extend("\n", at(start, 600), width());
+
+    assert_eq!(entry.text, "**kwargs\n");
+    assert_eq!(
+        entry.arrivals,
+        vec![Arrival {
+            start: 0,
+            at: at(start, 600)
+        }]
+    );
+}
+
+#[test]
+fn heats_anew_from_a_change_where_a_piece_had_arrived() {
+    let start = Instant::now();
+    let mut entry = Entry::new(Kind::Answer, "a *", start, width());
+    entry.extend("*b", at(start, 100), width());
+    entry.extend("\n", at(start, 200), width());
+
+    assert_eq!(entry.text, "a **b\n");
+    assert_eq!(
+        entry.arrivals,
+        vec![
+            Arrival {
+                start: 0,
+                at: start
+            },
+            Arrival {
+                start: 2,
+                at: at(start, 200)
+            },
+        ]
+    );
+}
+
+#[test]
+fn heats_nothing_when_the_text_only_shrinks() {
+    let start = Instant::now();
+    let mut entry = Entry::new(Kind::Answer, "a\n", start, width());
+    entry.extend("  ", at(start, 100), width());
+    entry.extend("``", at(start, 200), width());
+
+    assert_eq!(entry.text, "a\n");
+    assert_eq!(
+        entry.arrivals,
+        vec![Arrival {
+            start: 0,
+            at: start
+        }]
+    );
 }

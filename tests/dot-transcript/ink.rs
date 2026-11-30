@@ -72,3 +72,20 @@ fn turns_a_share_into_an_alpha_within_its_range() {
     assert_eq!(opacity(3.0), 255);
     assert_eq!(opacity(f64::NAN), 0);
 }
+
+#[test]
+fn recedes_an_ink_level_by_level() {
+    assert_eq!(Ink::Full.receded(0), Ink::Full);
+    assert_eq!(Ink::Full.receded(1), Ink::Secondary);
+    assert_eq!(Ink::Full.receded(2), Ink::Receding);
+    assert_eq!(Ink::Secondary.receded(2), Ink::Faint);
+    assert_eq!(Ink::Faint.receded(1), Ink::Ground);
+    assert_eq!(Ink::Ground.receded(1), Ink::Trace);
+    assert_eq!(Ink::Trace.receded(3), Ink::Trace);
+}
+
+#[test]
+fn keeps_a_colour_as_it_is_when_it_recedes() {
+    assert_eq!(Ink::Live.receded(2), Ink::Live);
+    assert_eq!(Ink::Rgb([1, 2, 3]).receded(1), Ink::Rgb([1, 2, 3]));
+}

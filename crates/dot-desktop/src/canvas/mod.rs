@@ -1,3 +1,4 @@
+mod decoration;
 mod gpu;
 mod layout;
 mod mark;
@@ -7,6 +8,7 @@ use winit::dpi::PhysicalSize;
 
 use crate::error::DesktopError;
 
+pub(crate) use self::decoration::decorations;
 pub(crate) use self::gpu::GpuCanvas;
 #[cfg(feature = "bench")]
 pub(crate) use self::gpu::Typesetter;

@@ -52,8 +52,14 @@ impl Entry {
             .saturating_sub(1)
     }
 
-    pub(super) fn rewrap_tail(&mut self, width: TextWidth) {
-        let start = self.rows.pop().map_or(0, |row| widened(&row).start);
+    pub(super) fn rewrap_from(&mut self, offset: usize, width: TextWidth) {
+        let first = self
+            .rows
+            .iter()
+            .rposition(|row| widened(row).start < offset)
+            .unwrap_or(0);
+        let start = self.rows.get(first).map_or(0, |row| widened(row).start);
+        self.rows.truncate(first);
         let tail = wrap(&self.text[start..], width.columns());
         self.rows.extend(narrowed(tail, start));
     }

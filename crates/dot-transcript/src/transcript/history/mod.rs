@@ -151,6 +151,7 @@ impl Transcript {
     }
 
     fn push(&mut self, entry: Entry, now: Instant) {
+        self.finish_last(now);
         self.settle_cold(now);
         let position = self.entries.len();
         if entry.last_arrival().is_some() && entry.cools() {
@@ -158,6 +159,16 @@ impl Transcript {
         }
         self.entries.push(entry);
         self.recount_from(position);
+    }
+
+    fn finish_last(&mut self, now: Instant) {
+        let Some(position) = self.entries.len().checked_sub(1) else {
+            return;
+        };
+        if self.entries[position].finish(now, self.width) {
+            self.last_arrival = Some(now);
+            self.recount_from(position);
+        }
     }
 
     fn settle_cold(&mut self, now: Instant) {

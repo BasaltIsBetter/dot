@@ -13,7 +13,11 @@ use crate::canvas::scene::Run;
 use crate::error::DesktopError;
 use dot_transcript::Palette;
 
-const FONT: &[u8] = include_bytes!("../../../../assets/JetBrainsMono-Regular.ttf");
+const FONTS: [&[u8]; 3] = [
+    include_bytes!("../../../../assets/JetBrainsMono-Regular.ttf"),
+    include_bytes!("../../../../assets/JetBrainsMono-Bold.ttf"),
+    include_bytes!("../../../../assets/JetBrainsMono-Italic.ttf"),
+];
 const SHAPING_LOCALE: &str = "en-US";
 const SIZES: [TextSize; 3] = [TextSize::Regular, TextSize::Small, TextSize::Tiny];
 
@@ -88,7 +92,9 @@ impl TextLayer {
 impl Typesetter {
     pub(crate) fn new() -> Self {
         let mut fonts = fontdb::Database::new();
-        fonts.load_font_source(fontdb::Source::Binary(Arc::new(FONT)));
+        for font in FONTS {
+            fonts.load_font_source(fontdb::Source::Binary(Arc::new(font)));
+        }
         Self {
             font_system: FontSystem::new_with_locale_and_db(SHAPING_LOCALE.to_owned(), fonts),
             shelves: Default::default(),

@@ -322,3 +322,10 @@ fn prepares_every_span_it_shows_for_the_gpu() {
         [("Dot", metrics), (" draws", metrics), ("Claude", metrics)]
     );
 }
+
+#[test]
+fn loads_a_regular_a_bold_and_a_slanted_face() {
+    let typesetter = Typesetter::new();
+
+    assert_eq!(typesetter.font_system.db().faces().count(), FONTS.len());
+}

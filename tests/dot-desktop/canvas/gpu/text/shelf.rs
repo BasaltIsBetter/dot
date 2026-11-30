@@ -6,6 +6,8 @@ use super::*;
 use crate::canvas::gpu::text::Typesetter;
 use dot_transcript::{Ink, Line, Span};
 
+const REGULAR: usize = 0;
+
 const METRICS: Metrics = Metrics::new(13.0, 20.0);
 const ADVANCE: f32 = 7.8;
 const NEAR: f32 = 1e-4;
@@ -41,17 +43,17 @@ fn keep(shelf: &mut Shelf, font_system: &mut FontSystem, lines: &[Line]) {
 }
 
 fn mark_what_is_shaped(shelf: &mut Shelf) {
-    for shaped in shelf.shaped.values_mut() {
+    for shaped in shelf.shaped.iter_mut().flat_map(HashMap::values_mut) {
         shaped.buffer.set_redraw(false);
     }
 }
 
 fn was_marked(shelf: &Shelf, text: &str) -> bool {
-    !shelf.shaped[text].buffer.redraw()
+    !shelf.shaped[REGULAR][text].buffer.redraw()
 }
 
 fn kept_texts(shelf: &Shelf) -> Vec<&str> {
-    let mut texts: Vec<&str> = shelf.shaped.keys().map(String::as_str).collect();
+    let mut texts: Vec<&str> = shelf.shaped[REGULAR].keys().map(String::as_str).collect();
     texts.sort_unstable();
     texts
 }
@@ -134,7 +136,7 @@ fn shapes_a_span_whose_text_changes_and_keeps_the_others() {
     assert_eq!(kept_texts(&shelf), [" drew", "Dot"]);
     assert!(was_marked(&shelf, "Dot"));
     assert!(!was_marked(&shelf, " drew"));
-    assert!(shelf.unused.is_empty());
+    assert!(shelf.unused.iter().all(HashMap::is_empty));
 }
 
 #[test]
@@ -154,7 +156,7 @@ fn forgets_the_spans_no_longer_shown() {
     );
 
     assert_eq!(kept_texts(&shelf), ["Claude", "Opus"]);
-    assert!(shelf.unused.is_empty());
+    assert!(shelf.unused.iter().all(HashMap::is_empty));
 }
 
 #[test]
@@ -184,7 +186,7 @@ fn shapes_everything_again_when_the_text_size_changes() {
     shelf.keep_shaped(&mut font_system, &runs, (TextSize::Regular, larger));
 
     assert!(!was_marked(&shelf, "Claude"));
-    assert_eq!(shelf.shaped["Claude"].buffer.metrics(), larger);
+    assert_eq!(shelf.shaped[REGULAR]["Claude"].buffer.metrics(), larger);
     assert_eq!(shelf.metrics, Some(larger));
 }
 
@@ -239,7 +241,7 @@ fn shapes_only_the_runs_of_its_size() {
 fn shapes_a_span_without_any_colour() {
     let mut font_system = font_system();
 
-    let shaped = shape(&mut font_system, "Dot", METRICS);
+    let shaped = shape(&mut font_system, ("Dot", Face::Regular), METRICS);
 
     let colours: Vec<_> = glyphs_of(&shaped.buffer)
         .iter()
@@ -251,7 +253,7 @@ fn shapes_a_span_without_any_colour() {
 #[test]
 fn measures_what_it_shaped_by_the_advances_of_the_font() {
     let mut font_system = font_system();
-    let mut width_of = |text: &str| shape(&mut font_system, text, METRICS).width;
+    let mut width_of = |text: &str| shape(&mut font_system, (text, Face::Regular), METRICS).width;
 
     let widths = [
         width_of("→é…x"),
@@ -268,28 +270,30 @@ fn measures_what_it_shaped_by_the_advances_of_the_font() {
 }
 
 #[test]
-fn draws_arrows_box_drawing_math_greek_and_the_replacement_character() {
+fn draws_arrows_box_drawing_math_greek_and_the_replacement_character_in_every_face() {
     let mut font_system = font_system();
     let drawn = "→←↑↓✓✗≥≤≠±×÷├──└│┌┐┘█░λΣπ€…•�⌘";
 
-    let shaped = shape(&mut font_system, drawn, METRICS);
+    for face in FACES {
+        let shaped = shape(&mut font_system, (drawn, face), METRICS);
 
-    let glyphs: Vec<u16> = glyphs_of(&shaped.buffer)
-        .iter()
-        .map(|glyph| glyph.glyph_id)
-        .collect();
-    assert_eq!(glyphs.len(), drawn.chars().count());
-    assert!(
-        !glyphs.contains(&0),
-        "a character fell back to the empty glyph"
-    );
+        let glyphs: Vec<u16> = glyphs_of(&shaped.buffer)
+            .iter()
+            .map(|glyph| glyph.glyph_id)
+            .collect();
+        assert_eq!(glyphs.len(), drawn.chars().count(), "{face:?}");
+        assert!(
+            !glyphs.contains(&0),
+            "a character fell back to the empty glyph in {face:?}"
+        );
+    }
 }
 
 #[test]
 fn a_character_the_font_lacks_falls_back_to_the_empty_glyph() {
     let mut font_system = font_system();
 
-    let shaped = shape(&mut font_system, "⠿", METRICS);
+    let shaped = shape(&mut font_system, ("⠿", Face::Regular), METRICS);
 
     let glyphs: Vec<u16> = glyphs_of(&shaped.buffer)
         .iter()
@@ -418,4 +422,52 @@ fn rounds_clip_edges_to_whole_pixels() {
     assert_eq!(pixel(12.4), 12);
     assert_eq!(pixel(12.6), 13);
     assert_eq!(pixel(-3.0), -3);
+}
+
+fn set_in_face(text: &str, face: Face) -> Line {
+    let style = dot_transcript::Style {
+        face,
+        ..dot_transcript::Style::default()
+    };
+    Line::new(0, vec![Span::new(text, Ink::Full).styled(style)])
+}
+
+#[test]
+fn sets_bold_and_slanted_text_in_their_own_faces() {
+    let mut font_system = font_system();
+    let mut shelf = Shelf::default();
+    let lines = FACES.map(|face| set_in_face("a", face));
+
+    keep(&mut shelf, &mut font_system, &lines);
+
+    let glyph = |face: Face| glyphs_of(&shelf.shaped[face_index(face)]["a"].buffer)[0].clone();
+    let [regular, bold, italic, bold_italic] = FACES.map(glyph);
+    assert_ne!(regular.font_id, bold.font_id);
+    assert_ne!(regular.font_id, italic.font_id);
+    assert_ne!(bold.font_id, italic.font_id);
+    assert_eq!(bold_italic.font_id, bold.font_id);
+    let slanted = glyphon::cosmic_text::CacheKeyFlags::FAKE_ITALIC;
+    assert!(bold_italic.cache_key_flags.contains(slanted));
+    assert!(!italic.cache_key_flags.contains(slanted));
+}
+
+#[test]
+fn draws_the_same_word_in_each_face_it_is_shown_in() {
+    let mut font_system = font_system();
+    let mut shelf = Shelf::default();
+    let lines = [
+        set_in_face("Dot", Face::Regular),
+        set_in_face("Dot", Face::Bold),
+    ];
+    keep(&mut shelf, &mut font_system, &lines);
+
+    let font_of = |line: &Line| {
+        let area = shelf
+            .areas(&run(line), Palette::default(), RIGHT)
+            .next()
+            .unwrap();
+        glyphs_of(area.buffer)[0].font_id
+    };
+
+    assert_ne!(font_of(&lines[0]), font_of(&lines[1]));
 }

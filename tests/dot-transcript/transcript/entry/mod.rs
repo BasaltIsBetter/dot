@@ -15,7 +15,7 @@ fn whole(line: &str) -> Aside<'_> {
 
 fn pieces(entry: &Entry, row: Range<usize>, now: Instant) -> Vec<(Range<usize>, u8)> {
     let mut pieces = Vec::new();
-    entry.each_piece(row, now, |piece, heat| pieces.push((piece, heat)));
+    entry.each_piece(row, now, |piece, heat, _| pieces.push((piece, heat)));
     pieces
 }
 
@@ -194,6 +194,19 @@ fn cuts_a_piece_on_a_character_boundary() {
     assert_eq!(floor_char_boundary("aé", 0), 0);
 }
 
+#[test]
+fn shows_a_reply_of_spaces_as_it_arrives() {
+    let mut entry = Entry::empty(Kind::Answer, width());
+
+    entry.extend(" ", Instant::now(), width());
+
+    assert_eq!(entry.text, " ");
+    assert_eq!(
+        entry.rows().collect::<Vec<_>>(),
+        wrap(" ", width().columns())
+    );
+}
+
 proptest! {
     #[test]
     fn wraps_pieces_as_it_would_wrap_the_whole_text(
@@ -270,4 +283,102 @@ fn shows_a_short_row_whole() {
     );
 
     assert_eq!(entry.shown_row(0), entry.row(0));
+}
+
+#[test]
+fn reads_markdown_only_in_what_claude_writes() {
+    let now = Instant::now();
+
+    assert_eq!(
+        Entry::new(Kind::Answer, "a **b**", now, width()).text,
+        "a b"
+    );
+    assert_eq!(
+        Entry::new(Kind::Thinking, "a **b**", now, width()).text,
+        "a b"
+    );
+    for kind in [Kind::Prompt, Kind::Note, Kind::Attachment, Kind::Notice] {
+        assert_eq!(Entry::new(kind, "a **b**", now, width()).text, "a **b**");
+    }
+}
+
+#[test]
+fn adds_nothing_while_all_it_has_is_held() {
+    let now = Instant::now();
+    let mut entry = Entry::empty(Kind::Answer, width());
+
+    assert!(!entry.extend("**", now, width()));
+    assert_eq!(entry.text, "");
+    assert!(entry.extend("b", now, width()));
+    assert_eq!(entry.text, "b");
+}
+
+#[test]
+fn shows_what_it_held_once_finished_and_only_once() {
+    let now = Instant::now();
+    let mut entry = Entry::new(Kind::Answer, "a *", now, width());
+
+    assert!(entry.finish(now, width()));
+    assert_eq!(entry.text, "a *");
+    assert!(!entry.finish(now, width()));
+}
+
+#[test]
+fn forgets_markdown_once_finished_without_a_look() {
+    let now = Instant::now();
+    let mut plain = Entry::new(Kind::Answer, "plain", now, width());
+    let mut styled = Entry::new(Kind::Answer, "**bold**", now, width());
+
+    plain.finish(now, width());
+    styled.finish(now, width());
+
+    assert!(plain.markdown.is_none());
+    assert_eq!(plain.looks(), []);
+    assert_eq!(styled.looks().len(), 1);
+}
+
+#[test]
+fn finishes_nothing_that_reads_no_markdown() {
+    let now = Instant::now();
+    let mut prompt = Entry::new(Kind::Prompt, "a *", now, width());
+
+    assert!(!prompt.finish(now, width()));
+    assert_eq!(prompt.text, "a *");
+}
+
+#[test]
+fn rewraps_from_the_row_the_text_changed_in() {
+    let now = Instant::now();
+    let narrow = TextWidth::new(10);
+    let mut entry = Entry::new(Kind::Answer, "**aaaa bbbb cccc dddd", now, narrow);
+    assert_eq!(entry.text, "aaaa bbbb cccc dddd");
+
+    entry.extend("\n", now, narrow);
+
+    assert_eq!(entry.text, "**aaaa bbbb cccc dddd\n");
+    assert_eq!(entry.rows, narrowed(wrap(&entry.text, 10), 0));
+}
+
+#[test]
+fn rewraps_the_row_before_a_change_at_the_start_of_a_row() {
+    let narrow = TextWidth::new(4);
+    let mut entry = Entry::empty(Kind::Prompt, narrow);
+    entry.text = "aaa bbb".to_owned();
+    entry.rewrap(narrow);
+    entry.text.insert(4, ' ');
+
+    entry.rewrap_from(4, narrow);
+
+    assert_eq!(entry.rows, narrowed(wrap(&entry.text, 4), 0));
+}
+
+#[test]
+fn keeps_what_it_writes_under_the_longest_text() {
+    let now = Instant::now();
+    let mut entry = Entry::empty(Kind::Answer, width());
+    entry.extend("a **b", now, width());
+
+    let waiting = entry.markdown.as_deref().map_or(0, Markdown::unsettled);
+
+    assert_eq!(waiting, "a **b".len());
 }

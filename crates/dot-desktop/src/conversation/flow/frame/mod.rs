@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use dot_api::Translator;
 
-use crate::canvas::{Bounds, Layout, Pane, Scene, TextSize};
+use crate::canvas::{Bounds, Layout, Pane, Scene, TextSize, decorations};
 use crate::conversation::flow::Conversation;
 use crate::conversation::flow::reply::Words;
 use crate::conversation::instrument::Shown;
@@ -117,7 +117,10 @@ impl Conversation {
         let selected = self.selection_drawn((&stage, layout), view.top, now, translator);
         panes.extend(selected.panes);
         marks.extend(selected.marks);
+        let decorated = decorations(&panes, layout);
+        marks.extend(decorated.strokes);
         let mut grounds = vec![band];
+        grounds.extend(decorated.grounds);
         grounds.extend(selected.grounds);
 
         let mut scene = Scene {

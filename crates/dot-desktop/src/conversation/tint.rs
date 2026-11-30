@@ -121,7 +121,7 @@ fn split(spans: Vec<Span>, colours: &[Option<[u8; 3]>]) -> Vec<Span> {
 
 fn piece(text: String, colour: Option<[u8; 3]>, span: &Span) -> Span {
     let ink = colour.map_or(span.ink, Ink::Rgb);
-    Span::new(text, ink).heated(span.heat)
+    Span::new(text, ink).heated(span.heat).styled(span.style)
 }
 
 const fn is_grey(ink: Ink) -> bool {

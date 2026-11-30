@@ -1,5 +1,6 @@
 use super::*;
 use crate::ink::{Ink, OPAQUE};
+use crate::markdown::Face;
 
 #[test]
 fn keeps_the_text_and_ink_of_a_span() {
@@ -173,4 +174,16 @@ fn cuts_a_text_onto_the_end_of_another() {
     assert_eq!(cut, "⌘ cargo…");
     assert_eq!(whole, "⌘ cargo… ok");
     assert_eq!(shown, whole);
+}
+
+#[test]
+fn sets_a_span_regular_and_bare_until_styled() {
+    let bold = Style {
+        face: Face::Bold,
+        ..Style::default()
+    };
+
+    assert_eq!(Span::new("a", Ink::Full).style, Style::default());
+    assert_eq!(Span::new("a", Ink::Full).heated(9).styled(bold).style, bold);
+    assert_eq!(Span::new("a", Ink::Full).styled(bold).heat, 0);
 }

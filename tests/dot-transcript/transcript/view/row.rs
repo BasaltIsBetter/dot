@@ -3,6 +3,7 @@ use std::time::Duration;
 use super::*;
 use crate::ink::OPAQUE;
 use crate::line::{Band, TextWidth};
+use crate::markdown::{Face, Style};
 use crate::transcript::tool::{Aside, Glyph, Tool};
 
 #[test]
@@ -197,4 +198,95 @@ fn a_replaced_line_on_several_rows_is_drawn_like_any_other() {
 
     assert_eq!(entry.row_count(), 3);
     assert_eq!(placed.len(), 1);
+}
+
+const BOLD: Style = Style {
+    face: Face::Bold,
+    ground: false,
+    struck: false,
+};
+
+#[test]
+fn sets_each_piece_in_its_look() {
+    let now = Instant::now();
+    let entry = Entry::new(
+        Kind::Answer,
+        "a **b** `c` [d](u)",
+        now,
+        TextWidth::default(),
+    );
+    let code = Style {
+        ground: true,
+        ..Style::default()
+    };
+
+    let spans = pieces(&entry, 0..entry.text.len(), now + Duration::from_secs(2));
+
+    assert_eq!(
+        spans,
+        vec![
+            Span::new("a ", Ink::Full),
+            Span::new("b", Ink::Full).styled(BOLD),
+            Span::new(" ", Ink::Full),
+            Span::new("c", Ink::Full).styled(code),
+            Span::new(" d", Ink::Full),
+            Span::new(" (u)", Ink::Receding),
+        ]
+    );
+}
+
+#[test]
+fn recedes_code_from_the_ink_of_its_entry() {
+    let now = Instant::now();
+    let entry = Entry::new(
+        Kind::Thinking,
+        "```rust\nlet x\n",
+        now,
+        TextWidth::default(),
+    );
+
+    let spans = pieces(&entry, 0..5, now + Duration::from_secs(2));
+
+    assert_eq!(
+        spans,
+        vec![
+            Span::new("let ", Ink::Receding),
+            Span::new("x", Ink::Secondary),
+        ]
+    );
+}
+
+#[test]
+fn draws_a_row_in_its_looks() {
+    let start = Instant::now();
+    let entry = Entry::new(Kind::Answer, "a **b**", start, TextWidth::default());
+    let place = Place {
+        band: Band {
+            top: 0.0,
+            bottom: 1_000.0,
+        },
+        line_height: 20.0,
+        first: 0,
+        offset: 0.0,
+    };
+    let text_row = TextRow {
+        entry: &entry,
+        row: 0,
+        top: 100.0,
+        rolling: None,
+        caret: false,
+        marker: None,
+        alpha: 1.0,
+    };
+    let mut placed = Vec::new();
+
+    push_row(&mut placed, text_row, place, start + Duration::from_secs(2));
+
+    assert_eq!(
+        placed[0].line.spans,
+        vec![
+            Span::new("a ", Ink::Full),
+            Span::new("b", Ink::Full).styled(BOLD)
+        ]
+    );
 }

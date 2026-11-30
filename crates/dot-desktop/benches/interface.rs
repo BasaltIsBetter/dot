@@ -17,6 +17,8 @@ const COMMANDS_PER_REPLY: usize = 5;
 const AGENTS: usize = 3;
 const LONG_REPLY: usize = 100 * 1_024;
 const PIECE: &str = "a few more words ";
+const STYLED_PIECE: &str = "a **few** `more` words ";
+const STYLED_HISTORY: usize = 1_000;
 const DRAFT: usize = 1_000_000;
 const DRAFT_COLUMNS: usize = 94;
 const KEPT_EXCHANGES: usize = 100;
@@ -24,6 +26,13 @@ const KEPT_EXCHANGES: usize = 100;
 fn frame_of_a_long_history(criterion: &mut Criterion) {
     let mut conversation = ConversationBench::with_history(HISTORY);
     criterion.bench_function("frame/history_100k", |bench| {
+        bench.iter(|| black_box(conversation.frame()));
+    });
+}
+
+fn frame_of_a_styled_history(criterion: &mut Criterion) {
+    let mut conversation = ConversationBench::with_markdown(STYLED_HISTORY);
+    criterion.bench_function("frame/markdown_1k", |bench| {
         bench.iter(|| black_box(conversation.frame()));
     });
 }
@@ -96,6 +105,10 @@ fn piece_of_a_long_reply(criterion: &mut Criterion) {
     let mut reply = ReplyBench::of_length(LONG_REPLY);
     criterion.bench_function("reply/piece_in_100k", |bench| {
         bench.iter(|| reply.hear(black_box(PIECE)));
+    });
+    let mut styled = ReplyBench::of_length(LONG_REPLY);
+    criterion.bench_function("reply/styled_piece_in_100k", |bench| {
+        bench.iter(|| styled.hear(black_box(STYLED_PIECE)));
     });
     let mut paced = ReplyBench::paced_of_length(LONG_REPLY);
     criterion.bench_function("reply/paced_piece_in_100k", |bench| {
@@ -178,6 +191,7 @@ fn text_kept_shaped(criterion: &mut Criterion) {
 criterion_group!(
     interface,
     frame_of_a_long_history,
+    frame_of_a_styled_history,
     frames_with_tools,
     frames_with_commands,
     frames_with_agents,

@@ -13,7 +13,7 @@ fn cuts_the_middle_of_a_long_output_between_two_lines_and_says_which() {
     let text = numbered(1..=300);
 
     assert_eq!(
-        cut(&text, &OTHER),
+        cut(&text, &OTHER, Lines::AsPrinted),
         Some(format!(
             "{}[+176 lines cut: 63 to 238 of this output]\n{}",
             numbered(1..=62),
@@ -28,9 +28,9 @@ fn leaves_alone_an_output_of_seven_thousand_bytes_and_cuts_one_byte_more() {
     let one_more = format!("{}1234567890123456\n", numbered(1..=291));
 
     assert_eq!(exactly.len(), 7_000);
-    assert_eq!(cut(&exactly, &OTHER), None);
-    assert!(cut(&one_more, &OTHER).is_some());
-    assert_eq!(cut("", &OTHER), None);
+    assert_eq!(cut(&exactly, &OTHER, Lines::AsPrinted), None);
+    assert!(cut(&one_more, &OTHER, Lines::AsPrinted).is_some());
+    assert_eq!(cut("", &OTHER, Lines::AsPrinted), None);
 }
 
 #[test]
@@ -39,9 +39,9 @@ fn keeps_two_thirds_of_a_file_from_its_start_and_only_cuts_above_ten_thousand_by
     let over = numbered(1..=500);
 
     assert_eq!(under.len(), 9_984);
-    assert_eq!(cut(&under, &CONTENT), None);
+    assert_eq!(cut(&under, &CONTENT, Lines::AsPrinted), None);
     assert_eq!(
-        cut(&over, &CONTENT),
+        cut(&over, &CONTENT, Lines::AsPrinted),
         Some(format!(
             "{}[+251 lines cut: 167 to 417 of this output]\n{}",
             numbered(1..=166),
@@ -53,7 +53,7 @@ fn keeps_two_thirds_of_a_file_from_its_start_and_only_cuts_above_ten_thousand_by
 #[test]
 fn starts_the_tail_exactly_on_a_line_when_one_starts_there() {
     let text = format!("{}{}", numbered(1..=250), "tail\n".repeat(300));
-    let shorter = cut(&text, &OTHER).unwrap();
+    let shorter = cut(&text, &OTHER, Lines::AsPrinted).unwrap();
 
     assert_eq!(text.len(), 7_500);
     assert!(shorter.ends_with(&format!(
@@ -67,7 +67,7 @@ fn keeps_no_tail_when_the_last_line_alone_is_longer() {
     let text = format!("{}{}", numbered(1..=230), "z".repeat(2_000));
 
     assert_eq!(
-        cut(&text, &OTHER),
+        cut(&text, &OTHER, Lines::AsPrinted),
         Some(format!(
             "{}[+169 lines cut: 63 to 231 of this output]\n",
             numbered(1..=62)
@@ -76,10 +76,41 @@ fn keeps_no_tail_when_the_last_line_alone_is_longer() {
 }
 
 #[test]
-fn cuts_nothing_when_the_start_holds_no_whole_line() {
+fn cuts_nothing_when_the_first_line_reaches_the_tail() {
     let text = format!("{}\nend\n", "x".repeat(6_000));
 
-    assert_eq!(cut(&text, &OTHER), None);
+    assert_eq!(cut(&text, &OTHER, Lines::AsPrinted), None);
+    assert_eq!(cut(&"x".repeat(8_000), &OTHER, Lines::AsPrinted), None);
+}
+
+#[test]
+fn keeps_whole_a_first_line_longer_than_the_start_it_keeps() {
+    let first = format!("{}\n", "word ".repeat(400));
+    let text = format!("{first}{}", numbered(2..=300));
+
+    let shorter = cut(&text, &OTHER, Lines::AsPrinted).unwrap();
+
+    assert_eq!(
+        shorter,
+        format!(
+            "{first}[+237 lines cut: 2 to 238 of this output]\n{}",
+            numbered(239..=300)
+        )
+    );
+}
+
+#[test]
+fn says_how_many_lines_it_cut_but_not_where_once_lines_were_rewritten() {
+    let text = numbered(1..=300);
+
+    assert_eq!(
+        cut(&text, &OTHER, Lines::Rewritten),
+        Some(format!(
+            "{}[+176 lines cut]\n{}",
+            numbered(1..=62),
+            numbered(239..=300)
+        ))
+    );
 }
 
 #[test]
@@ -92,7 +123,7 @@ fn lists_the_blocks_opened_in_what_it_cut_from_a_file() {
         .concat();
     let file = format!("impl Service {{\n{methods}}}\n");
 
-    let shorter = cut(&file, &CONTENT).unwrap();
+    let shorter = cut(&file, &CONTENT, Lines::AsPrinted).unwrap();
     let noted: Vec<&str> = shorter
         .lines()
         .skip_while(|line| !line.starts_with("[+"))
@@ -129,7 +160,7 @@ fn gives_the_outline_a_quarter_of_what_it_cuts_at_most() {
         "end of it\n".repeat(4)
     );
 
-    let shorter = cut(&text, &limits).unwrap();
+    let shorter = cut(&text, &limits, Lines::AsPrinted).unwrap();
     let outline: Vec<&str> = shorter
         .lines()
         .skip_while(|line| !line.starts_with("[+"))
@@ -145,4 +176,23 @@ fn gives_the_outline_a_quarter_of_what_it_cuts_at_most() {
     assert_eq!(outline_bytes, 142);
     assert!(outline_bytes <= cut_bytes / 4);
     assert!(outline_bytes + "25:fn block_08() {".len() > cut_bytes / 4);
+}
+
+#[test]
+fn lists_the_blocks_it_cut_without_their_numbers_once_lines_were_rewritten() {
+    let methods: String = (1..=250)
+        .map(|method| {
+            format!("    fn method_{method:03}(&self) {{\n        self.run();\n    }}\n\n")
+        })
+        .collect::<Vec<String>>()
+        .concat();
+    let file = format!("impl Service {{\n{methods}}}\n");
+
+    let shorter = cut(&file, &CONTENT, Lines::Rewritten).unwrap();
+
+    assert!(shorter.contains(
+        "\n[+559 lines cut; among them, these open a block]\n    fn method_075(&self) {\n"
+    ));
+    assert!(shorter.contains("\n[the output goes on]\n    fn method_214(&self) {\n"));
+    assert!(!shorter.contains("of this output"));
 }

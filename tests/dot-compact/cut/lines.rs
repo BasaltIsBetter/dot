@@ -65,3 +65,16 @@ fn keeps_every_line_break_where_it_was() {
         Some(format!("\n{}[+50 chars]\n\nend\n", "y".repeat(400)))
     );
 }
+
+#[test]
+fn spares_no_prose_longer_than_a_file_may_be_before_it_is_cut() {
+    let spared = "word ".repeat(2_000);
+    let too_long = "word ".repeat(2_001);
+
+    assert_eq!(spared.len(), CONTENT.cut_above);
+    assert_eq!(shorten(&spared, &CONTENT), None);
+    assert_eq!(
+        shorten(&too_long, &CONTENT),
+        Some(format!("{}[+9005 chars]", &too_long[..1_000]))
+    );
+}

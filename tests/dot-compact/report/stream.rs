@@ -45,6 +45,83 @@ fn a_windows_line_ending_cut_between_two_pieces_is_still_one() {
 
     assert_eq!(stream.push("first\r"), "");
     assert_eq!(stream.push("\nsecond\r\n"), "first\nsecond\n");
+    assert_eq!(stream.drawn_over_note(), None);
+}
+
+#[test]
+fn says_once_at_the_end_how_much_the_lines_redrawn_in_place_drew_over() {
+    let mut stream = stream("python3 train.py");
+
+    assert_eq!(stream.push("10%\r20%\r"), "");
+    assert_eq!(stream.push("30%\r40%"), "");
+    assert_eq!(stream.push("\rdone\n"), "done\n");
+    assert_eq!(
+        stream.drawn_over_note().as_deref(),
+        Some("[+12 chars drawn over by carriage returns]")
+    );
+    assert_eq!(stream.drawn_over_note(), None);
+}
+
+#[test]
+fn tells_on_a_line_of_its_own_a_redrawing_of_a_line_already_told() {
+    let mut stream = stream("curl -o big.iso https://example.com/big.iso");
+
+    assert_eq!(stream.push("  0%"), "");
+    assert_eq!(stream.rest(), "  0%");
+    assert!(stream.ends_mid_line());
+    assert_eq!(stream.push(" 5"), "");
+    assert_eq!(stream.push("\r50%"), "");
+    assert_eq!(stream.rest(), "\n50%");
+    assert_eq!(stream.push("\r100%\n"), "\n100%\n");
+    assert!(!stream.ends_mid_line());
+}
+
+#[test]
+fn still_ends_mid_line_while_a_redrawing_waits_for_its_line_break() {
+    let mut stream = stream("python3 train.py");
+
+    stream.push("  0%");
+    stream.rest();
+    assert_eq!(stream.push("\r50%"), "");
+
+    assert!(stream.ends_mid_line());
+    assert_eq!(stream.rest(), "\n50%");
+    assert!(stream.ends_mid_line());
+}
+
+#[test]
+fn goes_on_with_a_line_already_told_when_nothing_redraws_it() {
+    let mut stream = stream("python3 train.py");
+
+    stream.push("prompt> ");
+    assert_eq!(stream.rest(), "prompt> ");
+    assert_eq!(stream.push("yes\r\n"), "yes\n");
+    assert!(!stream.ends_mid_line());
+    assert_eq!(stream.push("next\n"), "next\n");
+}
+
+#[test]
+fn a_line_told_up_to_a_carriage_return_then_drawn_again_goes_on_a_line_of_its_own() {
+    let mut stream = stream("python3 train.py");
+
+    stream.push("10%\r");
+    assert_eq!(stream.rest(), "10%\r");
+    assert_eq!(stream.push("20%\n"), "\n20%\n");
+}
+
+#[test]
+fn keeps_the_carriage_returns_inside_the_hunks_of_a_diff() {
+    let mut stream = stream("hg diff");
+
+    let told = stream.push("@@ -1,2 +1,2 @@\n-a\rb\n+c\r");
+    let rest = stream.push("d\nafter 10%\r20%\n");
+
+    assert_eq!(told, "@@ -1,2 +1,2 @@\n-a\rb\n");
+    assert_eq!(rest, "+c\rd\n20%\n");
+    assert_eq!(
+        stream.drawn_over_note().as_deref(),
+        Some("[+9 chars drawn over by carriage returns]")
+    );
 }
 
 #[test]
@@ -205,6 +282,7 @@ proptest! {
     ) {
         let text = lines.concat();
         let mut stream = LineStream::of(&CommandLine::read("python3 train.py"), Toggle::On, Toggle::On);
+        let mut whole = LineStream::of(&CommandLine::read("python3 train.py"), Toggle::On, Toggle::On);
         let mut told = String::new();
         let mut rest = text.as_str();
 
@@ -215,8 +293,13 @@ proptest! {
         }
         told.push_str(&stream.push(rest));
         told.push_str(&stream.rest());
+        let at_once = format!("{}{}", whole.push(&text), whole.rest());
 
-        prop_assert_eq!(told, noise::clean(&text));
+        let cleaned = noise::clean(&text).text;
+
+        prop_assert_eq!(&told, &at_once);
+        prop_assert_eq!(told.lines().collect::<Vec<_>>(), cleaned.lines().collect::<Vec<_>>());
+        prop_assert_eq!(stream.drawn_over_note(), whole.drawn_over_note());
     }
 
     #[test]
@@ -310,6 +393,13 @@ proptest! {
     }
 }
 
+fn whole_line_drawn_over(unfinished: &str) -> usize {
+    unfinished
+        .trim_end_matches('\r')
+        .rfind('\r')
+        .map_or(0, |last| last + 1)
+}
+
 struct StreamBefore {
     rules: Vec<&'static Rule>,
     waiting: String,
@@ -326,13 +416,13 @@ impl StreamBefore {
     fn push(&mut self, piece: &str) -> String {
         self.waiting.push_str(piece);
         let unfinished = self.waiting.rfind(NEW_LINE).map_or(0, |end| end + 1);
-        let drawn_over = noise::drawn_over(&self.waiting[unfinished..]);
+        let drawn_over = whole_line_drawn_over(&self.waiting[unfinished..]);
         self.waiting
             .replace_range(unfinished..unfinished + drawn_over, "");
         let complete_end = self.waiting.rfind(NEW_LINE).map_or(0, |end| end + 1);
         let unfinished = self.waiting.split_off(complete_end);
         let complete = std::mem::replace(&mut self.waiting, unfinished);
-        let clean = noise::clean(&complete);
+        let clean = noise::clean(&complete).text;
         let lines: Vec<&str> = clean.lines().collect();
         let settled = (0..lines.len())
             .rev()
@@ -360,7 +450,7 @@ impl StreamBefore {
         let (complete, unfinished) = waiting
             .rfind(NEW_LINE)
             .map_or(("", waiting.as_str()), |end| waiting.split_at(end + 1));
-        let clean = noise::clean(complete);
+        let clean = noise::clean(complete).text;
         let lines: Vec<&str> = clean.lines().collect();
         format!("{}{unfinished}", told(&self.rules, &lines))
     }

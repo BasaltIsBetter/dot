@@ -12,7 +12,20 @@ use crate::note::NEW_LINE;
 
 pub(crate) const LEAST_WORTH_A_CUT: usize = 4_000;
 
-type Way<'a> = &'a dyn Fn(&str) -> Option<String>;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lines {
+    AsPrinted,
+    Rewritten,
+}
+
+impl Lines {
+    pub(crate) const fn after(self, step: Self) -> Self {
+        match step {
+            Self::AsPrinted => self,
+            Self::Rewritten => Self::Rewritten,
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct Limits {
@@ -77,20 +90,22 @@ pub(crate) const ONE_DOCUMENT: Limits = Limits::of_a_document(CutBounds {
     kept: 3_000,
 });
 
-pub(crate) fn cut(text: &str, limits: &Limits) -> Option<String> {
-    let cuts: [Way<'_>; 2] = [&|text| lines::shorten(text, limits), &|text| {
-        middle::cut(text, limits)
-    }];
-    let thinnings = limits.thinnings.iter().map(|thinning| thinning as Way<'_>);
+pub(crate) fn cut(text: &str, limits: &Limits, numbering: Lines) -> Option<String> {
     let mut shorter: Option<String> = None;
-    for way in thinnings.chain(cuts) {
-        let current = shorter.as_deref().unwrap_or(text);
-        if current.len() <= limits.cut_above {
-            break;
+    let mut numbering = numbering;
+    for thinning in limits.thinnings {
+        if let Some(thinner) = step(text, shorter.as_deref(), limits, thinning) {
+            shorter = Some(thinner);
+            numbering = numbering.after(Lines::Rewritten);
         }
-        if let Some(next) = way(current).filter(|next| next.len() < current.len()) {
-            shorter = Some(next);
-        }
+    }
+    let ends_cut = |text: &str| lines::shorten(text, limits);
+    if let Some(shorter_lines) = step(text, shorter.as_deref(), limits, ends_cut) {
+        shorter = Some(shorter_lines);
+    }
+    let middle_cut = |text: &str| middle::cut(text, limits, numbering);
+    if let Some(without_its_middle) = step(text, shorter.as_deref(), limits, middle_cut) {
+        shorter = Some(without_its_middle);
     }
     let mut cut = shorter.filter(|cut| cut.len() + LEAST_WORTH_A_CUT <= text.len())?;
 
@@ -102,6 +117,19 @@ pub(crate) fn cut(text: &str, limits: &Limits) -> Option<String> {
         cut.push(NEW_LINE);
     }
     Some(cut)
+}
+
+fn step(
+    text: &str,
+    shorter: Option<&str>,
+    limits: &Limits,
+    way: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let current = shorter.unwrap_or(text);
+    if current.len() <= limits.cut_above {
+        return None;
+    }
+    way(current).filter(|next| next.len() < current.len())
 }
 
 #[cfg(test)]

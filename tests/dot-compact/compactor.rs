@@ -184,7 +184,7 @@ fn keeps_the_original_when_less_than_80_bytes_are_saved() {
 #[test]
 fn only_removes_the_colours_of_a_diff() {
     let hunk =
-        "@@ -1,3 +1,3 @@\n context\n\u{1b}[31m-old line\u{1b}[m\n\u{1b}[32m+new line\u{1b}[m\n";
+        "@@ -1,2 +1,2 @@\n context\r\n\u{1b}[31m-old\rline\u{1b}[m\n\u{1b}[32m+new line\u{1b}[m\n";
     let diff = format!("diff --git a/src/a.rs b/src/a.rs\n{}", hunk.repeat(12));
 
     let shorter = ShapeCompactor::default()
@@ -203,7 +203,7 @@ fn only_removes_the_colours_of_a_diff() {
 fn a_diff_without_colours_stays_as_it_is() {
     let diff = format!(
         "diff --git a/a.rs b/a.rs\n{}",
-        "@@ -1 +1 @@\nsrc/a.rs:1:x\nsrc/a.rs:2:x\n".repeat(20)
+        "@@ -1 +1 @@\n-src/a.rs:1:x\r\n+src/a.rs:2:x\r\n".repeat(20)
     );
 
     assert_eq!(
@@ -335,7 +335,10 @@ fn counts_the_meter_of_curl_and_removes_the_indentation_of_what_it_fetched() {
     assert!(
         shorter.starts_with("[+3 lines: transfer progress]\n{\"name\":\"dot\",\"items\":[1,2,")
     );
-    assert!(shorter.ends_with(",40,41]}"));
+    assert!(
+        shorter.ends_with(",40,41]}\n[+78 chars drawn over by carriage returns]\n"),
+        "{shorter}"
+    );
 }
 
 #[test]
@@ -557,7 +560,7 @@ fn cuts_a_long_output_once_shortened_and_a_long_diff_once_its_colours_are_gone()
         .concat();
     let diff = format!(
         "diff --git a/a.rs b/a.rs\n{}",
-        "@@ -1,3 +1,3 @@\n context\n\u{1b}[31m-old line\u{1b}[m\n+new line\n".repeat(300)
+        "@@ -1,2 +1,2 @@\n context\n\u{1b}[31m-old line\u{1b}[m\n+new line\n".repeat(300)
     );
     let note = format!("{}\n", dot_api::CUT_OUTPUT_NOTE);
 
@@ -568,10 +571,10 @@ fn cuts_a_long_output_once_shortened_and_a_long_diff_once_its_colours_are_gone()
     assert!(cut_log.ends_with(&format!("request 0400 handled, nothing to report\n{note}")));
     assert!(cut_log.len() < 3_300);
     assert!(
-        cut_diff.starts_with("diff --git a/a.rs b/a.rs\n@@ -1,3 +1,3 @@\n context\n-old line\n")
+        cut_diff.starts_with("diff --git a/a.rs b/a.rs\n@@ -1,2 +1,2 @@\n context\n-old line\n")
     );
     assert!(cut_diff.ends_with(&format!("+new line\n{note}")));
-    assert!(cut_diff.contains("; among them, these open a block]\n354:@@ -1,3 +1,3 @@\n"));
+    assert!(cut_diff.contains("; among them, these open a block]\n354:@@ -1,2 +1,2 @@\n"));
     assert!(cut_diff.len() < 7_300 && !cut_diff.contains('\u{1b}'));
 }
 
@@ -965,4 +968,162 @@ fn tunes_to_new_choices() {
     compactor.tune(NOTHING);
 
     assert_eq!(compactor.compact(Origin::Matches, &matches()), None);
+}
+
+fn plain_lines(count: usize) -> String {
+    (1..=count)
+        .map(|line| format!("line {line:05} of an output no rule recognises\n"))
+        .collect::<Vec<String>>()
+        .concat()
+}
+
+fn varied_lines(count: usize) -> String {
+    let words = ["alpha", "beta", "gamma", "delta", "epsilon"];
+    (1..=count)
+        .map(|line| {
+            format!(
+                "entry {line:05} says {}\n",
+                words[line % 5].repeat(line % 3 + 1)
+            )
+        })
+        .collect::<Vec<String>>()
+        .concat()
+}
+
+fn numbered_cut(shorter: &str) -> Option<(usize, usize)> {
+    let note = shorter.split_once(" lines cut: ")?.1;
+    let (first, rest) = note.split_once(" to ")?;
+    let (last, _) = rest.split_once(" of this output]")?;
+    Some((first.parse().ok()?, last.parse().ok()?))
+}
+
+#[test]
+fn numbers_the_lines_it_cuts_when_they_are_the_lines_printed() {
+    let output = varied_lines(400);
+    let line = |number: usize| output.lines().nth(number - 1).unwrap().to_owned();
+
+    let shorter = shortened("python3 report.py", &output);
+    let (first, last) = numbered_cut(&shorter).unwrap();
+
+    assert!(shorter.contains(&format!("{}\n", line(first - 1))));
+    assert!(shorter.contains(&format!("\n{}\n", line(last + 1))));
+    assert!(!shorter.contains(&line(first)));
+    assert!(!shorter.contains(&line(last)));
+}
+
+#[test]
+fn does_not_number_the_lines_it_cuts_once_they_were_rewritten() {
+    let names = ["reply", "answer", "result", "value", "output"];
+    let output: String = (1..=1_000)
+        .map(|line| {
+            let name = names[line % names.len()];
+            format!(
+                "src/file_{}.rs:{line}:    let {name} = chat.reply(prompt);\n",
+                line / 20
+            )
+        })
+        .collect::<Vec<String>>()
+        .concat();
+
+    let shorter = shortened("grep -rn reply src", &output);
+
+    assert!(shorter.contains(" lines cut]\n"), "{shorter}");
+    assert!(!shorter.contains("of this output"), "{shorter}");
+}
+
+#[test]
+fn does_not_number_the_lines_of_a_diff_once_its_unchanged_lines_were_counted() {
+    let hunk = |at: usize| {
+        let context: String = (0..12)
+            .map(|line| format!(" context {at} {line}\n"))
+            .collect::<Vec<String>>()
+            .concat();
+        format!("@@ -{at},25 +{at},25 @@\n{context}-old {at}\n+new {at}\n{context}")
+    };
+    let diff: String = (1..=200).map(hunk).collect();
+
+    let shorter = shortened(
+        "git diff",
+        &format!("diff --git a/a b/a\n--- a/a\n+++ b/a\n{diff}"),
+    );
+
+    assert!(shorter.contains("[+11 unchanged lines]"), "{shorter}");
+    assert!(
+        shorter.contains(" lines cut; among them, these open a block]\n"),
+        "{shorter}"
+    );
+    assert!(shorter.contains("\n[the output goes on]\n"), "{shorter}");
+    assert!(!shorter.contains("of this output"), "{shorter}");
+}
+
+#[test]
+fn leaves_the_indented_lines_of_a_file_alone_when_it_quotes_one_line_of_a_diff() {
+    let indented: String = (1..=600)
+        .map(|line| format!("    step {line} of the migration\n"))
+        .collect::<Vec<String>>()
+        .concat();
+    let notes = format!("# Migration\n\nThe tool printed:\n@@ -10,3 +10,4 @@\n{indented}");
+
+    let shorter = shortened("cat docs/migration.md", &notes);
+
+    assert!(!shorter.contains("unchanged lines"), "{shorter}");
+    assert!(shorter.contains("lines cut: "), "{shorter}");
+}
+
+#[test]
+fn cuts_a_file_whose_first_line_is_a_long_paragraph() {
+    let paragraph = "word ".repeat(1_000);
+    let file = format!("{paragraph}\n{}", plain_lines(400));
+
+    let shorter = shortened("cat notes.md", &file);
+
+    assert!(shorter.starts_with(&format!("{paragraph}\n")));
+    assert!(
+        shorter.contains("lines cut: 2 to "),
+        "{}",
+        &shorter[5_000..]
+    );
+}
+
+#[test]
+fn cuts_the_end_of_a_line_of_prose_longer_than_the_cut_itself() {
+    let one_line: String = (0..5_000)
+        .map(|item| format!("\"key {item}\": \"value\", "))
+        .collect::<Vec<String>>()
+        .concat();
+
+    let shorter = shortened("cat data.json", &one_line);
+
+    assert!(shorter.len() < 1_200, "{} bytes", shorter.len());
+    assert!(shorter.starts_with(&one_line[..1_000]));
+    assert!(shorter.contains(" chars]\n"));
+}
+
+#[test]
+fn counts_what_lines_redrawn_in_place_drew_over() {
+    let progress: String = (0..=100)
+        .map(|percent| format!("downloading {percent:3}%\r"))
+        .collect::<Vec<String>>()
+        .concat();
+    let output = format!("{progress}\ndone\n");
+
+    let shorter = shortened("python3 fetch.py", &output);
+
+    assert_eq!(
+        shorter,
+        "downloading 100%\r\ndone\n[+1600 chars drawn over by carriage returns]\n"
+    );
+}
+
+#[test]
+fn keeps_the_carriage_returns_that_end_lines() {
+    let output: String = (0..30)
+        .map(|line| format!("line {line} ends the way windows ends it\r\n"))
+        .collect::<Vec<String>>()
+        .concat();
+
+    assert_eq!(
+        ShapeCompactor::default().compact(Origin::Command("python3 report.py"), &output),
+        None
+    );
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-const DIFF: &str = "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -1,12 +1,12 @@\n one\n two\n three\n four\n five\n-old\n+new\n six\n seven\n eight\n nine\n ten\n";
+const DIFF: &str = "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -1,11 +1,11 @@\n one\n two\n three\n four\n five\n-old\n+new\n six\n seven\n eight\n nine\n ten\n";
 const LOG: &str = "commit aaa\nAuthor: A <a@x>\nDate:   Mon\n\n    subject one\n    \n    body line 1\n    body line 2\n\ncommit bbb\nAuthor: A <a@x>\nDate:   Tue\n\n    subject two\n";
 
 #[test]
@@ -8,14 +8,14 @@ fn keeps_the_line_before_and_the_line_after_each_change_of_a_diff() {
     assert_eq!(
         far_context(DIFF).as_deref(),
         Some(
-            "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -1,12 +1,12 @@\n[+4 unchanged lines]\n five\n-old\n+new\n six\n[+4 unchanged lines]\n"
+            "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -1,11 +1,11 @@\n[+4 unchanged lines]\n five\n-old\n+new\n six\n[+4 unchanged lines]\n"
         )
     );
 }
 
 #[test]
 fn leaves_alone_two_far_lines_and_what_is_not_a_diff() {
-    let short = "diff --git a/a.rs b/a.rs\n@@ -1,6 +1,6 @@\n one\n two\n three\n-old\n+new\n four\n five\n six\n";
+    let short = "diff --git a/a.rs b/a.rs\n@@ -1,7 +1,7 @@\n one\n two\n three\n-old\n+new\n four\n five\n six\n";
     let not_a_diff = " one\n two\n three\n four\n five\n-old\n+new\n six\n";
 
     assert_eq!(far_context(short), None);
@@ -24,14 +24,62 @@ fn leaves_alone_two_far_lines_and_what_is_not_a_diff() {
 }
 
 #[test]
-fn the_names_of_the_two_files_are_not_changes() {
-    assert!(is_changed("+new"));
-    assert!(is_changed("-old"));
-    assert!(is_changed("+"));
-    assert!(!is_changed("+++ b/a.rs"));
-    assert!(!is_changed("--- a/a.rs"));
-    assert!(!is_changed(" context"));
-    assert!(!is_changed("@@ -1 +1 @@"));
+fn keeps_the_names_of_the_files_above_the_first_hunk() {
+    let renamed =
+        "--- a/a.rs\n+++ b/a.rs\n@@ -1,6 +1,6 @@\n one\n two\n three\n four\n five\n-old\n+new\n";
+
+    assert_eq!(
+        far_context(renamed).as_deref(),
+        Some("--- a/a.rs\n+++ b/a.rs\n@@ -1,6 +1,6 @@\n[+4 unchanged lines]\n five\n-old\n+new\n")
+    );
+}
+
+#[test]
+fn a_removed_line_that_looks_like_the_name_of_a_file_is_a_change() {
+    let diff = "@@ -1,11 +1,10 @@\n one\n two\n three\n four\n five\n--- a/old.rs\n six\n seven\n eight\n nine\n ten\n";
+
+    assert_eq!(
+        far_context(diff).as_deref(),
+        Some(
+            "@@ -1,11 +1,10 @@\n[+4 unchanged lines]\n five\n--- a/old.rs\n six\n[+4 unchanged lines]\n"
+        )
+    );
+}
+
+#[test]
+fn leaves_alone_the_indented_lines_of_a_file_that_quotes_one_line_of_a_diff() {
+    let notes = "# Migration\n\nThe tool printed:\n@@ -10,3 +10,4 @@\n    first indented line\n    second indented line\n    third indented line\n    fourth indented line\n    fifth indented line\n";
+
+    assert_eq!(far_context(notes), None);
+}
+
+#[test]
+fn leaves_alone_the_message_of_a_commit_above_its_diff() {
+    let shown = "commit abc\nAuthor: A <a@x>\n\n    subject\n    body one\n    body two\n    body three\n\ndiff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -1,11 +1,11 @@\n one\n two\n three\n four\n five\n-old\n+new\n six\n seven\n eight\n nine\n ten\n";
+
+    let thinner = far_context(shown).unwrap();
+
+    assert!(thinner.starts_with("commit abc\nAuthor: A <a@x>\n\n    subject\n    body one\n    body two\n    body three\n\n"), "{thinner}");
+    assert_eq!(
+        thinner.matches("[+4 unchanged lines]").count(),
+        2,
+        "{thinner}"
+    );
+}
+
+#[test]
+fn thins_only_inside_hunks_whose_lines_are_all_there() {
+    let truncated = "@@ -1,11 +1,11 @@\n one\n two\n three\n four\n five\n-old\n";
+    let whole_then_truncated = format!("{DIFF}{truncated}");
+
+    assert_eq!(far_context(truncated), None);
+    assert_eq!(
+        far_context(&whole_then_truncated)
+            .unwrap()
+            .matches("unchanged lines")
+            .count(),
+        2
+    );
 }
 
 #[test]

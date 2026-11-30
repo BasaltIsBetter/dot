@@ -17,16 +17,18 @@ const CUT_CHARACTERS: &str = "chars";
 pub(crate) fn group(text: &str) -> Option<String> {
     let lines: Vec<&str> = text.lines().collect();
     let gives_positions = text.contains(POSITION_END);
-    let matched =
-        |line| numbered(line).or_else(|| gives_positions.then(|| positioned(line)).flatten());
-    let files: BTreeSet<&str> = lines
+    let matched: Vec<Option<Hit<'_>>> = lines
         .iter()
-        .filter_map(|line| matched(line))
-        .map(|hit| hit.path)
+        .map(|line| numbered(line).or_else(|| gives_positions.then(|| positioned(line)).flatten()))
         .collect();
-    let hits: Vec<Option<Hit<'_>>> = lines
-        .iter()
-        .map(|line| matched(line).or_else(|| context(line, &files)))
+    let files: BTreeSet<&str> = matched.iter().flatten().map(|hit| hit.path).collect();
+    if files.is_empty() {
+        return None;
+    }
+    let hits: Vec<Option<Hit<'_>>> = matched
+        .into_iter()
+        .zip(&lines)
+        .map(|(hit, line)| hit.or_else(|| context(line, &files)))
         .collect();
     if hits.iter().flatten().count() < FEWEST_WORTH_GROUPING {
         return None;

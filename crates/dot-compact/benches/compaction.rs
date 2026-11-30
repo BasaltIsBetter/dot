@@ -10,9 +10,11 @@ use dot_compact::ShapeCompactor;
 
 const LARGEST_OUTPUT: usize = 30_000;
 const PIECE: usize = 1_024;
+const SMALL_PIECE: usize = 16;
 const HELD_BY_THE_RELAY: usize = 1_024 * 1_024;
 const READ_BY_THE_RELAY: usize = 64 * 1_024;
 const LARGEST_LASTING_OUTPUT: usize = 2 * HELD_BY_THE_RELAY;
+const LONG_LINE: usize = 60 * 1_024;
 
 fn filled(length: usize, mut line: impl FnMut(usize) -> String) -> String {
     let mut output = String::with_capacity(length);
@@ -51,6 +53,24 @@ fn lasting(command: &str, pieces: &[&str]) -> usize {
         .map(|piece| burst.pass(stream.push(piece).as_bytes()).len())
         .sum();
     told + burst.pass(stream.rest().as_bytes()).len() + burst.pause().len()
+}
+
+fn cut_as_it_comes(command: &str, pieces: &[&str]) -> usize {
+    let Some(mut burst) = ShapeCompactor::default().burst(command) else {
+        return 0;
+    };
+    let told: usize = pieces
+        .iter()
+        .map(|piece| burst.pass(piece.as_bytes()).len())
+        .sum();
+    told + burst.pause().len()
+}
+
+fn small_pieces(output: &str) -> Vec<&str> {
+    (0..output.len())
+        .step_by(SMALL_PIECE)
+        .map(|at| &output[at..output.len().min(at + SMALL_PIECE)])
+        .collect()
 }
 
 fn compaction(criterion: &mut Criterion) {
@@ -131,5 +151,53 @@ fn compaction(criterion: &mut Criterion) {
     );
 }
 
-criterion_group!(benches, compaction);
+fn noisy_outputs_and_long_lines(criterion: &mut Criterion) {
+    let punctuated = filled(LARGEST_OUTPUT, |number| {
+        format!("step {number} — done → next ✓ it’s fine\n")
+    });
+    let coloured = filled(LARGEST_OUTPUT, |number| {
+        format!("\u{1b}[32mok\u{1b}[0m line {number} of a coloured output\r\n")
+    });
+    let log = filled(LARGEST_OUTPUT, |number| {
+        format!(
+            "2026-11-29 21:34:{:02} INFO request {number}: served in 3 ms\n",
+            number % 60
+        )
+    });
+    let long_line = format!("{}\n", ".".repeat(LONG_LINE));
+
+    criterion.bench_function("punctuated output of 30 KB", |bencher| {
+        bencher.iter(|| {
+            ShapeCompactor::default()
+                .compact(Origin::Command("python3 report.py"), black_box(&punctuated))
+        });
+    });
+    criterion.bench_function("coloured output of 30 KB", |bencher| {
+        bencher.iter(|| {
+            ShapeCompactor::default()
+                .compact(Origin::Command("python3 report.py"), black_box(&coloured))
+        });
+    });
+    criterion.bench_function("log output of 30 KB", |bencher| {
+        bencher.iter(|| {
+            ShapeCompactor::default().compact(Origin::Command("python3 serve.py"), black_box(&log))
+        });
+    });
+    criterion.bench_function(
+        "a line of 60 KiB through the stream, 16 bytes at a time",
+        |bencher| {
+            let pieces = small_pieces(&long_line);
+            bencher.iter(|| lasting("rspec", black_box(&pieces)));
+        },
+    );
+    criterion.bench_function(
+        "a line of 60 KiB through the cut, 16 bytes at a time",
+        |bencher| {
+            let pieces = small_pieces(&long_line);
+            bencher.iter(|| cut_as_it_comes("cat bundle.min.js", black_box(&pieces)));
+        },
+    );
+}
+
+criterion_group!(benches, compaction, noisy_outputs_and_long_lines);
 criterion_main!(benches);

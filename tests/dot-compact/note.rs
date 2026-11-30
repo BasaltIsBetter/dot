@@ -23,3 +23,25 @@ fn pushes_a_line_with_its_ending() {
 
     assert_eq!(text, "a\nb\n");
 }
+
+#[test]
+fn adds_a_last_line_that_ends_like_the_original_text() {
+    let note = || Some("[+3 chars drawn over by carriage returns]".to_owned());
+
+    assert_eq!(
+        with_a_last_line(Cow::Borrowed("a\nb\n"), note(), "x\n"),
+        "a\nb\n[+3 chars drawn over by carriage returns]\n"
+    );
+    assert_eq!(
+        with_a_last_line(Cow::Borrowed("a\nb"), note(), "x"),
+        "a\nb\n[+3 chars drawn over by carriage returns]"
+    );
+    assert_eq!(
+        with_a_last_line(Cow::Borrowed(""), note(), ""),
+        "[+3 chars drawn over by carriage returns]"
+    );
+    assert!(matches!(
+        with_a_last_line(Cow::Borrowed("a\n"), None, "a\n"),
+        Cow::Borrowed("a\n")
+    ));
+}

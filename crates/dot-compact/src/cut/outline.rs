@@ -9,18 +9,18 @@ const HEADING_MARKS: std::ops::RangeInclusive<usize> = 2..=6;
 
 #[derive(Clone, Copy)]
 struct Written<'a> {
-    number: usize,
+    at: usize,
     indent: usize,
     line: &'a str,
 }
 
-pub(super) fn of(lines: &str, first_number: usize, most_bytes: usize) -> Vec<String> {
+pub(super) fn of(lines: &str, first_number: Option<usize>, most_bytes: usize) -> Vec<String> {
     let written: Vec<Written<'_>> = lines
         .lines()
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty())
         .map(|(at, line)| Written {
-            number: first_number + at,
+            at,
             indent: line.len() - line.trim_start().len(),
             line,
         })
@@ -35,7 +35,7 @@ pub(super) fn of(lines: &str, first_number: usize, most_bytes: usize) -> Vec<Str
     let mut room = most_bytes;
     listed
         .into_iter()
-        .map(numbered)
+        .map(|opener| listed_line(opener, first_number))
         .take(MOST_LINES)
         .take_while(|line| {
             let fits = line.len() <= room;
@@ -48,7 +48,7 @@ pub(super) fn of(lines: &str, first_number: usize, most_bytes: usize) -> Vec<Str
 fn headings<'a>(written: &[Written<'a>]) -> Vec<Written<'a>> {
     let follows_a_gap = |at: usize| {
         at.checked_sub(1)
-            .is_none_or(|before| written[before].number + 1 < written[at].number)
+            .is_none_or(|before| written[before].at + 1 < written[at].at)
     };
     written
         .iter()
@@ -83,15 +83,15 @@ fn opens_a_block(line: Written<'_>, next: Written<'_>) -> bool {
     named && (next.indent > line.indent || braced_below)
 }
 
-fn numbered(opener: Written<'_>) -> String {
+fn listed_line(opener: Written<'_>, first_number: Option<usize>) -> String {
     let line = opener.line.trim_end();
     let (kept, cut) = line.split_at(line.floor_char_boundary(LONGEST_LINE));
+    let number = first_number.map_or_else(String::new, |first| format!("{}:", first + opener.at));
     if cut.is_empty() {
-        return format!("{}:{kept}", opener.number);
+        return format!("{number}{kept}");
     }
     format!(
-        "{}:{kept}{}",
-        opener.number,
+        "{number}{kept}{}",
         left_out(cut.chars().count(), CUT_CHARACTERS)
     )
 }

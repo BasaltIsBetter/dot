@@ -25,14 +25,42 @@ fn counts_each_ruler_on_its_own() {
 }
 
 #[test]
-fn every_ruler_starts_with_the_byte_looked_for_first() {
-    for ruler in RULERS {
-        assert_eq!(ruler.to_string().as_bytes()[0], FIRST_BYTE_OF_A_RULER);
+fn looks_for_each_ruler_drawn_one_character_longer_than_it_keeps() {
+    for (ruler, lengthened) in RULERS.iter().zip(LENGTHENED) {
+        assert_eq!(lengthened, ruler.to_string().repeat(LONGEST_KEPT + 1));
     }
     assert_eq!(
-        shorten("✓ → │ other characters that start with the same byte"),
+        shorten("✓ → │ — ’ other characters that start with the same byte"),
         None
     );
+}
+
+#[test]
+fn shortens_every_ruler_of_a_text_in_one_reading() {
+    let line = "─────── a ━━━━━ b ════ c ───\n";
+
+    assert_eq!(
+        shorten(&line.repeat(3)).as_deref(),
+        Some("─── a ━━━ b ═══ c ───\n".repeat(3).as_str())
+    );
+}
+
+fn char_by_char(text: &str) -> Option<String> {
+    let mut shorter = String::with_capacity(text.len());
+    let mut previous = None;
+    let mut run = 0_usize;
+    for character in text.chars() {
+        run = if previous == Some(character) {
+            run + 1
+        } else {
+            1
+        };
+        previous = Some(character);
+        if !(run > LONGEST_KEPT && RULERS.contains(&character)) {
+            shorter.push(character);
+        }
+    }
+    (shorter.len() < text.len()).then_some(shorter)
 }
 
 fn longest_ruler(text: &str) -> usize {
@@ -67,5 +95,10 @@ proptest! {
             }
             None => prop_assert!(longest_ruler(&text) <= LONGEST_KEPT),
         }
+    }
+
+    #[test]
+    fn shortens_as_reading_one_character_at_a_time_did(text in "[─━═│✓—a \n]{0,160}") {
+        prop_assert_eq!(shorten(&text), char_by_char(&text));
     }
 }

@@ -7,7 +7,6 @@ const UNCHANGED_LINES: &str = "unchanged lines";
 const LINES_OF_MESSAGE: &str = "lines of message";
 const CONTEXT: char = ' ';
 const CHANGES: [char; 2] = ['+', '-'];
-const FILE_HEADERS: [&str; 2] = ["+++ ", "--- "];
 const COMMIT: &str = "commit ";
 const MESSAGE: &str = "    ";
 const FEWEST_COMMITS: usize = 2;
@@ -81,10 +80,12 @@ pub(crate) fn far_context(text: &str) -> Option<String> {
         return None;
     }
     let lines: Vec<&str> = text.lines().collect();
+    let in_a_hunk = shape::hunk_bodies(&lines);
+    let is_changed = |at: usize| in_a_hunk[at] && lines[at].starts_with(CHANGES);
     let is_far = |at: usize| {
-        let near = |other: Option<&&str>| other.is_some_and(|line| is_changed(line));
-        let before = at.checked_sub(1).and_then(|before| lines.get(before));
-        lines[at].starts_with(CONTEXT) && !near(before) && !near(lines.get(at + 1))
+        let near = |other: Option<usize>| other.is_some_and(is_changed);
+        let after = Some(at + 1).filter(|&after| after < lines.len());
+        in_a_hunk[at] && lines[at].starts_with(CONTEXT) && !near(at.checked_sub(1)) && !near(after)
     };
     leaving_out(text, &lines, is_far, UNCHANGED_LINES)
 }
@@ -154,10 +155,6 @@ fn below_the_subject(lines: &[&str]) -> Vec<bool> {
             below
         })
         .collect()
-}
-
-fn is_changed(line: &str) -> bool {
-    line.starts_with(CHANGES) && !FILE_HEADERS.iter().any(|header| line.starts_with(header))
 }
 
 fn leaving_out(

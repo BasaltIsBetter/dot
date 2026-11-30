@@ -3,7 +3,9 @@ use std::borrow::Cow;
 use dot_api::{Compactor, Origin, OutputCompaction};
 
 use crate::command::CommandLine;
-use crate::cut::{Burst, Limits};
+use crate::cut::{Burst, Limits, Lines};
+use crate::noise::Cleaned;
+use crate::note::with_a_last_line;
 use crate::report::LineStream;
 use crate::{cut, noise, report, shape};
 
@@ -18,10 +20,12 @@ type Stage<'a> = &'a dyn Fn(&str) -> Option<String>;
 /// It leaves alone anything under 400 bytes and the commands that start with
 /// [`dot_api::RAW_OUTPUT_MARK`] or name [`dot_api::WHOLE_OUTPUTS_FOLDER`], and keeps a shorter
 /// text only when that saves at least 80 bytes. It never rewrites the contents of files (what
-/// `cat`, `sed`, `head` and the like print) nor diffs.
+/// `cat`, `sed`, `head` and the like print) nor diffs: an output is a diff when it holds a hunk
+/// whose lines are all there, as its header counts them, and it then only loses its colours.
 ///
 /// Each part of its work is on or off. Cleaning removes the colours of the terminal and the
-/// states a line had before it was redrawn in place. Rewriting writes repeated paths once,
+/// states a line had before it was redrawn in place; a last line counts the characters they
+/// held, and a carriage return that ends a line stays. Rewriting writes repeated paths once,
 /// folds lists of files, removes the spaces of indented JSON and shortens trees, tables,
 /// `git status` and `git log`, without losing anything. Counting turns the progress lines of the
 /// tools a command names, and the tests that passed, into counts.
@@ -32,10 +36,14 @@ type Stage<'a> = &'a dyn Fn(&str) -> Option<String>;
 /// at least 4,000 bytes, and says each cut where it is made. First goes what the shape of the
 /// output can spare: the middle of a stack trace, the commits of a log beyond one line each,
 /// the names of one folder and the matches of one file past the first, lines alike but for
-/// their numbers, the unchanged lines of a diff away from a change. Then the end of a line above
-/// 400 bytes (1,000 in the contents of files, prose excepted), then the middle of the output;
-/// for the contents of a file, the cut lists its lines that open a block, or the headings of a
-/// document. An output that was cut ends with [`dot_api::CUT_OUTPUT_NOTE`].
+/// their numbers, the unchanged lines of a hunk away from a change. Then the end of a line above
+/// 400 bytes (1,000 in the contents of files, where prose is spared unless the line alone is
+/// longer than the output may be), then the middle of the output, a first line longer than the
+/// start kept staying whole; for the contents of a file, the cut lists its lines that open a
+/// block, or the headings of a document. The cut of the middle gives the numbers of the lines
+/// it removed only when every line before it is the line the command printed there, so that
+/// they can be read again in the whole output; otherwise it only counts them. An output that
+/// was cut ends with [`dot_api::CUT_OUTPUT_NOTE`].
 ///
 /// [`ShapeCompactor::default`] does all of it, at the measured bounds
 /// ([`OutputCompaction::FULL`]).
@@ -145,43 +153,83 @@ impl ShapeCompactor {
             return None;
         }
         if command.prints_content() {
-            return cut_within(output, self.contents_limits());
+            return cut_within(output, self.contents_limits(), Lines::AsPrinted);
         }
 
-        let rewriting = self.compaction.rewriting.is_on();
-        let counting = self.compaction.progress.is_on();
-        let mut text = if self.compaction.cleaning.is_on() {
+        if let Some(diff) = self.as_a_diff(output) {
+            return cut_within(&diff, self.contents_limits(), Lines::AsPrinted)
+                .or_else(|| owned(diff));
+        }
+        let Cleaned { text, drawn_over } = if self.compaction.cleaning.is_on() {
             noise::clean(output)
+        } else {
+            Cleaned {
+                text: Cow::Borrowed(output),
+                drawn_over: 0,
+            }
+        };
+        let noted = |text| with_a_last_line(text, noise::drawn_over_note(drawn_over), output);
+        if self.compaction.rewriting.is_on()
+            && let Some(minified) = shape::minify(&text)
+        {
+            let minified = noted(Cow::Owned(minified)).into_owned();
+            return cut_within(&minified, self.document_limits(), Lines::Rewritten)
+                .or(Some(minified));
+        }
+        if shape::is_document(&text) {
+            let text = noted(text);
+            return cut_within(&text, self.document_limits(), Lines::AsPrinted)
+                .or_else(|| owned(text));
+        }
+        let (text, lines) = self.rewritten(&command, text);
+        let text = noted(text);
+        cut_within(&text, self.outputs_limits(), lines).or_else(|| owned(text))
+    }
+
+    fn as_a_diff(self, output: &str) -> Option<Cow<'_, str>> {
+        if !shape::may_hold_a_hunk(output) {
+            return None;
+        }
+        let diff = if self.compaction.cleaning.is_on() {
+            noise::without_colours(output)
         } else {
             Cow::Borrowed(output)
         };
-        if shape::is_diff(&text) {
-            return cut_within(&text, self.contents_limits()).or_else(|| owned(text));
-        }
-        if rewriting && let Some(minified) = shape::minify(&text) {
-            return cut_within(&minified, self.document_limits()).or(Some(minified));
-        }
-        if shape::is_document(&text) {
-            return cut_within(&text, self.document_limits()).or_else(|| owned(text));
-        }
-        let stages: [(bool, Stage<'_>); 10] = [
-            (rewriting, &|text| report::rewrite(&command, text)),
-            (counting, &|text| report::count(&command, text)),
-            (rewriting, &shape::minify_after_lines),
-            (rewriting, &noise::shorten_rulers),
-            (rewriting, &shape::flatten_tree),
-            (rewriting, &shape::group_matches),
-            (rewriting, &shape::name_folder),
-            (rewriting, &shape::group_paths),
-            (rewriting, &shape::name_neighbours),
-            (rewriting, &noise::collapse),
+        shape::is_diff(&diff).then_some(diff)
+    }
+
+    fn rewritten<'a>(self, command: &CommandLine<'_>, text: Cow<'a, str>) -> (Cow<'a, str>, Lines) {
+        let rewriting = self.compaction.rewriting.is_on();
+        let counting = self.compaction.progress.is_on();
+        let stages: [(bool, Stage<'_>, Lines); 10] = [
+            (
+                rewriting,
+                &|text| report::rewrite(command, text),
+                Lines::Rewritten,
+            ),
+            (
+                counting,
+                &|text| report::count(command, text),
+                Lines::Rewritten,
+            ),
+            (rewriting, &shape::minify_after_lines, Lines::Rewritten),
+            (rewriting, &noise::shorten_rulers, Lines::AsPrinted),
+            (rewriting, &shape::flatten_tree, Lines::Rewritten),
+            (rewriting, &shape::group_matches, Lines::Rewritten),
+            (rewriting, &shape::name_folder, Lines::Rewritten),
+            (rewriting, &shape::group_paths, Lines::Rewritten),
+            (rewriting, &shape::name_neighbours, Lines::Rewritten),
+            (rewriting, &noise::collapse, Lines::Rewritten),
         ];
-        for (_, stage) in stages.into_iter().filter(|(on, _)| *on) {
+        let mut text = text;
+        let mut lines = Lines::AsPrinted;
+        for (_, stage, leaves) in stages.into_iter().filter(|(on, _, _)| *on) {
             if let Some(shorter) = stage(&text) {
                 text = Cow::Owned(shorter);
+                lines = lines.after(leaves);
             }
         }
-        cut_within(&text, self.outputs_limits()).or_else(|| owned(text))
+        (text, lines)
     }
 }
 
@@ -201,7 +249,7 @@ impl Compactor for ShapeCompactor {
     }
 
     fn readable<'a>(&self, output: &'a str) -> Cow<'a, str> {
-        noise::clean(output)
+        noise::readable(output)
     }
 
     fn tune(&mut self, compaction: OutputCompaction) {
@@ -209,8 +257,8 @@ impl Compactor for ShapeCompactor {
     }
 }
 
-fn cut_within(text: &str, limits: Option<Limits>) -> Option<String> {
-    cut::cut(text, &limits?)
+fn cut_within(text: &str, limits: Option<Limits>, lines: Lines) -> Option<String> {
+    cut::cut(text, &limits?, lines)
 }
 
 fn owned(text: Cow<'_, str>) -> Option<String> {

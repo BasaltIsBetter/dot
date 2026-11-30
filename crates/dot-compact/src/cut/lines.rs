@@ -28,7 +28,8 @@ pub(super) fn shorten(text: &str, limits: &Limits) -> Option<String> {
 }
 
 fn is_cut(line: &str, limits: &Limits) -> bool {
-    line.len() >= limits.longest_line + SMALLEST_CUT && !(limits.spares_prose && is_prose(line))
+    let spared = limits.spares_prose && line.len() <= limits.cut_above && is_prose(line);
+    line.len() >= limits.longest_line + SMALLEST_CUT && !spared
 }
 
 fn is_prose(line: &str) -> bool {

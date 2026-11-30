@@ -57,7 +57,7 @@ fn gives_up_on_an_answer_that_does_not_come_in_time() {
     let (release, held) = mpsc::channel::<()>();
 
     let late = within(Duration::from_millis(20), move || {
-        drop(held.recv_timeout(Duration::from_secs(5)));
+        assert!(held.recv_timeout(Duration::from_secs(5)).is_err());
         1
     });
     drop(release);

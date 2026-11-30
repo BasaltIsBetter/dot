@@ -74,10 +74,6 @@ impl KeyringStore {
 }
 
 impl KeyStore for KeyringStore {
-    #[expect(
-        clippy::redundant_closure_for_method_calls,
-        reason = "the method is tied to one lifetime"
-    )]
     fn load(&self) -> Result<Option<Remembered>, ConnectError> {
         let secrets = self
             .on_items(|item| item.get_secret().map(Zeroizing::new))?

@@ -45,10 +45,10 @@ fn passes_plain_prose_and_tables_straight_through() {
 
 #[test]
 fn tells_the_bytes_markdown_may_read() {
-    for special in [b'*', b'_', b'~', b'`', b'[', b'\\'] {
+    for &special in b"*_~`[\\" {
         assert!(is_special(special));
     }
-    for plain in [b'a', b' ', b'#', b'|', b']', b'('] {
+    for &plain in b"a #|](" {
         assert!(!is_special(plain));
     }
 }

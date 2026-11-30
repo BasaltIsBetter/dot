@@ -49,6 +49,23 @@ impl Ink {
     }
 }
 
+impl Ink {
+    pub(crate) fn receded(self, levels: u8) -> Self {
+        (0..levels).fold(self, |ink, _| ink.below())
+    }
+
+    const fn below(self) -> Self {
+        match self {
+            Self::Full => Self::Secondary,
+            Self::Secondary => Self::Receding,
+            Self::Receding => Self::Faint,
+            Self::Faint => Self::Ground,
+            Self::Ground | Self::Trace => Self::Trace,
+            other => other,
+        }
+    }
+}
+
 impl Palette {
     /// Returns the sRGB color of `ink` in this palette.
     #[must_use]

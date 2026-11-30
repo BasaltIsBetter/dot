@@ -1,4 +1,5 @@
 use crate::ink::{Ink, OPAQUE, Palette, dim, opacity};
+use crate::markdown::Style;
 use crate::reading::to_f32;
 
 /// Columns between the left edge of the column and the text of every line.
@@ -21,6 +22,8 @@ pub struct Span {
     pub ink: Ink,
     /// How far it is mixed toward the live colour: 0 is its ink, 255 is the live colour.
     pub heat: u8,
+    /// Its face, and what is drawn with it: regular and bare unless Markdown said otherwise.
+    pub style: Style,
 }
 
 /// A row of spans that follow each other, from `indent` columns.
@@ -66,6 +69,7 @@ impl Span {
             text: text.into(),
             ink,
             heat: 0,
+            style: Style::default(),
         }
     }
 
@@ -73,6 +77,12 @@ impl Span {
     #[must_use]
     pub fn heated(self, heat: u8) -> Self {
         Self { heat, ..self }
+    }
+
+    /// Returns the same span set in `style`.
+    #[must_use]
+    pub fn styled(self, style: Style) -> Self {
+        Self { style, ..self }
     }
 
     /// Returns how many columns the span takes.

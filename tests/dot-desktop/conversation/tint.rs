@@ -236,3 +236,19 @@ fn leaves_a_stopped_reply_in_the_ink_of_its_sentence() {
 
     assert_eq!(pieces(&spans), [("Réponse arrêtée.", Ink::Secondary)]);
 }
+
+#[test]
+fn keeps_the_style_of_a_span_it_splits() {
+    let bold = dot_transcript::Style {
+        face: dot_transcript::Face::Bold,
+        ..dot_transcript::Style::default()
+    };
+    let span = Span::new("3 ✓ ok", Ink::Full).styled(bold);
+    let mut panes = [pane_of(vec![Line::new(0, vec![span])])];
+
+    tint(&mut panes, everything());
+
+    let spans = &panes[0].lines[0].line.spans;
+    assert!(spans.len() > 1);
+    assert!(spans.iter().all(|span| span.style == bold));
+}

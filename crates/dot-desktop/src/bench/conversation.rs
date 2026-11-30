@@ -14,6 +14,7 @@ pub(super) const SETTLED: Duration = Duration::from_secs(5);
 pub(super) const ARRIVING: Duration = Duration::from_millis(100);
 const TOOL_SUBJECT: &str = "crates/dot-desktop/src/conversation/transcript/history/tool.rs";
 const TOOL_LINES: u64 = 227;
+const STYLED_ANSWER: &str = "## A **plan** in `two` steps\n\nFirst *read* [the doc](https://doc.rust-lang.org/std/), then ~~guess~~ **measure** `wrap()`:\n\n```rust\nlet rows = wrap(&text, width);\n```\n";
 pub(super) const TOKENS_OF_A_REPLY: u64 = 12;
 
 /// A conversation with a long history, composed into frames like the window composes them.
@@ -51,6 +52,26 @@ impl ConversationBench {
                 &format!("answer {exchange} with a few words"),
                 start,
             );
+            conversation.end_reply(None, Some(TOKENS_OF_A_REPLY), start);
+        }
+        Self {
+            conversation,
+            layout,
+            now: start + SETTLED,
+        }
+    }
+
+    /// Builds a conversation of `exchanges` short prompts, each answered in Markdown (a heading,
+    /// bold, slanted and struck words, code, a link and a block of Rust), the view at the end and
+    /// every animation over.
+    #[must_use]
+    pub fn with_markdown(exchanges: usize) -> Self {
+        let layout = Layout::reflowed(WINDOW, RETINA);
+        let start = Instant::now();
+        let mut conversation = Conversation::default();
+        for exchange in 0..exchanges {
+            send(&mut conversation, &format!("question {exchange}"), start);
+            say(&mut conversation, STYLED_ANSWER, start);
             conversation.end_reply(None, Some(TOKENS_OF_A_REPLY), start);
         }
         Self {

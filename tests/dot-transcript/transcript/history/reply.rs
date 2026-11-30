@@ -1,4 +1,5 @@
 use super::*;
+use crate::line::TextWidth;
 use crate::transcript::history::tests::{after, texts, transcript};
 use crate::transcript::tool::{Aside, Glyph, Tool};
 
@@ -272,4 +273,51 @@ fn gives_back_the_spare_room_of_the_reply_once_it_ends() {
     let answer = transcript.entries.last().unwrap();
     assert!(spare_before > 0);
     assert_eq!(answer.text.capacity(), answer.text.len());
+}
+
+#[test]
+fn shows_what_an_answer_held_once_the_reply_ends() {
+    let now = Instant::now();
+    let mut transcript = Transcript::default();
+    transcript.begin_reply(now);
+    transcript.hear(Kind::Answer, "a\nb *", now);
+    assert_eq!(texts(&transcript), vec![Some("a"), Some("b ")]);
+
+    transcript.end_reply(None, after(now, 10));
+
+    assert_eq!(texts(&transcript), vec![Some("a"), Some("b *")]);
+    assert_eq!(transcript.last_arrival, Some(after(now, 10)));
+}
+
+#[test]
+fn shows_what_an_answer_held_once_a_tool_follows() {
+    let now = Instant::now();
+    let mut transcript = Transcript::default();
+    transcript.begin_reply(now);
+    transcript.hear(Kind::Answer, "**kwargs", now);
+
+    let tool = Tool {
+        glyph: Glyph::Read,
+        label: "lib.rs".to_owned(),
+    };
+    transcript.start_tool("1".to_owned(), tool, after(now, 10));
+
+    assert_eq!(transcript.entries[0].text, "**kwargs");
+    assert_eq!(transcript.total(), 1);
+}
+
+#[test]
+fn counts_the_rows_an_answer_gains_once_finished() {
+    let now = Instant::now();
+    let mut transcript = Transcript {
+        width: TextWidth::new(4),
+        ..Transcript::default()
+    };
+    transcript.begin_reply(now);
+    transcript.hear(Kind::Answer, "abc *", now);
+    assert_eq!(transcript.total(), 1);
+
+    transcript.end_reply(None, now);
+
+    assert_eq!(transcript.total(), 2);
 }

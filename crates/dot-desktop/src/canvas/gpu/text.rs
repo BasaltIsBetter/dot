@@ -4,15 +4,19 @@ use std::sync::Arc;
 
 use glyphon::{
     Attrs, Buffer, Cache, Color, Family, FontSystem, Metrics, Resolution, Shaping, SwashCache,
-    TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, fontdb,
+    TextArea, TextAtlas, TextBounds, TextRenderer, Viewport, Weight, fontdb,
 };
 
 use crate::canvas::layout::{Layout, TextSize};
 use crate::canvas::scene::Run;
 use crate::error::DesktopError;
-use dot_transcript::{Ink, Line, Palette};
+use dot_transcript::{Face, Ink, Line, Palette};
 
-const FONT: &[u8] = include_bytes!("../../../assets/JetBrainsMono-Regular.ttf");
+const FONTS: [&[u8]; 3] = [
+    include_bytes!("../../../assets/JetBrainsMono-Regular.ttf"),
+    include_bytes!("../../../assets/JetBrainsMono-Bold.ttf"),
+    include_bytes!("../../../assets/JetBrainsMono-Italic.ttf"),
+];
 const FAMILY: &str = "JetBrains Mono";
 const SHAPING_LOCALE: &str = "en-US";
 const SIZES: [TextSize; 3] = [TextSize::Regular, TextSize::Small, TextSize::Tiny];
@@ -40,15 +44,13 @@ impl TextLayer {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
     ) -> Self {
-        let mut fonts = fontdb::Database::new();
-        fonts.load_font_source(fontdb::Source::Binary(Arc::new(FONT)));
         let cache = Cache::new(device);
         let mut atlas = TextAtlas::new(device, queue, &cache, format);
         let renderer =
             TextRenderer::new(&mut atlas, device, wgpu::MultisampleState::default(), None);
 
         Self {
-            font_system: FontSystem::new_with_locale_and_db(SHAPING_LOCALE.to_owned(), fonts),
+            font_system: font_system(),
             swash_cache: SwashCache::new(),
             viewport: Viewport::new(device, &cache),
             atlas,
@@ -146,6 +148,14 @@ impl Shelf {
     }
 }
 
+fn font_system() -> FontSystem {
+    let mut fonts = fontdb::Database::new();
+    for font in FONTS {
+        fonts.load_font_source(fontdb::Source::Binary(Arc::new(font)));
+    }
+    FontSystem::new_with_locale_and_db(SHAPING_LOCALE.to_owned(), fonts)
+}
+
 const fn shelf_of(size: TextSize) -> usize {
     match size {
         TextSize::Regular => 0,
@@ -158,14 +168,28 @@ fn shape(font_system: &mut FontSystem, line: &Line, metrics: Metrics, palette: P
     let font = Attrs::new().family(Family::Name(FAMILY));
     let mut buffer = Buffer::new_empty(metrics);
     let spans = line.spans.iter().map(|span| {
+        let set = set_in(font.clone(), span.style.face);
         (
             span.text.as_str(),
-            font.clone().color(color(line.rgb_of(span, &palette))),
+            set.color(color(line.rgb_of(span, &palette))),
         )
     });
     buffer.set_rich_text(spans, &font, Shaping::Basic, None);
     buffer.shape_until_scroll(font_system, false);
     buffer
+}
+
+fn set_in(font: Attrs<'_>, face: Face) -> Attrs<'_> {
+    let font = if face.is_bold() {
+        font.weight(Weight::BOLD)
+    } else {
+        font
+    };
+    if face.is_italic() {
+        font.style(glyphon::Style::Italic)
+    } else {
+        font
+    }
 }
 
 fn color([red, green, blue]: [u8; 3]) -> Color {

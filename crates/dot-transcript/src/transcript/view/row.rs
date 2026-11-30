@@ -4,6 +4,7 @@ use std::time::Instant;
 use crate::code::middles;
 use crate::ink::Ink;
 use crate::line::{Line, Placed, Span, TEXT_INDENT, columns};
+use crate::markdown::Look;
 use crate::motion::SETTLE;
 use crate::transcript::entry::{Arrival, Entry, Kind};
 use crate::transcript::fade::{heat, is_fresh};
@@ -60,9 +61,9 @@ pub(super) fn push_row(
     entry.each_piece_by(
         range,
         |arrival| (entry.heat(arrival, now), rise_of(arrival)),
-        |piece, (heat, rise)| {
+        |piece, (heat, rise), look| {
             let text = &entry.text[piece];
-            let span = Span::new(text, ink).heated(heat);
+            let span = span_of(text, ink, heat, look);
             let indent = indent_at(column);
             column += columns(text);
             if let Some(rise) = rise {
@@ -155,10 +156,16 @@ fn push_replaced(
 pub(super) fn pieces(entry: &Entry, bytes: Range<usize>, now: Instant) -> Vec<Span> {
     let ink = ink_of(entry.kind);
     let mut spans = Vec::new();
-    entry.each_piece(bytes, now, |piece, heat| {
-        spans.push(Span::new(&entry.text[piece], ink).heated(heat));
+    entry.each_piece(bytes, now, |piece, heat, look| {
+        spans.push(span_of(&entry.text[piece], ink, heat, look));
     });
     spans
+}
+
+fn span_of(text: &str, ink: Ink, heat: u8, look: Look) -> Span {
+    Span::new(text, ink.receded(look.recede))
+        .heated(heat)
+        .styled(look.style)
 }
 
 pub(super) fn indent_at(column: usize) -> u16 {

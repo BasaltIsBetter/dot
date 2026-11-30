@@ -57,8 +57,7 @@ impl Entry {
         self.text.clear();
         summary.fit_into(width, &mut self.text);
         self.arrivals.clear();
-        self.rows.clear();
-        self.rewrap_tail(width);
+        self.rewrap_from(0, width);
         true
     }
 

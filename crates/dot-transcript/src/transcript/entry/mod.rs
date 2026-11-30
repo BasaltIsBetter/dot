@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use crate::code::CodeBlock;
 use crate::line::TextWidth;
+use crate::markdown::{Markdown, Styled};
 use crate::transcript::fade::is_fresh;
 use crate::transcript::tool::{Mark, Tool};
 use crate::wrap::{normalized, wrap};
@@ -48,6 +49,7 @@ pub(crate) struct Entry {
     pub(crate) arrivals: Vec<Arrival>,
     pub(crate) ended: Option<Instant>,
     pub(crate) mark: Option<Box<Mark>>,
+    markdown: Option<Box<Markdown>>,
 }
 
 impl Entry {
@@ -65,6 +67,7 @@ impl Entry {
             arrivals: Vec::new(),
             ended: None,
             mark: None,
+            markdown: reads_markdown(kind).then(Box::default),
         }
     }
 
@@ -82,6 +85,7 @@ impl Entry {
                 code: None,
                 summary: None,
             })),
+            markdown: None,
         }
     }
 
@@ -90,24 +94,46 @@ impl Entry {
     }
 
     pub(crate) fn extend(&mut self, piece: &str, now: Instant, width: TextWidth) -> bool {
-        let room = LONGEST_TEXT - self.text.len();
+        let waiting = self.markdown.as_deref().map_or(0, Markdown::unsettled);
+        let room = LONGEST_TEXT.saturating_sub(self.text.len() + waiting);
         let piece = normalized(piece, usize::MAX);
         let piece = &piece[..floor_char_boundary(&piece, room)];
         if piece.is_empty() {
             return false;
         }
 
-        let settled = self
-            .arrivals
-            .partition_point(|arrival| !is_fresh(now.saturating_duration_since(arrival.at)));
-        self.arrivals.drain(..settled);
-        self.arrivals.push(Arrival {
-            start: self.text.len(),
-            at: now,
-        });
-        self.text.push_str(piece);
-        self.rewrap_tail(width);
+        let changed = if let Some(markdown) = self.markdown.as_deref_mut() {
+            markdown.feed(piece, &mut self.text)
+        } else {
+            self.text.push_str(piece);
+            Some(self.text.len() - piece.len())
+        };
+        let Some(changed) = changed else {
+            return false;
+        };
+        self.arrive(changed, now);
+        self.rewrap_from(changed, width);
         true
+    }
+
+    pub(crate) fn finish(&mut self, now: Instant, width: TextWidth) -> bool {
+        let Some(markdown) = self.markdown.as_deref_mut() else {
+            return false;
+        };
+        let changed = markdown.finish(&mut self.text);
+        if markdown.looks().is_empty() {
+            self.markdown = None;
+        }
+        let Some(changed) = changed else {
+            return false;
+        };
+        self.arrive(changed, now);
+        self.rewrap_from(changed, width);
+        true
+    }
+
+    pub(crate) fn looks(&self) -> &[Styled] {
+        self.markdown.as_deref().map_or(&[][..], Markdown::looks)
     }
 
     pub(crate) fn give_back_room(&mut self) {
@@ -160,6 +186,10 @@ impl Entry {
         let rows = self.code().map_or(0, CodeBlock::row_count);
         self.rows = vec![0..0; rows];
     }
+}
+
+const fn reads_markdown(kind: Kind) -> bool {
+    matches!(kind, Kind::Answer | Kind::Thinking)
 }
 
 fn floor_char_boundary(text: &str, at: usize) -> usize {

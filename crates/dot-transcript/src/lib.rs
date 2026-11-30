@@ -15,6 +15,7 @@ mod agent;
 mod code;
 mod ink;
 mod line;
+mod markdown;
 mod measure;
 mod motion;
 mod reading;
@@ -31,6 +32,7 @@ pub use crate::line::{
     Band, Line, MARKER, NOTE_MARKER, Placed, Span, TEXT_INDENT, TextWidth, WIDEST_COLUMN, columns,
     truncated,
 };
+pub use crate::markdown::{Face, Style};
 pub use crate::measure::{Calibration, Measures, Meter, SPARK_CELLS, SPARK_COLUMNS, Spark};
 pub use crate::motion::{Glide, Motion, SETTLE};
 pub use crate::reading::{Cadence, Plan, Reader, index, rows, to_f32, words_within};

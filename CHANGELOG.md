@@ -9,5 +9,8 @@ the section is missing or empty.
 
 ### New
 
+- Claude's replies and thinking show their Markdown: **bold**, *italic* and ~~struck~~ words,
+  `code` on a quiet ground, `#` headings in bold, ``` blocks in the inks of their language without
+  their fences, and links with their address receding. Tables still show as Claude writes them.
 - While Claude works in a session, the Mac no longer falls asleep on its own, however long you
   stay away; the screen still turns off. It may sleep again while a question waits for your answer.

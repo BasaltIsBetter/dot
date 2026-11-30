@@ -4,7 +4,7 @@ use dot_transcript::{Ink, Span};
 use super::*;
 use crate::canvas::TextSize;
 use crate::conversation::flow::tests::{
-    IdTranslator, NARROW, RETINA, after, answered, scene_at, sent, stage, text_of,
+    IdTranslator, NARROW, RETINA, after, answered, layout, scene_at, sent, stage, text_of,
 };
 
 #[test]
@@ -351,4 +351,29 @@ fn keeps_painting_for_a_paced_reply_alone_once_everything_else_rests() {
     assert!(conversation.is_animating(after(start, 1_400)));
     conversation.flush(after(start, 1_400), &IdTranslator);
     assert!(!conversation.is_animating(after(start, 3_000)));
+}
+
+#[test]
+fn grounds_code_and_strikes_struck_words_under_the_reply() {
+    let start = Instant::now();
+    let mut conversation = sent("explain", start);
+    conversation.hear(
+        ReplyEvent::Text("use `wrap` not ~~cut~~\n".to_owned()),
+        after(start, 100),
+        &IdTranslator,
+    );
+    conversation.end_reply(None, None, after(start, 200));
+
+    let scene = scene_at(&mut conversation, after(start, 3_000));
+
+    let drawn = decorations(&scene.panes, &layout());
+    assert_eq!(drawn.grounds.len(), 1);
+    assert_eq!(drawn.strokes.len(), 1);
+    assert_eq!(scene.grounds[1..=drawn.grounds.len()], drawn.grounds[..]);
+    assert!(
+        drawn
+            .strokes
+            .iter()
+            .all(|stroke| scene.marks.contains(stroke))
+    );
 }

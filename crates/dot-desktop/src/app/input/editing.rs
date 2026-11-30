@@ -73,11 +73,12 @@ impl<P: Parts> DesktopApp<'_, P> {
         match news {
             DiskNews::Opened {
                 path,
-                text: Ok(text),
+                text: Ok(opened),
                 entries,
             } => {
+                self.editing.disk.expect(&path, opened.stamp);
                 let touched = self.sessions.active().conversation.touched();
-                self.editing.editor = Some(Editor::new(path, text, touched, entries, now));
+                self.editing.editor = Some(Editor::new(path, opened.text, touched, entries, now));
                 self.editing.blink.restart(now);
                 self.editing.left = None;
             }

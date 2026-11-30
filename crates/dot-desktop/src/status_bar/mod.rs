@@ -3,7 +3,7 @@ mod flow;
 mod format;
 mod view;
 
-pub(crate) use self::flow::StatusBar;
+pub(crate) use self::flow::{StatusBar, StatusNews};
 pub(crate) use self::format::{seconds, token_count};
 pub(crate) use self::view::{Activity, Searching};
 

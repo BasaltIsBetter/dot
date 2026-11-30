@@ -39,7 +39,21 @@
 	<string>11.0</string>
 	<key>LSRequiresNativeExecution</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Commands that Claude runs for you in Dot may control other apps.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Dot lets Claude read and change the projects you open in your Desktop folder.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Dot lets Claude read and change the projects you open in your Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Dot lets Claude read and change the projects you open in your Downloads folder.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Commands that Claude runs for you in Dot, such as a development server, may reach devices on your local network.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Dot lets Claude read and change the projects you open on a network volume.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Dot lets Claude read and change the projects you open on a removable volume.</string>
 </dict>
 </plist>

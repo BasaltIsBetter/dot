@@ -31,6 +31,9 @@ const TAB: char = '\t';
 const TAB_SPACES: &str = "    ";
 const WASH: f64 = 0.38;
 const NARROWEST: usize = 8;
+const INKED_PAST_SIGHT: usize = 256;
+
+type InkedLine = (Range<usize>, Vec<(Range<usize>, Ink)>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Pressed {
@@ -169,24 +172,43 @@ impl Editor {
         let all = self.buffer.rows();
         let end = self.top.saturating_add(self.visible).min(all.len());
         let first = all.get(self.top).map_or(0, |row| row.start);
+        let seen_until = end
+            .checked_sub(1)
+            .and_then(|last| all.get(last))
+            .map_or(0, |row| row.end);
         let mut number = text[..first].matches(NEW_LINE).count();
         let (mut numbers, mut code) = (Vec::new(), Vec::new());
+        let mut line: Option<InkedLine> = None;
         for (shown, row) in all[self.top..end].iter().enumerate() {
             let top = frame.row_top(shown);
-            let line_start = text[..row.start].rfind(NEW_LINE).map_or(0, |at| at + 1);
-            let line_end = text[row.start..]
-                .find(NEW_LINE)
-                .map_or(text.len(), |at| row.start + at);
-            if line_start == row.start {
-                let line = self.number(number, &text[line_start..line_end], frame.digits);
+            let same_line = line.as_ref().is_some_and(|(line, _)| row.start <= line.end);
+            if !same_line {
+                let start = text[..row.start].rfind(NEW_LINE).map_or(0, |at| at + 1);
+                let end = text[row.start..]
+                    .find(NEW_LINE)
+                    .map_or(text.len(), |at| row.start + at);
+                let inked_until =
+                    text.ceil_char_boundary(seen_until.saturating_add(INKED_PAST_SIGHT));
+                let inked = &text[start..end.min(inked_until.max(start))];
+                let inks = code_inks(inked, self.language)
+                    .into_iter()
+                    .map(|(range, ink)| (start + range.start..start + range.end, ink))
+                    .collect();
+                line = Some((start..end, inks));
+            }
+            let Some((line, inks)) = line.as_ref() else {
+                continue;
+            };
+            if line.start == row.start {
+                let numbered = self.number(number, &text[line.clone()], frame.digits);
                 numbers.push(Placed {
                     top,
-                    line,
+                    line: numbered,
                     clip: None,
                 });
                 number += 1;
             }
-            let spans = self.row_spans(row.clone(), line_start..line_end, now);
+            let spans = self.row_spans(row.clone(), inks, now);
             code.push(Placed {
                 top,
                 line: Line::new(0, spans),
@@ -216,11 +238,17 @@ impl Editor {
         Line::new(0, vec![Span::new(number, ink).heated(heat)])
     }
 
-    fn row_spans(&self, row: Range<usize>, line: Range<usize>, now: Instant) -> Vec<Span> {
+    fn row_spans(
+        &self,
+        row: Range<usize>,
+        inks: &[(Range<usize>, Ink)],
+        now: Instant,
+    ) -> Vec<Span> {
         let text = self.buffer.text();
-        let inks: Vec<(Range<usize>, Ink)> = code_inks(&text[line.clone()], self.language)
-            .into_iter()
-            .map(|(range, ink)| (line.start + range.start..line.start + range.end, ink))
+        let first = inks.partition_point(|(range, _)| range.end <= row.start);
+        let inks: Vec<&(Range<usize>, Ink)> = inks[first..]
+            .iter()
+            .take_while(|(range, _)| range.start < row.end)
             .collect();
         let heats = self.buffer.heat(row.clone(), now);
         let mut cuts = vec![row.start, row.end];

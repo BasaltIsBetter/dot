@@ -1,0 +1,7 @@
+"NSAppleEventsUsageDescription" = "Os comandos que o Claude executa para você no Dot podem controlar outros apps.";
+"NSDesktopFolderUsageDescription" = "O Dot permite que o Claude leia e altere os projetos que você abre na sua pasta Mesa.";
+"NSDocumentsFolderUsageDescription" = "O Dot permite que o Claude leia e altere os projetos que você abre na sua pasta Documentos.";
+"NSDownloadsFolderUsageDescription" = "O Dot permite que o Claude leia e altere os projetos que você abre na sua pasta Downloads.";
+"NSLocalNetworkUsageDescription" = "Os comandos que o Claude executa para você no Dot, como um servidor de desenvolvimento, podem acessar dispositivos da sua rede local.";
+"NSNetworkVolumesUsageDescription" = "O Dot permite que o Claude leia e altere os projetos que você abre em um volume de rede.";
+"NSRemovableVolumesUsageDescription" = "O Dot permite que o Claude leia e altere os projetos que você abre em um volume removível.";

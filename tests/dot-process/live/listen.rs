@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use super::*;
 use crate::launch::{GRACE, command, group_is_alive, stop};
-use crate::live::{frame, named};
+use crate::live::{LiveOutput, frame, named};
 
 const NOT_A_LEADER: u32 = 0;
 
@@ -429,4 +429,83 @@ fn stops_within_a_moment_when_no_command_ever_came() {
         let returned = receiver.recv_timeout(Duration::from_secs(2)).unwrap();
         assert!(returned.duration_since(stopped) < Duration::from_millis(300));
     });
+}
+
+fn wait_until_remembered(outputs: &LiveOutputs, group: u32) {
+    let started = Instant::now();
+    while !outputs.groups.locked().contains(&group) {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the group was never remembered"
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn remembers_the_group_of_a_command_beyond_those_it_reads() {
+    let folder = Folder::new("beyond");
+    let outputs = LiveOutputs::open(&folder.0, "a").unwrap();
+    let heard = Mutex::new(Vec::new());
+    let mut child = leader();
+
+    serving(&outputs, &heard, || {
+        let mut read: Vec<UnixStream> = Vec::new();
+        for _ in 0..MOST_CONNECTIONS {
+            let mut stream = UnixStream::connect(outputs.address()).unwrap();
+            stream.write_all(&named(NOT_A_LEADER, "x")).unwrap();
+            stream.write_all(&frame(b"x")).unwrap();
+            read.push(stream);
+        }
+        wait_for(&heard, MOST_CONNECTIONS);
+        let mut beyond = UnixStream::connect(outputs.address()).unwrap();
+        beyond.write_all(&named(child.id(), "sleep 30")).unwrap();
+        wait_until_remembered(&outputs, child.id());
+        outputs.end_commands(GRACE).unwrap();
+        drop(read);
+    });
+
+    assert!(child.wait().unwrap().signal().is_some());
+    assert!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|(_, command, _)| command == "x")
+    );
+}
+
+#[test]
+fn remembers_a_group_handed_over_and_shows_nothing_of_its_command() {
+    let folder = Folder::new("handed");
+    let outputs = LiveOutputs::open(&folder.0, "a").unwrap();
+    let heard = Mutex::new(Vec::new());
+    let mut child = leader();
+
+    serving(&outputs, &heard, || {
+        let mut stream = UnixStream::connect(outputs.address()).unwrap();
+        stream.write_all(&named(child.id(), "")).unwrap();
+        drop(stream);
+        wait_until_remembered(&outputs, child.id());
+        thread::sleep(Duration::from_millis(50));
+        outputs.end_commands(GRACE).unwrap();
+    });
+
+    assert!(child.wait().unwrap().signal().is_some());
+    assert!(heard.lock().unwrap().is_empty());
+}
+
+#[test]
+fn never_remembers_the_group_of_whoever_hands_over_its_own() {
+    let folder = Folder::new("own");
+    let outputs = LiveOutputs::open(&folder.0, "a").unwrap();
+    let heard = Mutex::new(Vec::new());
+
+    serving(&outputs, &heard, || {
+        LiveOutput::hand_over_group(outputs.address()).unwrap();
+        thread::sleep(Duration::from_millis(300));
+    });
+
+    assert!(outputs.groups.locked().is_empty());
+    assert!(heard.lock().unwrap().is_empty());
 }

@@ -141,7 +141,7 @@ impl<P: Parts> DesktopApp<'_, P> {
             return;
         }
         if let Some(Intent::Switch(step)) = intent {
-            self.sessions.step(step);
+            self.sessions.step(step, self.translator);
             return;
         }
         let translator = self.translator;
@@ -220,8 +220,8 @@ impl<P: Parts> DesktopApp<'_, P> {
             return;
         }
         match hit {
-            Some(Hit::Switch(index)) => self.sessions.switch_to(index),
-            Some(Hit::Close(index)) => self.sessions.close(index),
+            Some(Hit::Switch(index)) => self.sessions.switch_to(index, self.translator),
+            Some(Hit::Close(index)) => self.sessions.close(index, self.translator),
             Some(Hit::Open) => self.open_session(),
             Some(Hit::Name(_)) | None => {
                 let clicks = self.count_click(at, now);

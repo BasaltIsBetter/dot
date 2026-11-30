@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use crate::measure::calibration::to_f64;
-use crate::measure::spark::SAMPLE_EVERY;
+use crate::measure::spark::{SAMPLE_EVERY, cells_for, rates_over, sample_count};
 
 pub use self::calibration::Calibration;
 pub use self::spark::{SPARK_CELLS, SPARK_COLUMNS, Spark};
@@ -13,7 +13,6 @@ pub use self::spark::{SPARK_CELLS, SPARK_COLUMNS, Spark};
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 const KEPT: Duration = Duration::from_secs(6);
 const TICK: Duration = Duration::from_millis(100);
-const SAMPLES_SHOWN: u32 = 20;
 
 /// What one reply of Claude measured: what the instrument beside the reading line shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +40,7 @@ pub struct Meter {
     characters: u64,
     counted: u64,
     arrivals: VecDeque<(Instant, f64)>,
+    settled: Option<Measures>,
 }
 
 impl Meter {
@@ -56,6 +56,7 @@ impl Meter {
             characters: 0,
             counted: 0,
             arrivals: VecDeque::new(),
+            settled: None,
         }
     }
 
@@ -102,6 +103,8 @@ impl Meter {
         }
         self.ended = Some(now);
         self.exact = exact.filter(|&tokens| tokens > 0);
+        self.settled = Some(self.measured(now));
+        self.arrivals = VecDeque::new();
     }
 
     /// Returns whether Claude still writes the reply.
@@ -117,9 +120,29 @@ impl Meter {
         (self.characters, self.exact)
     }
 
-    /// Returns the measures at `now`.
+    /// Returns the measures at `now`; those of an ended reply no longer change, and are worked
+    /// out once.
     #[must_use]
     pub fn measures(&self, now: Instant) -> Measures {
+        self.settled.unwrap_or_else(|| self.measured(now))
+    }
+
+    /// Returns whether the newest column of the spark still flashes at `now`: only while Claude
+    /// writes, and only when the column is lit.
+    #[must_use]
+    pub fn is_flashing(&self, now: Instant) -> bool {
+        let Some(first) = self.first.filter(|_| self.ended.is_none()) else {
+            return false;
+        };
+        let samples = sample_count(now.saturating_duration_since(first));
+        if samples == 0 {
+            return false;
+        }
+        let taken_at = first + SAMPLE_EVERY * samples;
+        spark::flashes(taken_at, now) && cells_for(self.written_over(taken_at)) > 0
+    }
+
+    fn measured(&self, now: Instant) -> Measures {
         let until = self.ended.unwrap_or(now);
         let own = self.exact.unwrap_or_else(|| to_count(self.estimated));
         let tokens = own.saturating_add(self.counted);
@@ -167,18 +190,10 @@ impl Meter {
             return Spark::default();
         };
         let samples = sample_count(until.saturating_duration_since(first));
-        let shown = samples.min(SAMPLES_SHOWN);
-        let rates: Vec<f64> = (samples - shown + 1..=samples)
-            .map(|sample| self.written_over(first + SAMPLE_EVERY * sample))
-            .collect();
+        let (rates, shown) = rates_over(&self.arrivals, first, samples, RATE_WINDOW);
         let newest = (self.ended.is_none() && samples > 0).then(|| first + SAMPLE_EVERY * samples);
-        Spark::of(&rates, newest, now)
+        Spark::of(&rates[..shown], newest, now)
     }
-}
-
-fn sample_count(writing: Duration) -> u32 {
-    let samples = writing.as_millis() / SAMPLE_EVERY.as_millis();
-    u32::try_from(samples).unwrap_or(u32::MAX)
 }
 
 #[expect(

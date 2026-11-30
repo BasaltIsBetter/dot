@@ -82,3 +82,25 @@ fn keeps_each_rate_rounded_within_its_range() {
     assert_eq!(to_rate(f64::NAN), 0);
     assert_eq!(to_rate(1e9), u16::MAX);
 }
+
+#[test]
+fn a_sample_flashes_only_until_it_has_cooled() {
+    let sampled = Instant::now();
+
+    assert!(flashes(sampled, sampled));
+    assert!(flashes(sampled, after(sampled, 200)));
+    assert!(!flashes(sampled, after(sampled, 120 + 450)));
+    assert!(!flashes(sampled, after(sampled, 10_000)));
+}
+
+#[test]
+fn measures_each_rate_over_the_window_it_is_given() {
+    let first = Instant::now();
+    let arrivals: std::collections::VecDeque<(Instant, f64)> =
+        [(after(first, 100), 10.0)].into_iter().collect();
+
+    let (rates, shown) = rates_over(&arrivals, first, 1, Duration::from_secs(2));
+
+    assert_eq!(shown, 1);
+    assert!((rates[0] - 5.0).abs() < f64::EPSILON, "{}", rates[0]);
+}

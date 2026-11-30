@@ -22,7 +22,6 @@ use crate::keeping::tests::{MemoryArchive, MemoryPrompts};
 use crate::reply::tests::{ScriptedChat, connected, wait_until};
 use crate::settings::tests::MemoryPreferences;
 use crate::sign_in::Report;
-use crate::status_bar::FixedSession;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -47,11 +46,8 @@ fn kept_app(
         Delivery::SignIn(Report::Checked(Ok(Some(Connection::ApiKey)))),
         Instant::now(),
     );
-    deliver(
-        &mut app,
-        Delivery::Session(FixedSession::default().0),
-        Instant::now(),
-    );
+    let status = crate::app::tests::status_of_the_shown(&app);
+    deliver(&mut app, status, Instant::now());
     (app, receiver)
 }
 
@@ -92,7 +88,6 @@ fn kept(id: u64, name: &str) -> Restored {
             effort: None,
         },
         records: vec![asked, ended],
-        memory: None,
     }
 }
 
@@ -124,7 +119,7 @@ fn opens_the_kept_sessions_again_once_the_window_opens() {
 }
 
 #[test]
-fn keeps_the_arrangement_once_restored_and_each_time_it_changes() {
+fn keeps_the_arrangement_once_restored_and_the_session_shown_at_the_end() {
     let archive = MemoryArchive::with(Shelf {
         sessions: vec![kept(1, "one"), kept(2, "two")],
         shown: Some(KeptId::new(1)),
@@ -151,11 +146,12 @@ fn keeps_the_arrangement_once_restored_and_each_time_it_changes() {
             modifiers: winit::keyboard::ModifiersState::SUPER,
         }),
     );
-    wait_until("the shown session is kept", || {
-        archive.shelved().arranged.len() == 2
-    });
+    act(&mut app, WindowAction::Blur);
+    assert_eq!(archive.shelved().arranged.len(), 1);
+    app.keep_everything();
 
     let arranged = archive.shelved().arranged.clone();
+    assert_eq!(arranged.len(), 2);
     assert_eq!(arranged[0].shown, Some(KeptId::new(1)));
     assert_eq!(arranged[1].shown, Some(KeptId::new(2)));
     assert_eq!(arranged[1].sessions.len(), 2);
@@ -194,4 +190,33 @@ fn up_writes_again_the_prompts_sent_and_those_kept() {
             .last()
             .is_some_and(|saved| saved == &["Salut", "older"])
     });
+}
+
+#[test]
+fn a_launch_whose_restore_failed_writes_no_arrangement_over_the_one_kept() {
+    let archive = MemoryArchive::default();
+    archive.shelved().panics = true;
+    let keep = Keep {
+        archive: archive.clone(),
+        prompts: MemoryPrompts::default(),
+    };
+    let (mut app, receiver) = kept_app(keep, ScriptedChat::default());
+    app.start_keeping();
+
+    let mut landed = 0;
+    while landed < 2 {
+        let delivery = receiver.recv_timeout(PATIENCE).unwrap();
+        if matches!(
+            delivery,
+            Delivery::Kept(KeptNews::Unrestored | KeptNews::Prompts(_))
+        ) {
+            landed += 1;
+        }
+        deliver(&mut app, delivery, Instant::now());
+    }
+    act(&mut app, typed("Salut"));
+    app.keep_everything();
+
+    assert!(!app.keeping.has_restored());
+    assert_eq!(archive.shelved().arranged, Vec::<Arrangement>::new());
 }

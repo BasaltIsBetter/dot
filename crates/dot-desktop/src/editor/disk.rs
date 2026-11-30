@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
-use dot_api::{Image, ImageError, Workspace, WorkspaceError};
+use dot_api::{Image, ImageError, Stamp, Workspace, WorkspaceError};
 use dot_process::open_without_waiting;
 
+use crate::editor::stamps::Stamps;
 use crate::worker::{Mailbox, Workers, join};
 
 const FOLDER_MARK: char = '/';
@@ -17,7 +18,7 @@ const READER_FELL: &str = "the file could not be read";
 pub(crate) enum DiskNews {
     Opened {
         path: String,
-        text: Result<String, WorkspaceError>,
+        text: Result<dot_api::Opened, WorkspaceError>,
         entries: Vec<String>,
     },
     Saved {
@@ -35,6 +36,7 @@ pub(crate) struct Disk<W, M> {
     mailbox: M,
     workers: Workers<M>,
     saver: Option<Saver>,
+    stamps: Arc<Stamps>,
 }
 
 struct Saver {
@@ -61,7 +63,19 @@ impl<W: Workspace + 'static, M: Mailbox<DiskNews>> Disk<W, M> {
             workers: Workers::new(mailbox.clone()),
             mailbox,
             saver: None,
+            stamps: Arc::default(),
         }
+    }
+
+    pub(crate) fn expect(&mut self, path: &str, stamp: Stamp) {
+        if let Some(saver) = &self.saver {
+            saver
+                .waiting
+                .pending()
+                .latest
+                .retain(|(waiting, _)| waiting != path);
+        }
+        self.stamps.keep(path, stamp);
     }
 
     pub(crate) fn open(&mut self, path: String) {
@@ -112,7 +126,9 @@ impl<W: Workspace + 'static, M: Mailbox<DiskNews>> Disk<W, M> {
             let taken = Arc::clone(&waiting);
             let workspace = Arc::clone(&self.workspace);
             let mailbox = self.mailbox.clone();
-            let handle = thread::spawn(move || write_each(&*workspace, &taken, &mailbox));
+            let stamps = Arc::clone(&self.stamps);
+            let handle =
+                thread::spawn(move || write_each(&*workspace, (&taken, &stamps), &mailbox));
             Saver { waiting, handle }
         });
         keep_latest(&mut saver.waiting.pending().latest, path, text);
@@ -182,10 +198,14 @@ pub(crate) fn folder_of(path: &str) -> &str {
         .map_or("", |(folder, _)| folder)
 }
 
-fn write_each<W: Workspace>(workspace: &W, waiting: &Waiting, mailbox: &impl Mailbox<DiskNews>) {
+fn write_each<W: Workspace>(
+    workspace: &W,
+    (waiting, stamps): (&Waiting, &Stamps),
+    mailbox: &impl Mailbox<DiskNews>,
+) {
     while let Some(latest) = waiting.next() {
         for text in latest {
-            write(workspace, text, mailbox);
+            write(workspace, text, stamps, mailbox);
         }
     }
 }
@@ -193,13 +213,26 @@ fn write_each<W: Workspace>(workspace: &W, waiting: &Waiting, mailbox: &impl Mai
 fn write<W: Workspace>(
     workspace: &W,
     (path, text): (String, String),
+    stamps: &Stamps,
     mailbox: &impl Mailbox<DiskNews>,
 ) {
-    let result = panic::catch_unwind(AssertUnwindSafe(|| workspace.write(&path, &text)))
-        .unwrap_or_else(|_| Err(WorkspaceError::Failed(WRITER_FELL.to_owned())));
-    if let Err(error) = &result {
+    let written = stamps
+        .of(&path)
+        .map_or(Err(WorkspaceError::Changed), |expected| {
+            panic::catch_unwind(AssertUnwindSafe(|| {
+                workspace.write(&path, &text, &expected)
+            }))
+            .unwrap_or_else(|_| Err(WorkspaceError::Failed(WRITER_FELL.to_owned())))
+        });
+    match &written {
+        Ok(stamp) => stamps.keep(&path, *stamp),
+        Err(WorkspaceError::Changed) => stamps.forget(&path),
+        Err(_) => {}
+    }
+    if let Err(error) = &written {
         tracing::warn!(%error, "a file touched up in Dot was not saved");
     }
+    let result = written.map(|_| ());
     mailbox.deliver(DiskNews::Saved { path, result });
 }
 

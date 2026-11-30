@@ -1,6 +1,7 @@
 mod buffer;
 mod disk;
 mod edit;
+mod stamps;
 mod versions;
 mod view;
 

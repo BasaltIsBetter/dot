@@ -76,14 +76,22 @@ impl Session for FixedSession {
     }
 }
 
+const SHOWN: SessionKey = SessionKey(1);
+
 fn status_bar() -> (
-    StatusBar<Sender<SessionStatus>>,
+    StatusBar<Sender<StatusNews>>,
     Arc<FixedSession>,
-    Receiver<SessionStatus>,
+    Receiver<StatusNews>,
 ) {
     let (sender, receiver) = mpsc::channel();
     let session = Arc::new(FixedSession::default());
-    (StatusBar::new(sender), session, receiver)
+    let mut status_bar = StatusBar::new(sender);
+    status_bar.gauge_for(SHOWN);
+    (status_bar, session, receiver)
+}
+
+fn shown(status: SessionStatus) -> StatusNews {
+    StatusNews { key: SHOWN, status }
 }
 
 fn text_of(strip: &Strip) -> String {
@@ -114,11 +122,57 @@ fn shows_nothing_before_the_session_reports() {
 fn reads_the_session_in_the_background() {
     let (mut status_bar, session, receiver) = status_bar();
 
-    status_bar.refresh(Arc::clone(&session));
+    status_bar.refresh(SHOWN, Arc::clone(&session));
 
     assert_eq!(
         receiver.recv_timeout(PATIENCE).unwrap(),
-        FixedSession::default().0
+        shown(FixedSession::default().0)
+    );
+}
+
+#[test]
+fn shows_the_status_of_the_session_shown_and_no_other() {
+    let (mut status_bar, session, _receiver) = status_bar();
+    let other = SessionKey(2);
+    let mut ours = FixedSession::default().0;
+    ours.branch = Some("ours".to_owned());
+    let mut theirs = ours.clone();
+    theirs.branch = Some("theirs".to_owned());
+    let strip = |status_bar: &mut StatusBar<Sender<StatusNews>>| {
+        text_of(
+            &status_bar
+                .strip(
+                    &ShortTranslator,
+                    &wide(),
+                    (&quiet(), &OPUS),
+                    session.spending(),
+                )
+                .unwrap(),
+        )
+    };
+
+    status_bar.report(shown(ours));
+    status_bar.report(StatusNews {
+        key: other,
+        status: theirs,
+    });
+    let first = strip(&mut status_bar);
+    status_bar.gauge_for(other);
+    let second = strip(&mut status_bar);
+    status_bar.gauge_for(SessionKey(9));
+    let unknown = strip(&mut status_bar);
+
+    assert!(
+        first.contains("ours") && !first.contains("theirs"),
+        "{first}"
+    );
+    assert!(
+        second.contains("theirs") && !second.contains("ours"),
+        "{second}"
+    );
+    assert!(
+        !unknown.contains("ours") && !unknown.contains("theirs"),
+        "{unknown}"
     );
 }
 
@@ -126,10 +180,10 @@ fn reads_the_session_in_the_background() {
 fn arranges_the_latest_status_in_the_columns_given() {
     let (mut status_bar, session, _receiver) = status_bar();
     let mut status = FixedSession::default().0;
-    status_bar.report(status.clone());
+    status_bar.report(shown(status.clone()));
     status.branch = Some("main".to_owned());
 
-    status_bar.report(status);
+    status_bar.report(shown(status));
 
     let wide = status_bar
         .strip(
@@ -156,7 +210,7 @@ fn arranges_the_latest_status_in_the_columns_given() {
 #[test]
 fn shows_the_middle_zone_as_soon_as_the_window_has_room_for_it() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
     let without = Layout::reflowed(PhysicalSize::new(1024, 1800), 2.0);
     let with = Layout::reflowed(PhysicalSize::new(1025, 1800), 2.0);
     assert_eq!(without.strip_columns(), with.strip_columns());
@@ -193,7 +247,7 @@ fn shows_the_middle_zone_as_soon_as_the_window_has_room_for_it() {
 #[test]
 fn shows_what_the_session_has_spent_so_far() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
     let before = text_of(
         &status_bar
             .strip(
@@ -233,7 +287,7 @@ fn keeps_a_limit_the_session_reported_until_a_reply_reports_one() {
     let (mut status_bar, session, _receiver) = status_bar();
     let mut status = FixedSession::default().0;
     status.limits.seven_days = Some(47);
-    status_bar.report(status);
+    status_bar.report(shown(status));
     let reported = text_of(
         &status_bar
             .strip(
@@ -270,7 +324,7 @@ fn keeps_a_limit_the_session_reported_until_a_reply_reports_one() {
 #[test]
 fn makes_the_same_strip_again_while_nothing_changes() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
 
     let first = status_bar.strip(
         &ShortTranslator,
@@ -295,7 +349,7 @@ fn makes_the_same_strip_again_while_nothing_changes() {
 #[test]
 fn makes_the_strip_again_when_what_claude_does_changes() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
 
     let quiet = text_of(
         &status_bar
@@ -325,7 +379,7 @@ fn makes_the_strip_again_when_what_claude_does_changes() {
 #[test]
 fn makes_the_strip_again_when_the_middle_zone_comes_or_goes() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
     let wide = wide();
     let same_columns_without_middle = Layout::reflowed(PhysicalSize::new(1000, 1800), 2.0);
     assert!(!same_columns_without_middle.has_room_for_the_middle_zone());
@@ -354,7 +408,7 @@ fn makes_the_strip_again_when_the_middle_zone_comes_or_goes() {
 #[test]
 fn makes_the_strip_again_when_only_the_width_changes() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
     let wider = Layout::reflowed(PhysicalSize::new(2_400, 1_200), 2.0);
     let widest = Layout::reflowed(PhysicalSize::new(2_880, 1_200), 2.0);
 
@@ -388,7 +442,7 @@ fn makes_the_strip_again_when_only_the_width_changes() {
 #[test]
 fn arranges_the_strip_again_when_the_tuning_changes() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
     let haiku = dot_api::Tuning {
         model: dot_api::Model::HAIKU_5_5,
         ..OPUS
@@ -423,8 +477,7 @@ fn arranges_the_bar_of_the_settings_in_the_columns_of_the_window() {
         saved_heat: 0,
     };
 
-    let strip =
-        StatusBar::<Sender<SessionStatus>>::searching(&ShortTranslator, &wide(), &searching);
+    let strip = StatusBar::<Sender<StatusNews>>::searching(&ShortTranslator, &wide(), &searching);
 
     let text = text_of(&strip);
     assert!(text.starts_with("◇ settings-title ⌕ ef_ · 1"), "{text}");
@@ -435,7 +488,7 @@ fn arranges_the_bar_of_the_settings_in_the_columns_of_the_window() {
     );
     assert!(text.contains(dot_api::Text::SettingsSaved.id()));
     let narrow =
-        StatusBar::<Sender<SessionStatus>>::searching(&ShortTranslator, &narrow(), &searching);
+        StatusBar::<Sender<StatusNews>>::searching(&ShortTranslator, &narrow(), &searching);
     assert!(!text_of(&narrow).contains(dot_api::Text::SettingsSaved.id()));
 }
 
@@ -499,7 +552,7 @@ fn a_new_session_s_status_never_counts_as_growth() {
     let now = Instant::now();
     status_bar.gauge_tint((100, 1_000), Some(VIOLET), now);
 
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
 
     assert_eq!(status_bar.gauge_tint((500, 1_000), Some(VIOLET), now), None);
     assert!(!status_bar.is_cooling(now));
@@ -565,7 +618,7 @@ fn shows_a_new_session_s_gauge_at_once_and_never_past_full() {
     let now = Instant::now();
     status_bar.gauge_fill((100, 1_000), now);
 
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
 
     assert_eq!(status_bar.gauge_fill((700, 1_000), now), 700);
     status_bar.gauge_fill((5_000, 1_000), now + Duration::from_secs(1));
@@ -580,7 +633,7 @@ fn shows_a_new_session_s_gauge_at_once_and_never_past_full() {
 #[test]
 fn draws_no_strip_in_a_layout_without_one() {
     let (mut status_bar, session, _receiver) = status_bar();
-    status_bar.report(FixedSession::default().0);
+    status_bar.report(shown(FixedSession::default().0));
     let hidden = Layout::fitted(
         PhysicalSize::new(2880, 1800),
         2.0,
@@ -590,7 +643,7 @@ fn draws_no_strip_in_a_layout_without_one() {
         },
     );
 
-    let strip = |layout: &Layout, status_bar: &mut StatusBar<Sender<SessionStatus>>| {
+    let strip = |layout: &Layout, status_bar: &mut StatusBar<Sender<StatusNews>>| {
         status_bar.strip(
             &ShortTranslator,
             layout,

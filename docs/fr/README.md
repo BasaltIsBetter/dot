@@ -19,9 +19,10 @@ Télécharger la dernière version dans les [releases](https://github.com/Basalt
   Applications. Ces pré-versions ne sont pas encore signées par Apple : la première fois,
   l'autoriser dans Réglages Système › Confidentialité et sécurité › « Ouvrir quand même », ou lancer
   `xattr -dr com.apple.quarantine /Applications/Dot.app`.
-- **Linux (x86_64 ou arm64, glibc 2.35 ou plus récente)** : décompresser l'archive de son
-  processeur, puis lancer son `install.sh`. Dot s'installe dans `~/.local/share/dot-app`, la
-  commande `dot` dans `~/.local/bin`, avec son entrée dans le lanceur d'applications.
+- **Linux (x86_64 ou arm64, glibc 2.35 ou plus récente, OpenSSL 3 avec `libssl.so.3`)** :
+  décompresser l'archive de son processeur, puis lancer son `install.sh`. Dot s'installe dans
+  `~/.local/share/dot-app`, la commande `dot` dans `~/.local/bin`, avec son entrée dans le lanceur
+  d'applications.
 
 Depuis les sources, `./crates/dot/macos/install.sh` construit l'app et l'installe dans
 `~/Applications`, avec `dot` dans `~/.local/bin`.
@@ -55,14 +56,15 @@ de jeton.
 ## Agents dans des conteneurs
 
 Des agents peuvent vivre dans des conteneurs Docker (ou Podman) et être appelés à la demande, depuis
-un terminal ou par Claude dans Dot (`@relecteur regarde ce fichier`) : chaque agent garde son
-conteneur par projet, réveillé au besoin, et sa mémoire dans un volume à lui.
+un terminal ou par Claude dans Dot (`@relecteur regarde ce fichier`) : chaque agent a un conteneur
+et un dossier personnel à lui par projet, réveillé par un appel et rendormi une minute après le
+dernier.
 
 ```bash
 cargo build --release -p dot-container             # la commande : target/release/dot-agents
 dot-agents new relecteur                           # décrit un agent, à modifier ensuite
 dot-agents build                                   # construit l'image, avec Claude Code dedans
-dot-agents --folder ~/mon-projet login relecteur   # connecte l'agent à Claude, une seule fois
+dot-agents --folder ~/mon-projet login relecteur   # connecte l'agent à Claude, une fois par projet
 dot-agents --folder ~/mon-projet call relecteur "Relis le dernier commit"
 dot-agents list                                    # les agents et leurs conteneurs
 dot-agents --folder ~/mon-projet stop relecteur    # endort l'agent
@@ -80,14 +82,16 @@ Support/Dot/agents/` sur Mac), jamais dans un projet : ouvrir un dépôt inconnu
 | `minutes` | durée maximale d'un appel | 30 |
 | `model`, `instructions` | modèle et consignes de Claude Code dans le conteneur | aucun |
 | `command` | programme qui répond à la place de Claude Code (demande sur l'entrée, réponse sur la sortie) | Claude Code |
-| `image` | image du conteneur ; elle doit fournir `sh`, `tr`, `grep` et un `/home/agent` que tous peuvent écrire | `dot-agent:latest` |
+| `image` | image du conteneur ; elle doit fournir `sh`, `tr`, `grep`, `sleep` et un `/home/agent` que tous peuvent écrire ; rien d'autre n'y est modifiable | `dot-agent:latest` |
 | `env` | noms des variables transmises à l'agent | aucune |
 
 Le conteneur n'a aucun privilège (`--cap-drop ALL`, `no-new-privileges`), tourne sous l'identité de
 l'utilisateur et ne voit que le projet, au même chemin que sur la machine ; le dossier personnel
-entier et la racine du disque sont refusés. Dedans, Claude Code ne demande pas de permission : c'est
-le conteneur qui borne l'agent. Un agent en `write` peut donc tout changer dans le projet, y compris
-`.git/hooks`. Claude peut appeler les agents dans Dot quand `dot-agents` est à côté de `dot` et que
+entier, la racine du disque et un dossier qui contient les descriptions des agents sont refusés.
+Dedans, Claude Code ne demande pas de permission : c'est le conteneur qui borne l'agent. Un agent en
+`write` peut changer le projet, mais `.git`, `.claude`, `.cargo`, `.vscode` et `.envrc` à sa racine
+restent en lecture seule quand ils existent (il ne peut donc pas commiter) ; il peut encore les créer
+s'ils manquent, et changer le code du projet, qui tourne ensuite sur la machine. Claude peut appeler les agents dans Dot quand `dot-agents` est à côté de `dot` et que
 la connexion passe par Claude Code ; pas encore avec une clé API.
 
 ## Vérifier

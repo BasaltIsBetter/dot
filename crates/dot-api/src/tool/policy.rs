@@ -4,6 +4,7 @@ use crate::tool::permission::{Action, Grant, PermissionMode};
 
 const PROTECTED_FOLDERS: [&str; 4] = [".git", ".claude", ".cargo", ".vscode"];
 const PROTECTED_FILES: [&str; 1] = [".envrc"];
+const DOT: char = '.';
 
 /// The one place that decides what Claude may do without asking, for one window.
 ///
@@ -65,6 +66,12 @@ impl Policy {
         self.mode = mode;
     }
 
+    /// Returns whether actions are put to the user first: [`PermissionMode::Ask`].
+    #[must_use]
+    pub const fn asks_first(&self) -> bool {
+        matches!(self.mode, PermissionMode::Ask)
+    }
+
     /// Lets every action covered like `action` go ahead without asking, until the window closes.
     pub fn grant_always(&mut self, action: &Action) {
         let grant = action.grant();
@@ -76,22 +83,54 @@ impl Policy {
 
 /// Returns whether changing `path`, inside the session's folder, can make code run later:
 /// anything in a `.git`, `.claude`, `.cargo` or `.vscode` folder, or a `.envrc` file, whatever
-/// the case of their names: the disks of macOS do not tell `.GIT` from `.git`.
+/// the case of their names: the disks of macOS do not tell `.GIT` from `.git`, nor `.vſcode`
+/// (long s) from `.vscode`.
+///
+/// Names are compared as the disk would: invisible characters left out, letters folded by
+/// Unicode case. Any other name that starts with a dot and holds a character beyond ASCII is
+/// protected too, since a disk may read it as one of these.
 #[must_use]
 pub fn is_protected(path: &str) -> bool {
     let path = Path::new(path);
     let in_protected_folder = path.components().any(|component| match component {
-        Component::Normal(name) => PROTECTED_FOLDERS
-            .iter()
-            .any(|folder| name.eq_ignore_ascii_case(folder)),
+        Component::Normal(name) => name
+            .to_str()
+            .is_none_or(|name| is_protected_name(name, &PROTECTED_FOLDERS)),
         _ => false,
     });
     let protected_file = path.file_name().is_some_and(|name| {
-        PROTECTED_FILES
-            .iter()
-            .any(|file| name.eq_ignore_ascii_case(file))
+        name.to_str()
+            .is_none_or(|name| is_protected_name(name, &PROTECTED_FILES))
     });
     in_protected_folder || protected_file
+}
+
+fn is_protected_name(name: &str, protected: &[&str]) -> bool {
+    let visible: String = name
+        .chars()
+        .filter(|&letter| !is_invisible(letter))
+        .collect();
+    if visible.starts_with(DOT) && !name.is_ascii() {
+        return true;
+    }
+    let folded: String = visible
+        .chars()
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect();
+    protected.contains(&folded.as_str())
+}
+
+const fn is_invisible(letter: char) -> bool {
+    matches!(
+        letter,
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FEFF}'
+    )
 }
 
 #[cfg(test)]

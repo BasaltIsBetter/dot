@@ -49,8 +49,8 @@ fn shows_what_a_command_prints_under_the_call_that_runs_it() {
     live.notice(&started("toolu_1", "ls"));
     live.notice(&started("toolu_2", "cargo test"));
 
-    let first = live.heard(0, "cargo test", b"Compiling\n", later());
-    let more = live.heard(0, "cargo test", b"Finished\n", later());
+    let first = live.heard(0, Some("cargo test"), b"Compiling\n", later());
+    let more = live.heard(0, Some("cargo test"), b"Finished\n", later());
 
     assert_eq!(first, Some(output("toolu_2", &["Compiling"])));
     assert_eq!(more, Some(output("toolu_2", &["Compiling", "Finished"])));
@@ -61,7 +61,7 @@ fn takes_the_only_running_command_when_the_names_differ() {
     let mut live = LiveCommands::new(&Untouched);
     live.notice(&started("toolu_1", "cargo test"));
 
-    let heard = live.heard(0, "cargo  test", b"ok\n", later());
+    let heard = live.heard(0, Some("cargo  test"), b"ok\n", later());
 
     assert_eq!(heard, Some(output("toolu_1", &["ok"])));
 }
@@ -72,7 +72,7 @@ fn shows_nothing_when_it_cannot_tell_which_command_prints() {
     live.notice(&started("toolu_1", "ls"));
     live.notice(&started("toolu_2", "pwd"));
 
-    assert_eq!(live.heard(0, "whoami", b"me\n", later()), None);
+    assert_eq!(live.heard(0, Some("whoami"), b"me\n", later()), None);
 }
 
 #[test]
@@ -90,8 +90,8 @@ fn never_shows_a_command_of_an_agent_as_one_of_claude() {
         },
     });
 
-    let of_the_agent = live.heard(0, "ls", b"a.txt\n", later());
-    let of_claude = live.heard(1, "cargo test", b"ok\n", later());
+    let of_the_agent = live.heard(0, Some("ls"), b"a.txt\n", later());
+    let of_claude = live.heard(1, Some("cargo test"), b"ok\n", later());
 
     assert_eq!(of_the_agent, None);
     assert_eq!(of_claude, Some(output("toolu_1", &["ok"])));
@@ -101,12 +101,12 @@ fn never_shows_a_command_of_an_agent_as_one_of_claude() {
 fn shows_nothing_once_the_command_ended_or_its_connection_closed() {
     let mut live = LiveCommands::new(&Untouched);
     live.notice(&started("toolu_1", "ls"));
-    live.heard(0, "ls", b"a\n", later());
+    live.heard(0, Some("ls"), b"a\n", later());
 
-    let closed = live.heard(0, "ls", b"", later());
-    live.heard(1, "ls", b"b\n", later());
+    let closed = live.heard(0, Some("ls"), b"", later());
+    live.heard(1, Some("ls"), b"b\n", later());
     live.notice(&ended("toolu_1"));
-    let after_the_end = live.heard(1, "ls", b"c\n", later());
+    let after_the_end = live.heard(1, Some("ls"), b"c\n", later());
 
     assert_eq!(closed, None);
     assert_eq!(after_the_end, None);
@@ -117,11 +117,11 @@ fn keeps_following_a_command_when_another_one_closes() {
     let mut live = LiveCommands::new(&Untouched);
     live.notice(&started("toolu_1", "make"));
     live.notice(&started("toolu_2", "cargo test"));
-    live.heard(0, "make", b"cc a.c\n", later());
-    live.heard(1, "cargo test", b"Compiling\n", later());
+    live.heard(0, Some("make"), b"cc a.c\n", later());
+    live.heard(1, Some("cargo test"), b"Compiling\n", later());
 
-    live.heard(0, "make", b"", later());
-    let more = live.heard(1, "cargo test", b"Finished\n", later());
+    live.heard(0, Some("make"), b"", later());
+    let more = live.heard(1, Some("cargo test"), b"Finished\n", later());
 
     assert_eq!(more, Some(output("toolu_2", &["Compiling", "Finished"])));
 }
@@ -137,7 +137,7 @@ fn ignores_the_tools_that_run_no_command() {
         },
     });
 
-    assert_eq!(live.heard(0, "ls", b"x\n", later()), None);
+    assert_eq!(live.heard(0, Some("ls"), b"x\n", later()), None);
 }
 
 #[test]
@@ -179,8 +179,8 @@ fn shows_what_a_command_prints_a_tenth_of_a_second_apart_at_most() {
     let start = Instant::now();
     let soon = start + SHOW_EVERY / 2;
 
-    let first = live.heard(0, "yes", b"y\n", start);
-    let too_soon = live.heard(0, "yes", b"z\n", soon);
+    let first = live.heard(0, Some("yes"), b"y\n", start);
+    let too_soon = live.heard(0, Some("yes"), b"z\n", soon);
     let still_waiting = live.due(soon);
     let shown = live.due(start + SHOW_EVERY);
     let nothing_more = live.due(start + SHOW_EVERY * 3);
@@ -198,9 +198,9 @@ fn shows_what_waited_when_the_command_ends() {
     live.notice(&started("toolu_1", "ls"));
     let start = Instant::now();
 
-    live.heard(0, "ls", b"a\n", start);
-    live.heard(0, "ls", b"b\n", start);
-    let at_the_end = live.heard(0, "ls", b"", start);
+    live.heard(0, Some("ls"), b"a\n", start);
+    live.heard(0, Some("ls"), b"b\n", start);
+    let at_the_end = live.heard(0, Some("ls"), b"", start);
 
     assert_eq!(at_the_end, Some(output("toolu_1", &["a", "b"])));
     assert_eq!(live.due(start + SHOW_EVERY), []);
@@ -212,7 +212,7 @@ fn shows_nothing_more_at_the_end_of_a_command_already_shown() {
     live.notice(&started("toolu_1", "ls"));
     let start = Instant::now();
 
-    live.heard(0, "ls", b"a\n", start);
+    live.heard(0, Some("ls"), b"a\n", start);
 
-    assert_eq!(live.heard(0, "ls", b"", start), None);
+    assert_eq!(live.heard(0, Some("ls"), b"", start), None);
 }

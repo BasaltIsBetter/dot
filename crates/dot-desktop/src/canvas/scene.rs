@@ -42,6 +42,15 @@ pub(crate) struct Run<'a> {
 }
 
 impl Scene {
+    pub(crate) fn has_the_text_of(&self, other: &Self) -> bool {
+        self.layout == other.layout
+            && self.palette == other.palette
+            && self.lines == other.lines
+            && self.strip.as_ref().map(|strip| &strip.text)
+                == other.strip.as_ref().map(|strip| &strip.text)
+            && self.panes == other.panes
+    }
+
     pub(crate) fn fade_around(&mut self, [x, y]: [f32; 2], alpha: u8, scale: f64) {
         let share = f64::from(alpha) / f64::from(u8::MAX);
         let scale = to_f32(scale);

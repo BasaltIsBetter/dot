@@ -1,10 +1,9 @@
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use crate::messages::MessagesChat;
+use crate::messages::{MessagesChat, SERVER_TOOL_USE, holds};
 
-const LIST_START: u8 = b'[';
-const LIST_END: u8 = b']';
+const SEPARATOR: u8 = b',';
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,23 +25,41 @@ impl MessagesChat {
         &self.history
     }
 
+    pub(crate) const fn round(&self) -> u64 {
+        self.round
+    }
+
     pub(crate) fn take_up(&mut self, history: Vec<u8>) {
+        self.round = self.round.wrapping_add(1);
         if is_a_conversation(&history) {
+            self.reached_the_web = holds(&history, SERVER_TOOL_USE);
             self.history = history;
         }
     }
 }
 
 fn is_a_conversation(history: &[u8]) -> bool {
-    let mut listed = Vec::with_capacity(history.len() + 2);
-    listed.push(LIST_START);
-    listed.extend_from_slice(history);
-    listed.push(LIST_END);
-    serde_json::from_slice::<Vec<KeptMessage>>(&listed).is_ok_and(|messages| {
-        messages
-            .first()
-            .is_some_and(|first| first.role == Role::User)
-    })
+    let mut rest = history;
+    let mut first = true;
+    loop {
+        let mut messages = serde_json::Deserializer::from_slice(rest).into_iter::<KeptMessage>();
+        let Some(Ok(message)) = messages.next() else {
+            return false;
+        };
+        if first && message.role != Role::User {
+            return false;
+        }
+        first = false;
+        let after = rest
+            .get(messages.byte_offset()..)
+            .unwrap_or_default()
+            .trim_ascii_start();
+        match after.split_first() {
+            None => return true,
+            Some((&SEPARATOR, next)) => rest = next,
+            Some(_) => return false,
+        }
+    }
 }
 
 #[cfg(test)]

@@ -69,9 +69,11 @@ impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn stop_reply(&mut self, now: Instant) {
         let translator = self.translator;
         let opened = self.sessions.active_mut();
-        let shown = opened.conversation.flush(now, translator);
-        if let Some(prompt) = shown.and_then(|ended| ended.next) {
-            opened.ask(prompt, &mut self.recall);
+        if let Some(ended) = opened.conversation.flush(now, translator) {
+            if let Some(prompt) = ended.next {
+                opened.ask(prompt, &mut self.recall);
+            }
+            return;
         }
         if !opened.replies.stop() {
             return;

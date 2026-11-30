@@ -10,7 +10,7 @@ use super::*;
 use crate::app::tests::{
     TestApp, act, chatting, deliver, flow_texts, named, settled, shown_strip, typed, until_replied,
 };
-use crate::event::Delivery;
+use crate::event::{Delivery, WindowAction};
 use crate::reply::tests::ScriptedChat;
 
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -227,6 +227,94 @@ fn a_prompt_queued_during_a_reply_is_sent_once_it_ends() {
 }
 
 #[test]
+fn a_prompt_queued_during_a_reply_is_sent_while_the_window_is_hidden() {
+    let prompts = Arc::default();
+    let (mut app, receiver) = chatting(ScriptedChat {
+        pieces: vec![ReplyEvent::Text(
+            "Bonjour, voici une réponse assez longue pour attendre dans la file.".into(),
+        )],
+        prompts: Arc::clone(&prompts),
+        ..ScriptedChat::default()
+    });
+    act(&mut app, typed("hello"));
+    act(&mut app, named(NamedKey::Enter));
+    act(&mut app, typed("next"));
+    act(&mut app, named(NamedKey::Enter));
+    act(&mut app, WindowAction::Hide);
+    let painted = crate::app::tests::canvas_of(&app).paint_count;
+
+    while prompts.lock().unwrap().len() < 2 {
+        let delivery = receiver.recv_timeout(PATIENCE).unwrap();
+        app.deliver(delivery, Instant::now());
+    }
+
+    assert_eq!(prompts_seen(&prompts, 2), ["hello", "next"]);
+    assert_eq!(crate::app::tests::canvas_of(&app).paint_count, painted);
+}
+
+#[test]
+fn a_piece_of_a_session_out_of_sight_asks_for_no_frame_but_a_wake_soon() {
+    let (mut app, receiver) = chatting(ScriptedChat {
+        pieces: vec![ReplyEvent::Text("Bonjour".into())],
+        waits_to_be_stopped: true,
+        ..ScriptedChat::default()
+    });
+    act(&mut app, typed("hello"));
+    act(&mut app, named(NamedKey::Enter));
+    app.open_session();
+    let delivery = loop {
+        let delivery = receiver.recv_timeout(PATIENCE).unwrap();
+        if matches!(&delivery, Delivery::Reply(_, news) if news.is_a_piece()) {
+            break delivery;
+        }
+        app.deliver(delivery, Instant::now());
+    };
+    let now = Instant::now();
+    app.wake_at = None;
+    if let Some(canvas) = app.canvas.as_mut() {
+        canvas.frames_requested = 0;
+    }
+
+    app.deliver(delivery, now);
+
+    assert_eq!(crate::app::tests::canvas_of(&app).frames_requested, 0);
+    assert_eq!(app.wake_at, Some(now + Duration::from_millis(100)));
+    app.sessions.stop_all();
+}
+
+#[test]
+fn escape_once_claude_finished_shows_the_end_and_sends_the_queue_without_stopping_it() {
+    let prompts = Arc::default();
+    let (mut app, receiver) = chatting(ScriptedChat {
+        pieces: vec![ReplyEvent::Text(
+            "Bonjour, voici une réponse assez longue pour attendre dans la file.".into(),
+        )],
+        prompts: Arc::clone(&prompts),
+        ..ScriptedChat::default()
+    });
+    act(&mut app, typed("hello"));
+    act(&mut app, named(NamedKey::Enter));
+    act(&mut app, typed("next"));
+    act(&mut app, named(NamedKey::Enter));
+    loop {
+        let delivery = receiver.recv_timeout(PATIENCE).unwrap();
+        let ended = matches!(&delivery, Delivery::Reply(_, news) if !news.is_a_piece());
+        app.deliver(delivery, Instant::now());
+        if ended {
+            break;
+        }
+    }
+    let waiting = app.sessions.active().conversation.is_live();
+
+    act(&mut app, named(NamedKey::Escape));
+    until_replied(&mut app, &receiver);
+
+    assert!(waiting);
+    assert_eq!(prompts_seen(&prompts, 2), ["hello", "next"]);
+    assert!(!flow_texts(&app).contains(&"reply-stopped".to_owned()));
+}
+
+#[test]
 fn a_note_during_a_pause_stops_the_reply_and_asks_claude_again() {
     let prompts = Arc::default();
     let (mut app, receiver) = chatting(ScriptedChat {
@@ -246,4 +334,33 @@ fn a_note_during_a_pause_stops_the_reply_and_asks_claude_again() {
 
     assert_eq!(prompts_seen(&prompts, 2), ["hello", "shorter"]);
     act(&mut app, named(NamedKey::Escape));
+}
+
+#[test]
+fn a_piece_of_the_shown_session_asks_for_a_frame_at_once() {
+    let (mut app, receiver) = chatting(ScriptedChat {
+        pieces: vec![ReplyEvent::Text("Bonjour".into())],
+        waits_to_be_stopped: true,
+        ..ScriptedChat::default()
+    });
+    act(&mut app, typed("hello"));
+    act(&mut app, named(NamedKey::Enter));
+    let delivery = loop {
+        let delivery = receiver.recv_timeout(PATIENCE).unwrap();
+        if matches!(&delivery, Delivery::Reply(_, news) if news.is_a_piece()) {
+            break delivery;
+        }
+        app.deliver(delivery, Instant::now());
+    };
+    let now = Instant::now();
+    app.wake_at = None;
+    if let Some(canvas) = app.canvas.as_mut() {
+        canvas.frames_requested = 0;
+    }
+
+    app.deliver(delivery, now);
+
+    assert!(crate::app::tests::canvas_of(&app).frames_requested > 0);
+    assert_ne!(app.wake_at, Some(now + Duration::from_millis(100)));
+    app.sessions.stop_all();
 }

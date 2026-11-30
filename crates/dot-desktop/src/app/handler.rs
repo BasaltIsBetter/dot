@@ -84,7 +84,7 @@ impl<P: Parts<Canvas = GpuCanvas>> ApplicationHandler<Delivery> for DesktopApp<'
         self.status_bar.stop();
         self.keeper.stop();
         self.sessions.stop_all();
-        self.keep_what_changed();
+        self.keep_everything();
         self.editing.finish();
     }
 }

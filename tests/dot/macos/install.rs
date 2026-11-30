@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -9,7 +10,7 @@ const INFO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>dot</string>
-<key>CFBundleIdentifier</key><string>dev.dot.install-test</string>
+<key>CFBundleIdentifier</key><string>dev.dot.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 "#;
@@ -40,9 +41,13 @@ impl Trial {
     }
 
     fn app(&self, says: &str) -> PathBuf {
+        self.app_of(says, INFO)
+    }
+
+    fn app_of(&self, says: &str, info: &str) -> PathBuf {
         let app = self.root.join(format!("built-{says}/Dot.app"));
         fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
-        fs::write(app.join("Contents/Info.plist"), INFO).unwrap();
+        fs::write(app.join("Contents/Info.plist"), info).unwrap();
         let program = app.join("Contents/MacOS/dot");
         fs::write(&program, format!("#!/bin/sh\necho {says} \"$@\"\n")).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
@@ -143,7 +148,7 @@ fn keeps_the_installed_app_when_the_new_one_is_not_validly_signed() {
     assert!(trial.install(&first).status.success());
     fs::write(
         second.join("Contents/Info.plist"),
-        INFO.replace("install-test", "changed"),
+        INFO.replace("<string>APPL</string>", "<string>APPX</string>"),
     )
     .unwrap();
 
@@ -165,4 +170,56 @@ fn refuses_something_that_is_not_a_built_dot_app() {
 
     assert!(!output.status.success());
     assert!(!trial.installed().exists());
+}
+
+#[test]
+fn refuses_an_app_of_another_identifier() {
+    let trial = Trial::new("stranger");
+    let app = trial.app_of("first", &INFO.replace("dev.dot.desktop", "dev.other.app"));
+
+    let output = trial.install(&app);
+
+    assert!(!output.status.success());
+    assert!(!trial.installed().exists());
+    assert!(!trial.launcher().exists());
+}
+
+#[test]
+fn leaves_another_app_named_dot_in_its_place() {
+    let trial = Trial::new("namesake");
+    let app = trial.app("first");
+    let namesake = trial.installed().join("Contents/Info.plist");
+    fs::create_dir_all(namesake.parent().unwrap()).unwrap();
+    let theirs = INFO.replace("dev.dot.desktop", "dev.other.app");
+    fs::write(&namesake, &theirs).unwrap();
+
+    let output = trial.install(&app);
+
+    assert!(!output.status.success());
+    assert_eq!(fs::read_to_string(namesake).unwrap(), theirs);
+    assert!(!trial.launcher().exists());
+}
+
+#[test]
+fn refuses_while_the_installed_dot_runs() {
+    let trial = Trial::new("running");
+    let first = trial.app("first");
+    let second = trial.app("second");
+    assert!(trial.install(&first).status.success());
+    let mut running = Command::new("/bin/sleep")
+        .arg0(trial.installed().join("Contents/MacOS/dot"))
+        .arg("30")
+        .spawn()
+        .unwrap();
+
+    let refused = trial.install(&second);
+    let kept = says(&trial.installed());
+    running.kill().unwrap();
+    running.wait().unwrap();
+    let after = trial.install(&second);
+
+    assert!(!refused.status.success());
+    assert_eq!(kept, "#!/bin/sh\necho first \"$@\"\n");
+    assert!(after.status.success(), "{after:?}");
+    assert_eq!(run(&trial.launcher()), "second my project\n");
 }

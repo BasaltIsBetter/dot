@@ -60,7 +60,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         let Some(opened) = self.sessions.by_key(key) else {
             return;
         };
-        let shown = shown_name(opened, self.status_bar.project(), self.translator);
+        let shown = shown_name(opened, self.translator);
         self.renaming = Some(NameField::of(key, &shown));
     }
 
@@ -74,7 +74,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         let Some(opened) = self.sessions.by_key(field.key) else {
             return;
         };
-        let shown = shown_name(opened, self.status_bar.project(), self.translator);
+        let shown = shown_name(opened, self.translator);
         self.sessions.rename(&field, &shown, now);
     }
 }

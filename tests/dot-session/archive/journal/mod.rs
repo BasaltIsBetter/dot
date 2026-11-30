@@ -4,6 +4,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 
 use dot_api::{Asked, Opening, ReplyEvent};
 
+use super::memory::MEMORY;
 use super::*;
 use crate::archive::shelf::records_of;
 use crate::git::tests::ScratchFolder;
@@ -129,9 +130,7 @@ fn keeps_its_files_for_their_owner_only() {
     let mut journal = journal_in(folder.path());
 
     journal.write(&asked(0, "Salut")).unwrap();
-    journal
-        .keep_memory(&|memory: &mut dyn Write| memory.write_all(b"remembered"))
-        .unwrap();
+    journal.keep_memory(&remembered(b"history", 1)).unwrap();
     drop(journal);
 
     let kept = kept_in(folder.path());
@@ -141,28 +140,51 @@ fn keeps_its_files_for_their_owner_only() {
     assert_eq!(mode(kept.join(MEMORY)), 0o600);
 }
 
+fn remembered(history: &[u8], round: u64) -> Memory<'_> {
+    Memory {
+        state: b"state".to_vec(),
+        history,
+        round,
+    }
+}
+
 #[test]
-fn keeps_the_latest_memory_whole() {
+fn recalls_the_latest_memory() {
     let folder = ScratchFolder::new("journal-memory");
     let mut journal = journal_in(folder.path());
 
-    journal
-        .keep_memory(&|memory: &mut dyn Write| memory.write_all(b"first"))
-        .unwrap();
-    let failed = journal.keep_memory(&|memory: &mut dyn Write| {
-        memory.write_all(b"half")?;
-        Err(io::Error::other("the chat failed"))
-    });
-    let memory = fs::read(kept_in(folder.path()).join(MEMORY)).unwrap();
-    journal
-        .keep_memory(&|memory: &mut dyn Write| memory.write_all(b"second"))
-        .unwrap();
+    journal.keep_memory(&remembered(b"first", 1)).unwrap();
+    journal.keep_memory(&remembered(b"first, then", 1)).unwrap();
+    drop(journal);
 
-    assert_eq!(failed, Err(ArchiveError("the chat failed".to_owned())));
-    assert_eq!(memory, b"first");
     assert_eq!(
-        fs::read(kept_in(folder.path()).join(MEMORY)).unwrap(),
-        b"second"
+        journal_in(folder.path()).recall_memory(),
+        Some(Recalled {
+            state: b"state".to_vec(),
+            history: b"first, then".to_vec(),
+        })
+    );
+}
+
+#[test]
+fn writes_the_memory_whole_again_after_a_write_that_failed() {
+    let folder = ScratchFolder::new("journal-memory-failed");
+    let mut journal = journal_in(folder.path());
+    let history = kept_in(folder.path()).join("history-1");
+    journal.keep_memory(&remembered(b"first", 1)).unwrap();
+    fs::remove_file(&history).unwrap();
+    fs::create_dir(&history).unwrap();
+
+    let failed = journal.keep_memory(&remembered(b"first, then", 1));
+    let before = journal.recall_memory();
+    fs::remove_dir(&history).unwrap();
+    journal.keep_memory(&remembered(b"first, then", 1)).unwrap();
+
+    assert!(failed.is_err());
+    assert_eq!(before, None);
+    assert_eq!(
+        journal.recall_memory().map(|memory| memory.history),
+        Some(b"first, then".to_vec())
     );
 }
 
@@ -192,11 +214,9 @@ fn keeps_nothing_without_a_folder_or_the_claim() {
         Err(Claim::no_folder())
     );
     assert!(unclaimed.write(&asked(0, "a")).is_err());
-    assert!(
-        unclaimed
-            .keep_memory(&|memory: &mut dyn Write| memory.write_all(b"a"))
-            .is_err()
-    );
+    assert!(unclaimed.keep_memory(&remembered(b"a", 1)).is_err());
+    assert_eq!(unclaimed.recall_memory(), None);
+    assert_eq!(without_folder.recall_memory(), None);
     assert!(!kept_in(folder.path()).exists());
 }
 

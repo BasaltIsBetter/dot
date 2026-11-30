@@ -3,7 +3,7 @@ use std::sync::mpsc;
 use dot_api::{AgentEvent, Cancellation, Decision, Detail, ToolEnd};
 
 use super::*;
-use crate::claude_code::listen::channel::read_lines;
+use crate::claude_code::listen::channel::{Kept, read_lines};
 use crate::tool::tests::{Answering, FakeToolbox, Untouched};
 
 const ASKED: &str = r#"{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"},"tool_use_id":"toolu_1"}}"#;
@@ -275,7 +275,7 @@ fn follows_an_agent_from_its_start_to_its_report() {
 fn send_ls_running(sender: &mpsc::Sender<Incoming>) {
     for line in RUN_LS {
         sender
-            .send(Incoming::Line(line.as_bytes().to_vec()))
+            .send(Incoming::Line(Kept::new(line.as_bytes().to_vec())))
             .unwrap();
     }
 }
@@ -284,8 +284,8 @@ fn send_piece(sender: &mpsc::Sender<Incoming>, bytes: &[u8]) {
     sender
         .send(Incoming::Piece {
             connection: 0,
-            command: "ls".to_owned(),
-            bytes: bytes.to_vec(),
+            command: Some("ls".to_owned()),
+            bytes: Kept::new(bytes.to_vec()),
         })
         .unwrap();
 }
@@ -343,7 +343,9 @@ fn shows_a_held_piece_even_while_other_lines_keep_coming() {
         for _ in 0..15 {
             std::thread::sleep(std::time::Duration::from_millis(20));
             sender
-                .send(Incoming::Line(b"not a line of Claude Code".to_vec()))
+                .send(Incoming::Line(Kept::new(
+                    b"not a line of Claude Code".to_vec(),
+                )))
                 .unwrap();
         }
         sender.send(Incoming::Ended(Ok(()))).unwrap();

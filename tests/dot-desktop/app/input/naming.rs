@@ -25,6 +25,7 @@ fn click(app: &mut TestApp, [x, y]: [f32; 2]) {
 
 fn renaming_the_first() -> TestApp {
     let mut app = connected_with_status();
+    app.sessions.active_mut().folder = Some(std::path::PathBuf::from("/Users/me/Dot"));
     settled(&mut app);
     let name = spot(&app, Hit::Name(0));
     click(&mut app, name);

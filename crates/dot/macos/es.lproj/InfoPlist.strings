@@ -1,0 +1,7 @@
+"NSAppleEventsUsageDescription" = "Los comandos que Claude ejecuta por ti en Dot pueden controlar otras apps.";
+"NSDesktopFolderUsageDescription" = "Dot permite a Claude leer y cambiar los proyectos que abres en tu carpeta Escritorio.";
+"NSDocumentsFolderUsageDescription" = "Dot permite a Claude leer y cambiar los proyectos que abres en tu carpeta Documentos.";
+"NSDownloadsFolderUsageDescription" = "Dot permite a Claude leer y cambiar los proyectos que abres en tu carpeta Descargas.";
+"NSLocalNetworkUsageDescription" = "Los comandos que Claude ejecuta por ti en Dot, como un servidor de desarrollo, pueden llegar a los dispositivos de tu red local.";
+"NSNetworkVolumesUsageDescription" = "Dot permite a Claude leer y cambiar los proyectos que abres en un volumen de red.";
+"NSRemovableVolumesUsageDescription" = "Dot permite a Claude leer y cambiar los proyectos que abres en un volumen extraíble.";

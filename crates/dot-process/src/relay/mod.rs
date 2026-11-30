@@ -12,6 +12,7 @@ use self::timing::Timing;
 
 const PIECE: usize = 64 * 1_024;
 const LOOK: Duration = Duration::from_millis(10);
+const QUIET_LOOK: Duration = Duration::from_millis(250);
 const MOST_PIECES_AFTER_THE_END: usize = 16;
 
 /// What decides how the output of a relayed program is passed on.
@@ -81,6 +82,8 @@ pub struct Relayed {
 /// Blocks until the program has ended and everything it wrote is written, not until what it
 /// left running in the background ends: the output such a program still holds open is handed
 /// back in [`Relayed::left_open`], after what came within a hundredth of a second of the end.
+/// While the program prints nothing, it is looked at less and less often, every quarter of a
+/// second at most, and every hundredth of a second again as soon as it prints.
 ///
 /// # Errors
 ///
@@ -166,14 +169,16 @@ fn pass<R: Relay, W: Write>(
     flow: &mut Flow<'_, R, W>,
 ) -> io::Result<Option<ExitStatus>> {
     let mut timing = Timing::starting(pace, Instant::now());
+    let mut look = LOOK;
     loop {
         let due = timing.settle(Instant::now(), flow)?;
-        match output.hear(LOOK.min(due))? {
+        match output.hear(look.min(due))? {
             Heard::Piece(piece) => {
                 flow.take(piece)?;
                 timing.heard(Instant::now());
+                look = LOOK;
             }
-            Heard::Nothing => {}
+            Heard::Nothing => look = quieter(look),
             Heard::Closed => {
                 flow.end()?;
                 return Ok(None);
@@ -185,6 +190,10 @@ fn pass<R: Relay, W: Write>(
             return Ok((!closed).then_some(status));
         }
     }
+}
+
+fn quieter(look: Duration) -> Duration {
+    (look * 2).min(QUIET_LOOK)
 }
 
 fn drain<R: Relay, W: Write>(output: &mut Output, flow: &mut Flow<'_, R, W>) -> io::Result<bool> {

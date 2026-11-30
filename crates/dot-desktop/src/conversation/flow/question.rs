@@ -5,7 +5,7 @@ use dot_api::{Permission, Text, Translator};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
 use crate::conversation::flow::reply::revealed;
-use crate::conversation::stage::rows_in_sight;
+use crate::conversation::stage::{rows_in_sight, within_columns};
 use crate::reply::Answer;
 use dot_transcript::TextWidth;
 use dot_transcript::truncated;
@@ -46,7 +46,7 @@ impl Question {
         ]
         .map(|key| translator.translate(key).into_owned())
         .join(KEY_GAP);
-        let subject = revealed(action.subject());
+        let subject = revealed(&action.subject());
         Self {
             wording: translator.translate(action.text()).into_owned(),
             subject_rows: wrap(&subject, width.columns()),
@@ -118,7 +118,10 @@ impl Question {
         match self.subject_rows.get(row - 1) {
             Some(range) => Line::new(
                 TEXT_INDENT,
-                vec![Span::new(&self.subject[range.clone()], SUBJECT_INK)],
+                vec![Span::new(
+                    within_columns(&self.subject[range.clone()], columns),
+                    SUBJECT_INK,
+                )],
             ),
             None => Line::new(
                 TEXT_INDENT,

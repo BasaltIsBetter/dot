@@ -14,12 +14,25 @@ fn text(prompt: &str) -> Prompt {
 }
 
 fn body(model: &str, effort: Effort, system: &str, history: &[u8]) -> serde_json::Result<Vec<u8>> {
-    let head = head(model, effort, system, None)?;
+    let head = head(model, effort, system, (None, true))?;
     Ok([head.as_slice(), history, MESSAGES_END].concat())
 }
 
 fn parsed(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()
+}
+
+fn every_tool() -> Value {
+    serde_json::from_str(&format!("[{LOCAL_TOOLS},{WEB_TOOLS}]")).unwrap()
+}
+
+fn names(tools: &Value) -> Vec<&str> {
+    tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect()
 }
 
 fn history_of(bytes: &[u8]) -> Value {
@@ -34,7 +47,7 @@ fn asks_for_a_streamed_reply_with_summarized_thinking() {
     assert_eq!(body["max_tokens"], 64_000);
     assert_eq!(body["stream"], true);
     assert_eq!(body["system"], SYSTEM);
-    assert_eq!(body["tools"], serde_json::from_str::<Value>(TOOLS).unwrap());
+    assert_eq!(body["tools"], every_tool());
     assert_eq!(
         body["thinking"],
         json!({"type": "adaptive", "display": "summarized",
@@ -44,6 +57,59 @@ fn asks_for_a_streamed_reply_with_summarized_thinking() {
     assert_eq!(body["cache_control"], json!({"type": "ephemeral"}));
     assert_eq!(body["fallbacks"], "default");
     assert_eq!(body["messages"], json!([]));
+}
+
+#[test]
+fn leaves_out_the_web_tools_when_asked_and_keeps_another_tool_last() {
+    let without = parsed(
+        &[
+            head(
+                "claude-opus-5-5",
+                Effort::High,
+                SYSTEM,
+                (Some(r#"{"name":"extra"}"#), false),
+            )
+            .unwrap(),
+            b"]}".to_vec(),
+        ]
+        .concat(),
+    );
+    let with = parsed(
+        &[
+            head(
+                "claude-opus-5-5",
+                Effort::High,
+                SYSTEM,
+                (Some(r#"{"name":"extra"}"#), true),
+            )
+            .unwrap(),
+            b"]}".to_vec(),
+        ]
+        .concat(),
+    );
+
+    assert_eq!(
+        names(&without["tools"]),
+        [
+            "bash",
+            "str_replace_based_edit_tool",
+            "find_files",
+            "search_text",
+            "extra"
+        ]
+    );
+    assert_eq!(
+        names(&with["tools"]),
+        [
+            "bash",
+            "str_replace_based_edit_tool",
+            "find_files",
+            "search_text",
+            "web_search",
+            "web_fetch",
+            "extra"
+        ]
+    );
 }
 
 #[test]

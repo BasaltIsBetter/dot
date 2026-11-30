@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
-use std::io::{self, Write};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use dot_api::{Hue, Journal, KeptSession, Record};
+use dot_api::{Hue, Journal, KeptSession, Memory, Recalled, Record};
 
 use super::*;
 
@@ -18,6 +17,7 @@ pub(crate) struct Shelved {
     pub(crate) memories: BTreeMap<KeptId, Vec<u8>>,
     pub(crate) flushes: u32,
     pub(crate) refuses: bool,
+    pub(crate) panics: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -53,6 +53,8 @@ impl Archive for MemoryArchive {
     type Journal = MemoryJournal;
 
     fn restore(&self, alive: &[KeptId]) -> Shelf {
+        let panics = self.shelved().panics;
+        assert!(!panics, "the restore panics");
         let mut shelved = self.shelved();
         shelved.alive = Some(alive.to_vec());
         shelved.shelf.clone()
@@ -94,18 +96,21 @@ impl Journal for MemoryJournal {
         Ok(())
     }
 
-    fn keep_memory(
-        &mut self,
-        chat: &dyn Fn(&mut dyn Write) -> io::Result<()>,
-    ) -> Result<(), ArchiveError> {
-        let mut memory = Vec::new();
-        chat(&mut memory)?;
+    fn keep_memory(&mut self, memory: &Memory<'_>) -> Result<(), ArchiveError> {
         self.shelved
             .lock()
             .unwrap()
             .memories
-            .insert(self.id, memory);
+            .insert(self.id, memory.state.clone());
         Ok(())
+    }
+
+    fn recall_memory(&mut self) -> Option<Recalled> {
+        let state = self.shelved.lock().unwrap().memories.get(&self.id)?.clone();
+        Some(Recalled {
+            state,
+            history: Vec::new(),
+        })
     }
 }
 
@@ -185,7 +190,13 @@ fn arranges_nothing_before_the_restore_has_landed() {
     assert!(!keeping.has_restored());
     keeping.restored();
     keeping.arrange(arrangement(&[2]));
-    assert_eq!(wait_for(&received), KeptNews::Kept);
+    assert_eq!(
+        wait_for(&received),
+        KeptNews::Arranged(Outcome {
+            generation: 1,
+            kept: true
+        })
+    );
 
     assert_eq!(archive.shelved().arranged, [arrangement(&[2])]);
     assert_eq!(keeping.last_arrangement(), Some(&arrangement(&[2])));
@@ -201,7 +212,13 @@ fn saves_no_prompt_before_the_kept_ones_are_loaded_nor_twice_the_same() {
     keeping.keep_prompts(&typed, 1);
     keeping.loaded();
     keeping.keep_prompts(&typed, 1);
-    assert_eq!(wait_for(&received), KeptNews::Kept);
+    assert_eq!(
+        wait_for(&received),
+        KeptNews::Saved(Outcome {
+            generation: 1,
+            kept: true
+        })
+    );
     keeping.keep_prompts(&typed, 1);
     drop(keeping);
 
@@ -213,23 +230,127 @@ fn an_older_write_never_lands_after_a_newer_one() {
     let done = Mutex::new(0);
     let mut written = Vec::new();
 
-    unless_outdated(&done, 2, || {
-        written.push(2);
-        Ok(())
-    });
-    unless_outdated(&done, 1, || {
-        written.push(1);
-        Ok(())
-    });
-    unless_outdated(&done, 3, || {
-        Err(ArchiveError("the disk is full".to_owned()))
-    });
-    unless_outdated(&done, 3, || {
-        written.push(3);
-        Ok(())
-    });
+    let kept = [
+        unless_outdated(&done, 2, || {
+            written.push(2);
+            Ok(())
+        }),
+        unless_outdated(&done, 1, || {
+            written.push(1);
+            Ok(())
+        }),
+        unless_outdated(&done, 3, || {
+            Err(ArchiveError("the disk is full".to_owned()))
+        }),
+        unless_outdated(&done, 3, || {
+            written.push(3);
+            Ok(())
+        }),
+    ];
 
     assert_eq!(written, [2, 3]);
+    assert_eq!(kept, [true, true, false, true]);
+}
+
+#[test]
+fn a_restore_that_panics_is_told_apart_from_an_empty_shelf() {
+    let archive = MemoryArchive::default();
+    archive.shelved().panics = true;
+    let (mut keeping, received) = keeping(archive, MemoryPrompts::default());
+
+    keeping.start(Vec::new());
+    let mut news = [wait_for(&received), wait_for(&received)];
+    news.sort_by_key(|news| matches!(news, KeptNews::Prompts(_)));
+
+    assert_eq!(news, [KeptNews::Unrestored, KeptNews::Prompts(Vec::new())]);
+}
+
+#[test]
+fn an_arrangement_that_could_not_be_written_is_written_again_after_a_pause() {
+    let archive = MemoryArchive::default();
+    archive.shelved().refuses = true;
+    let (mut keeping, received) = keeping(archive.clone(), MemoryPrompts::default());
+    let now = Instant::now();
+    keeping.restored();
+
+    keeping.arrange(arrangement(&[1]));
+    let KeptNews::Arranged(outcome) = wait_for(&received) else {
+        panic!("not the news of an arrangement");
+    };
+    keeping.arranged(outcome, now);
+
+    assert!(!outcome.kept);
+    assert_eq!(keeping.last_arrangement(), None);
+    assert!(!keeping.may_write(now));
+    assert!(!keeping.may_write(now + RETRY / 2));
+    assert!(keeping.may_write(now + RETRY));
+    keeping.write_at_once();
+    assert!(keeping.may_write(now));
+}
+
+#[test]
+fn a_failure_already_overtaken_by_a_newer_write_changes_nothing() {
+    let (mut keeping, _received) = keeping(MemoryArchive::default(), MemoryPrompts::default());
+    let now = Instant::now();
+    keeping.restored();
+    keeping.arrange(arrangement(&[1]));
+    keeping.arrange(arrangement(&[2]));
+
+    keeping.arranged(
+        Outcome {
+            generation: 1,
+            kept: false,
+        },
+        now,
+    );
+    keeping.arranged(
+        Outcome {
+            generation: 2,
+            kept: true,
+        },
+        now,
+    );
+
+    assert_eq!(keeping.last_arrangement(), Some(&arrangement(&[2])));
+    assert!(keeping.may_write(now));
+}
+
+#[test]
+fn prompts_that_could_not_be_saved_are_saved_again_with_no_new_one() {
+    let prompts = MemoryPrompts::default();
+    let (mut keeping, received) = keeping(MemoryArchive::default(), prompts.clone());
+    let now = Instant::now();
+    let typed = vec!["fix it".to_owned()];
+    keeping.loaded();
+    keeping.keep_prompts(&typed, 1);
+    let KeptNews::Saved(saved) = wait_for(&received) else {
+        panic!("not the news of a save");
+    };
+
+    keeping.saved(
+        Outcome {
+            kept: false,
+            ..saved
+        },
+        now,
+    );
+    keeping.keep_prompts(&typed, 1);
+    keeping.finish();
+
+    assert!(!keeping.may_write(now));
+    assert_eq!(*prompts.saved.lock().unwrap(), [typed.clone(), typed]);
+}
+
+#[test]
+fn finishing_waits_for_every_write() {
+    let archive = MemoryArchive::default();
+    let (mut keeping, _received) = keeping(archive.clone(), MemoryPrompts::default());
+    keeping.restored();
+    keeping.arrange(arrangement(&[3]));
+
+    keeping.finish();
+
+    assert_eq!(archive.shelved().arranged, [arrangement(&[3])]);
 }
 
 #[test]
@@ -237,4 +358,24 @@ fn numbers_each_write_after_the_one_before() {
     let mut written = Written::default();
 
     assert_eq!([written.next(), written.next(), written.next()], [1, 2, 3]);
+}
+
+#[test]
+fn prompts_saved_well_are_neither_saved_again_nor_retried() {
+    let prompts = MemoryPrompts::default();
+    let (mut keeping, received) = keeping(MemoryArchive::default(), prompts.clone());
+    let now = Instant::now();
+    let typed = vec!["fix it".to_owned()];
+    keeping.loaded();
+    keeping.keep_prompts(&typed, 1);
+    let KeptNews::Saved(saved) = wait_for(&received) else {
+        panic!("not the news of a save");
+    };
+
+    keeping.saved(saved, now);
+    keeping.keep_prompts(&typed, 1);
+    keeping.finish();
+
+    assert!(keeping.may_write(now));
+    assert_eq!(*prompts.saved.lock().unwrap(), [typed]);
 }

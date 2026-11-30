@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use dot_api::{AccessToken, Cancellation, ConnectError, ConnectFailure};
+use zeroize::Zeroizing;
 
 use crate::connector::AnthropicAccount;
 use crate::program::{Program, locate};
@@ -44,6 +45,7 @@ impl AnthropicAccount for AntCli {
                 cancellation,
             )
             .map_err(account_failed)?;
+        let printed = Zeroizing::new(printed);
         AccessToken::parse(&printed).map_err(account_failed)
     }
 

@@ -158,3 +158,21 @@ fn writes_what_is_logged_into_the_file() {
     assert!(!written.contains('\u{1b}'), "no colour codes: {written}");
     fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn keeps_the_log_for_its_owner_only_even_one_written_before() {
+    let folder = scratch("private");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join(LOG_FILE), "older\n").unwrap();
+    fs::set_permissions(folder.join(LOG_FILE), Permissions::from_mode(0o644)).unwrap();
+    let fresh = folder.join("fresh");
+
+    drop(Log::open(&folder).unwrap());
+    drop(Log::open(&fresh).unwrap());
+
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&folder.join(LOG_FILE)), PRIVATE_FILE);
+    assert_eq!(mode(&fresh), PRIVATE_FOLDER);
+    assert_eq!(mode(&fresh.join(LOG_FILE)), PRIVATE_FILE);
+    fs::remove_dir_all(folder).unwrap();
+}

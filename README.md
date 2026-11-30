@@ -19,9 +19,9 @@ Download the latest version from the [releases](https://github.com/BasaltIsBette
   Applications. These pre-releases are not signed by Apple yet: the first time, allow it in System
   Settings › Privacy & Security › “Open Anyway”, or run
   `xattr -dr com.apple.quarantine /Applications/Dot.app`.
-- **Linux (x86_64 or arm64, glibc 2.35 or newer)**: unpack the archive of your processor, then run
-  its `install.sh`. Dot goes to `~/.local/share/dot-app`, the `dot` command to `~/.local/bin`,
-  with an entry in the application launcher.
+- **Linux (x86_64 or arm64, glibc 2.35 or newer, OpenSSL 3 with `libssl.so.3`)**: unpack the
+  archive of your processor, then run its `install.sh`. Dot goes to `~/.local/share/dot-app`, the
+  `dot` command to `~/.local/bin`, with an entry in the application launcher.
 
 From source, `./crates/dot/macos/install.sh` builds the app and installs it in `~/Applications`,
 with `dot` in `~/.local/bin`.
@@ -54,14 +54,14 @@ Linux (1 MiB at most, the previous one kept in `dot.log.1`); it never holds a ke
 ## Agents in containers
 
 Agents can live in Docker (or Podman) containers and be called on demand, from a terminal or by
-Claude in Dot (`@reviewer look at this file`): each agent keeps its container per project, woken
-when needed, and its memory in a volume of its own.
+Claude in Dot (`@reviewer look at this file`): each agent has a container and a home of its own
+per project, woken by a call and asleep again a minute after the last one.
 
 ```bash
 cargo build --release -p dot-container           # the command: target/release/dot-agents
 dot-agents new reviewer                          # describes an agent, to edit afterwards
 dot-agents build                                 # builds the image, with Claude Code inside
-dot-agents --folder ~/my-project login reviewer  # connects the agent to Claude, once
+dot-agents --folder ~/my-project login reviewer  # connects the agent to Claude, once per project
 dot-agents --folder ~/my-project call reviewer "Review the last commit"
 dot-agents list                                  # the agents and their containers
 dot-agents --folder ~/my-project stop reviewer   # puts the agent to sleep
@@ -79,14 +79,16 @@ Support/Dot/agents/` on Mac), never in a project: opening an unknown repository 
 | `minutes` | the longest a call may last | 30 |
 | `model`, `instructions` | model and instructions of Claude Code in the container | none |
 | `command` | program that answers instead of Claude Code (request on its input, answer on its output) | Claude Code |
-| `image` | the container's image; it must provide `sh`, `tr`, `grep` and a `/home/agent` everyone can write to | `dot-agent:latest` |
+| `image` | the container's image; it must provide `sh`, `tr`, `grep`, `sleep` and a `/home/agent` everyone can write to; nothing else of it can be written | `dot-agent:latest` |
 | `env` | names of the variables passed on to the agent | none |
 
 The container has no privilege (`--cap-drop ALL`, `no-new-privileges`), runs as the user and sees
-only the project, at the same path as on the machine; the whole home folder and the root of the
-disk are refused. Inside, Claude Code asks for no permission: the container bounds the agent. An
-agent in `write` can therefore change anything in the project, `.git/hooks` included. Claude can
-call the agents in Dot when `dot-agents` sits beside `dot` and the connection goes through Claude
+only the project, at the same path as on the machine; the whole home folder, the root of the disk
+and a folder holding the agents' descriptions are refused. Inside, Claude Code asks for no
+permission: the container bounds the agent. An agent in `write` can change the project, but `.git`,
+`.claude`, `.cargo`, `.vscode` and `.envrc` at its top stay read-only when they exist (so it cannot
+commit); it can still create them when missing, and change the project's code, which runs later on
+the machine. Claude can call the agents in Dot when `dot-agents` sits beside `dot` and the connection goes through Claude
 Code; not yet with an API key.
 
 ## Check

@@ -72,6 +72,79 @@ fn leaves_whole_what_is_short_or_is_not_text() {
 }
 
 #[test]
+fn cuts_by_whole_lines_a_long_output_that_is_not_text() {
+    let folder = folder("not-text");
+    let mut relayed = Shortening::of(
+        "cat legacy.txt".to_owned(),
+        ShapeCompactor::default(),
+        kept_in(&folder),
+    );
+    let mut output = numbered(1..=600);
+    output.extend_from_slice(b"caf\xe9 in latin-1\n");
+
+    let shorter = relayed.whole(&output).unwrap();
+
+    let kept = folder.join("40000-42");
+    let note = format!("[cut: the whole output is in {}]\n", kept.display());
+    assert!(shorter.starts_with(&numbered(1..=166)));
+    assert!(shorter.ends_with(&[b"caf\xe9 in latin-1\n".to_vec(), note.into_bytes()].concat()));
+    assert!(String::from_utf8_lossy(&shorter).contains(" lines cut]\n"));
+    assert_eq!(std::fs::read(&kept).unwrap(), output);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn leaves_whole_a_long_output_that_is_not_text_when_nothing_is_ever_cut() {
+    let never = ShapeCompactor::new(dot_api::OutputCompaction {
+        contents_cut: dot_api::CutLevel::Never,
+        ..dot_api::OutputCompaction::FULL
+    });
+    let mut relayed = Shortening::of(
+        "cat legacy.txt".to_owned(),
+        never,
+        kept_in(&folder("never")),
+    );
+    let mut output = numbered(1..=600);
+    output.push(0xff);
+
+    assert_eq!(relayed.whole(&output), None);
+}
+
+#[test]
+fn says_at_the_end_what_lines_redrawn_in_place_drew_over() {
+    let mut relayed = shortening("python3 train.py");
+
+    assert_eq!(relayed.piece(b"10%\r20%\r"), b"");
+    assert_eq!(relayed.piece(b"30%\rdone\n50%\r60%"), b"done\n");
+    assert_eq!(relayed.rest(), b"60%");
+    assert_eq!(
+        relayed.last(),
+        b"\n[+12 chars drawn over by carriage returns]\n"
+    );
+}
+
+#[test]
+fn starts_its_last_note_on_a_line_of_its_own() {
+    let mut redrawn = shortening("python3 train.py");
+    let mut counted = shortening("cargo build");
+
+    assert_eq!(redrawn.piece(b"10%\r20%\r"), b"");
+    assert_eq!(
+        counted.piece(b"a\rb\n   Compiling a v1\n   Compiling b v1\n   Compiling c v1\n"),
+        b"b\n"
+    );
+
+    assert_eq!(
+        redrawn.last(),
+        b"20%\r\n[+3 chars drawn over by carriage returns]\n"
+    );
+    assert_eq!(
+        counted.last(),
+        b"[+3 lines: build progress]\n[+1 chars drawn over by carriage returns]\n"
+    );
+}
+
+#[test]
 fn passes_on_as_it_is_what_no_rule_knows() {
     let mut relayed = shortening("ls -la");
 
@@ -546,8 +619,8 @@ fn never_glues_a_note_to_a_line_it_has_not_finished() {
     let last = String::from_utf8(relayed.last()).unwrap();
 
     assert!(at_the_long_line.starts_with("[+175 lines cut]\nline 0239 "));
-    assert!(at_the_long_line.ends_with(&format!("line 0300 of the output\n{endless}")));
-    assert_eq!(at_the_pause, b"");
+    assert!(at_the_long_line.ends_with(&format!("line 0300 of the output\n{}", &endless[..400])));
+    assert_eq!(at_the_pause, b"[+69600 chars]");
     assert_eq!(
         last,
         format!(
@@ -572,7 +645,7 @@ fn names_the_file_so_far_once_a_line_it_began_has_ended() {
     let its_end = relayed.piece(b"y\n");
     let at_the_pause = String::from_utf8(relayed.rest()).unwrap();
 
-    assert_eq!(its_end, b"y\n");
+    assert_eq!(its_end, b"[+69601 chars]\n");
     assert_eq!(
         at_the_pause,
         format!(

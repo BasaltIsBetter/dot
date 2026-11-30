@@ -118,11 +118,54 @@ fn reads_an_ending_with_missing_parts_as_a_reply_that_spent_nothing() {
 }
 
 #[test]
+fn reads_a_failure_under_a_text_it_no_longer_knows_as_a_reply_that_failed() {
+    for text in [r#""no-such-text""#, "7", "null", r#"{"id":"x"}"#] {
+        let written = format!(
+            r#"{{"ended":{{"spent":{{"cost":250}},"failure":{{"text":{text},"cause":"gone"}}}}}}"#
+        );
+
+        let Happened::Ended(ending) = from_str::<Happened<'_>>(&written).expect(&written) else {
+            panic!("not an ending: {written}");
+        };
+
+        assert_eq!(
+            ending.failure,
+            Some(Failure {
+                text: Text::ReplyFailed,
+                cause: Some("gone".to_owned()),
+            }),
+            "{written}"
+        );
+        assert_eq!(
+            ending.spent.cost,
+            Cost::from_micro_dollars(250),
+            "{written}"
+        );
+    }
+}
+
+#[test]
+fn reads_a_failure_text_it_knows_as_written() {
+    let read = from_str::<Happened<'_>>(r#"{"ended":{"failure":{"text":"reply-stopped"}}}"#)
+        .expect("a known text");
+
+    assert_eq!(
+        read,
+        Happened::Ended(Ending {
+            failure: Some(Failure {
+                text: Text::ReplyStopped,
+                cause: None,
+            }),
+            ..Ending::default()
+        })
+    );
+}
+
+#[test]
 fn refuses_what_it_does_not_know() {
     for written in [
         r#"{"sung":{}}"#,
         r#"{"asked":{"text":"a","opening":"shouted"}}"#,
-        r#"{"ended":{"failure":{"text":"no-such-text"}}}"#,
         r#""asked""#,
     ] {
         assert!(from_str::<Happened<'_>>(written).is_err(), "{written}");

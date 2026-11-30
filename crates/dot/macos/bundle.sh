@@ -41,15 +41,21 @@ for notice in "${NOTICES[@]}"; do
   cp "$workspace/$notice" "$app/Contents/Resources/"
 done
 cp "$macos_dir/Dot.icns" "$app/Contents/Resources/Dot.icns"
+for language in "$macos_dir"/*.lproj; do
+  mkdir -p "$app/Contents/Resources/${language##*/}"
+  plutil -convert binary1 -o "$app/Contents/Resources/${language##*/}/InfoPlist.strings" \
+    "$language/InfoPlist.strings"
+done
 
 identity="$SIGNING_IDENTITY"
 if ! security find-identity -p codesigning | grep -q "\"$SIGNING_IDENTITY\""; then
   echo "warning: no \"$SIGNING_IDENTITY\" certificate, signing ad hoc: macOS will ask again for keychain access after every build" >&2
   identity="-"
 fi
-for signed in "$app/Contents/MacOS/$SHELL_STAND_IN" "$app/Contents/MacOS/$AGENTS" "$app"; do
+for signed in "$app/Contents/MacOS/$SHELL_STAND_IN" "$app/Contents/MacOS/$AGENTS"; do
   codesign --force --options runtime --sign "$identity" "$signed"
 done
+codesign --force --options runtime --entitlements "$macos_dir/Dot.entitlements" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 
 echo "$app"

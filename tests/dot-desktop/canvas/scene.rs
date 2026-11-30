@@ -246,3 +246,71 @@ fn draws_no_line_past_the_bottom_of_the_window() {
 
     assert_eq!(shown, ["in the window"]);
 }
+
+fn written(text: &str) -> Scene {
+    Scene {
+        lines: vec![line(0, text)],
+        strip: Some(Strip {
+            text: line(4, "Opus 5.5"),
+            ..Strip::default()
+        }),
+        panes: vec![Pane {
+            left: 10.0,
+            size: TextSize::Small,
+            top: 0.0,
+            bottom: 100.0,
+            lines: vec![placed_at(20.0, "pane")],
+        }],
+        layout: layout(),
+        ..Scene::default()
+    }
+}
+
+#[test]
+fn has_the_same_text_when_only_its_shapes_change() {
+    let before = written("hello");
+    let mut moved = written("hello");
+    moved.marks.push(Rectangle {
+        left: 1.0,
+        top: 2.0,
+        width: 3.0,
+        height: 4.0,
+        color: Paint::ink(Ink::Full),
+    });
+    moved.veils.push(Rectangle {
+        left: 0.0,
+        top: 0.0,
+        width: 10.0,
+        height: 10.0,
+        color: Paint::ink(Ink::Full),
+    });
+    moved.animating = true;
+
+    assert!(before.has_the_text_of(&moved));
+}
+
+#[test]
+fn has_other_text_when_a_line_a_pane_the_strip_the_palette_or_the_layout_changes() {
+    let before = written("hello");
+    let mut changes: Vec<Scene> = Vec::new();
+    changes.push(written("hello!"));
+    let mut pane = written("hello");
+    pane.panes[0].lines[0].top = 21.0;
+    changes.push(pane);
+    let mut strip = written("hello");
+    strip.strip.as_mut().unwrap().text = line(4, "Opus 5");
+    changes.push(strip);
+    let mut palette = written("hello");
+    palette.palette.live = [1, 2, 3];
+    changes.push(palette);
+    let mut laid_out = written("hello");
+    laid_out.layout = Layout::zoomed(PhysicalSize::new(1000, 700), 2.0);
+    changes.push(laid_out);
+    let mut gone = written("hello");
+    gone.strip = None;
+    changes.push(gone);
+
+    for (index, changed) in changes.iter().enumerate() {
+        assert!(!before.has_the_text_of(changed), "change {index}");
+    }
+}

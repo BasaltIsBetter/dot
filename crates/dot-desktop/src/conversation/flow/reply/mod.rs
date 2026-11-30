@@ -79,6 +79,7 @@ impl Conversation {
         written: Option<u64>,
         now: Instant,
     ) -> Option<Prompt> {
+        self.instrument.end(written, now);
         if self.hold_the_end(notice, written) || self.wait_for_the_end(notice, written, now) {
             return None;
         }

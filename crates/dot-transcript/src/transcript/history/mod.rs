@@ -153,7 +153,7 @@ impl Transcript {
     fn push(&mut self, entry: Entry, now: Instant) {
         self.settle_cold(now);
         let position = self.entries.len();
-        if entry.last_arrival().is_some() {
+        if entry.last_arrival().is_some() && entry.cools() {
             self.last_arrival = Some(now);
         }
         self.entries.push(entry);

@@ -5,6 +5,7 @@ use winit::dpi::PhysicalPosition;
 use winit::keyboard::{ModifiersState, NamedKey};
 
 use super::*;
+use crate::app::tests::IdTranslator;
 use crate::app::tests::{
     RETINA, RETINA_SIZE, RecordingCanvas, TestApp, act, app_with, canvas_of, chatting,
     connected_with_status, deliver, flow_texts, named, settled, shown_row, signing_in, typed,
@@ -174,7 +175,7 @@ fn the_wheel_over_a_long_column_of_sessions_scrolls_it_and_not_the_transcript() 
     for _ in 0..29 {
         app.open_session();
     }
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
     let sessions = over_the_sessions(&app);
     act(&mut app, WindowAction::Point(sessions));
     settled(&mut app);
@@ -199,7 +200,7 @@ fn brings_the_session_shown_into_the_column_when_it_changes() {
     settled(&mut app);
     let at_the_end = app.sessions.rail_offset();
 
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
     settled(&mut app);
 
     assert!(at_the_end > 0.0);

@@ -184,7 +184,7 @@ fn ignores_a_key_it_does_not_know() {
 }
 
 #[test]
-fn anything_but_a_json_object_gives_the_defaults() {
+fn anything_but_a_json_object_gives_the_defaults_asking_first() {
     for written in [
         &b""[..],
         b"not json",
@@ -192,8 +192,47 @@ fn anything_but_a_json_object_gives_the_defaults() {
         b"\"low\"",
         b"{\"model\":",
     ] {
-        assert_eq!(read(written, &defaults()), defaults());
+        assert_eq!(read(written, &defaults()), cautious(&defaults()));
     }
+    assert_eq!(cautious(&defaults()).permissions, PermissionMode::Ask);
+    assert_eq!(
+        cautious(&defaults()),
+        Settings {
+            permissions: PermissionMode::Ask,
+            ..defaults()
+        }
+    );
+}
+
+#[test]
+fn unknown_actions_make_claude_ask_first_and_the_rest_is_kept() {
+    for written in [
+        &br#"{"actions":"always","effort":"low"}"#[..],
+        br#"{"actions":"Bypass","effort":"low"}"#,
+        br#"{"actions":7,"effort":"low"}"#,
+        br#"{"actions":null,"effort":"low"}"#,
+    ] {
+        let read = read(written, &defaults());
+
+        assert_eq!(read.permissions, PermissionMode::Ask);
+        assert_eq!(read.tuning.effort, Effort::Low);
+    }
+}
+
+#[test]
+fn known_or_missing_actions_are_read_as_written() {
+    assert_eq!(
+        read(br#"{"actions":"bypass"}"#, &defaults()).permissions,
+        PermissionMode::Bypass
+    );
+    assert_eq!(
+        read(br#"{"actions":"ask"}"#, &defaults()).permissions,
+        PermissionMode::Ask
+    );
+    assert_eq!(
+        read(br#"{"effort":"low"}"#, &defaults()).permissions,
+        PermissionMode::Bypass
+    );
 }
 
 #[test]

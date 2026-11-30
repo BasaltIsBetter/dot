@@ -37,7 +37,7 @@ pub use crate::line::{Line, line_count, open_without_waiting, read_line};
 pub use crate::live::{LIVE_OUTPUT_VARIABLE, LiveOutput, LiveOutputs, LivePiece, Watched};
 pub use crate::login_path::LoginPath;
 pub use crate::relay::{Errors, Pace, Relay, Relayed, relay};
-pub use crate::wait::{Waited, wait};
+pub use crate::wait::{Polling, Waited, wait, wait_paced};
 
 #[cfg(test)]
 #[path = "../../../tests/memory_ceiling.rs"]

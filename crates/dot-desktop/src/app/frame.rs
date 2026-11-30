@@ -11,6 +11,7 @@ use crate::status_bar::{Activity, StatusBar};
 use dot_transcript::{Ink, OPAQUE, opacity, to_f32};
 
 const PACING_STEP: Duration = Duration::from_millis(100);
+const UNSEEN_PIECE: Duration = Duration::from_millis(100);
 
 impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn compose(&mut self, now: Instant) {
@@ -19,7 +20,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         let reticle = self.reticle(&layout, now);
         let (mut scene, caret) = match self.screen {
             Screen::SignIn => {
-                self.wake_at = None;
+                self.wake_at = self.pacing_wake(now);
                 let lines = self.sign_in.lines(self.translator);
                 let scene = Scene {
                     lines,
@@ -49,10 +50,9 @@ impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn rail(&self, layout: &Layout, now: Instant) -> Option<Rail> {
         let stage = Stage::of(layout);
         let look = CardLook {
-            project: self.status_bar.project(),
             renaming: self.renaming.as_ref(),
         };
-        let cards = self.sessions.cards(&look, now, self.translator);
+        let cards = self.sessions.cards(look, now, self.translator);
         let hover = self
             .window
             .cursor
@@ -71,10 +71,22 @@ impl<P: Parts> DesktopApp<'_, P> {
         self.sessions.are_pacing().then_some(now + PACING_STEP)
     }
 
-    fn flow_replies(&mut self, now: Instant) {
+    pub(super) fn wake_for_an_unseen_piece(&mut self, now: Instant) {
+        let soon = now + UNSEEN_PIECE;
+        self.wake_at = Some(self.wake_at.map_or(soon, |at| at.min(soon)));
+    }
+
+    pub(super) fn flow_replies(&mut self, now: Instant) {
         let translator = self.translator;
+        let unseen = self.window.hidden;
         for (active, opened) in self.sessions.each_mut() {
-            let Some(ended) = opened.conversation.flow(now, translator) else {
+            let conversation = &mut opened.conversation;
+            let ended = if unseen {
+                conversation.flow_at_once(now, translator)
+            } else {
+                conversation.flow(now, translator)
+            };
+            let Some(ended) = ended else {
                 continue;
             };
             if let Some(prompt) = ended.next {

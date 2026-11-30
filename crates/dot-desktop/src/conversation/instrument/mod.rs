@@ -117,7 +117,7 @@ impl Instrument {
         let flashing = self
             .meter
             .as_ref()
-            .is_some_and(|meter| meter.is_live() && meter.measures(now).spark.is_flashing());
+            .is_some_and(|meter| meter.is_flashing(now));
         within(self.appeared, APPEARING)
             || within(self.switched, SWITCHING)
             || within(self.cooled_from, COOLING.duration())

@@ -2,6 +2,7 @@ use dot_api::{ConnectError, ConnectFailure};
 use security_framework::passwords::{
     delete_generic_password, get_generic_password, set_generic_password,
 };
+use zeroize::Zeroizing;
 
 use crate::connector::Remembered;
 use crate::store::KeyStore;
@@ -26,7 +27,7 @@ impl Default for KeychainStore {
 impl KeyStore for KeychainStore {
     fn load(&self) -> Result<Option<Remembered>, ConnectError> {
         match get_generic_password(self.service, self.account) {
-            Ok(stored) => Ok(decode(&stored)),
+            Ok(stored) => Ok(decode(&Zeroizing::new(stored))),
             Err(error) if error.code() == ITEM_NOT_FOUND => Ok(None),
             Err(error) => Err(ConnectError::caused_by(
                 ConnectFailure::StorageFailed,

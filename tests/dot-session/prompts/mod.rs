@@ -50,11 +50,36 @@ fn reads_nothing_that_is_not_its_own() {
     for written in [
         r#"{"format":2,"prompts":["a"]}"#,
         r#"{"prompts":["a"]}"#,
+        r#"{"format":1}"#,
         "not json",
     ] {
         folder.write(FILE_NAME, written);
         assert_eq!(history.load(), Vec::<String>::new(), "{written}");
+        assert_eq!(
+            fs::read_to_string(folder.path().join("prompts.json.unreadable")).unwrap(),
+            written
+        );
+        assert!(!folder.path().join(FILE_NAME).exists());
     }
+}
+
+#[test]
+fn an_unreadable_file_is_set_aside_not_written_over() {
+    let folder = ScratchFolder::new("prompts-aside");
+    folder.write(FILE_NAME, r#"{"format":2,"prompts":["older"]}"#);
+    let history = FilePromptHistory::new(Some(folder.path().to_path_buf()));
+
+    assert_eq!(history.load(), Vec::<String>::new());
+    history.save(&prompts(&["new"])).unwrap();
+
+    assert_eq!(
+        FilePromptHistory::new(Some(folder.path().to_path_buf())).load(),
+        prompts(&["new"])
+    );
+    assert_eq!(
+        fs::read_to_string(folder.path().join("prompts.json.unreadable")).unwrap(),
+        r#"{"format":2,"prompts":["older"]}"#
+    );
 }
 
 #[test]
@@ -81,6 +106,7 @@ fn reads_nothing_of_a_file_too_large() {
         FilePromptHistory::new(Some(folder.path().to_path_buf())).load(),
         Vec::<String>::new()
     );
+    assert!(folder.path().join("prompts.json.unreadable").exists());
 }
 
 #[test]

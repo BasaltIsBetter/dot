@@ -17,13 +17,16 @@ const LOOK: Duration = Duration::from_millis(100);
 const FORGET_ENDED_EVERY: Duration = Duration::from_secs(1);
 const READ_CHUNK: usize = 16 * 1_024;
 const MOST_CONNECTIONS: usize = 16;
+const MOST_NAME_READS: usize = 5;
 
 /// Where the commands of a program Dot started send what they print as it comes, for Dot to
 /// show: a Unix socket in a folder of Dot's own, which only the user can open.
 ///
 /// Each command connects, names itself and the process that leads its group, then sends its
 /// output in pieces until it ends. The groups so named are remembered while they run, for
-/// [`LiveOutputs::end_commands`]. The socket file is removed when this is dropped.
+/// [`LiveOutputs::end_commands`]: also those of the commands beyond the 16 read at a time, whose
+/// output is not read, and of those that name no command, which only hand their group over. The
+/// socket file is removed when this is dropped.
 #[derive(Debug)]
 pub struct LiveOutputs {
     listener: UnixListener,
@@ -108,6 +111,7 @@ impl LiveOutputs {
                 };
                 if self.connected.fetch_add(1, Ordering::AcqRel) >= MOST_CONNECTIONS {
                     self.connected.fetch_sub(1, Ordering::AcqRel);
+                    self.remember_the_group_of(stream);
                     continue;
                 }
                 let number = connection;
@@ -168,6 +172,27 @@ impl LiveOutputs {
         }
     }
 
+    fn remember_the_group_of(&self, mut stream: UnixStream) {
+        if let Err(error) = stream.set_read_timeout(Some(LOOK)) {
+            tracing::debug!(%error, "a command ended before Dot read its name");
+            return;
+        }
+        let mut frames = Frames::default();
+        let mut chunk = vec![0; READ_CHUNK];
+        for _ in 0..MOST_NAME_READS {
+            match stream.read(&mut chunk) {
+                Ok(0) | Err(_) => return,
+                Ok(read) => frames.extend(&chunk[..read]),
+            }
+            if let Some(frame) = frames.next() {
+                if let Some(header) = frame.ok().as_deref().and_then(Header::read) {
+                    self.groups.remember(header.process);
+                }
+                return;
+            }
+        }
+    }
+
     fn read(&self, stream: UnixStream, connection: u64, on_piece: &dyn Fn(LivePiece<'_>)) {
         if let Err(error) = stream.set_read_timeout(Some(LOOK)) {
             tracing::debug!(%error, "a command ended before Dot read its live output");
@@ -200,6 +225,9 @@ impl LiveOutputs {
                             return;
                         };
                         self.groups.remember(header.process);
+                        if header.command.is_empty() {
+                            return;
+                        }
                         command = Some(header.command);
                     }
                     Some(command) => on_piece(LivePiece {

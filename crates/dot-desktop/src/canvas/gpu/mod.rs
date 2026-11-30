@@ -11,6 +11,8 @@ use winit::window::Window;
 use self::frame::{AcquiredFrame, acquire, encode_frame};
 use self::shape::ShapeLayer;
 use self::text::TextLayer;
+#[cfg(feature = "bench")]
+pub(crate) use self::text::Typesetter;
 use crate::canvas::Canvas;
 use crate::canvas::mark::Reticle;
 use crate::canvas::scene::{Bounds, Scene};
@@ -18,9 +20,12 @@ use crate::error::DesktopError;
 
 const FRAMES_IN_FLIGHT: u32 = 1;
 const SMALLEST_SIDE: u32 = 1;
+const SURFACE_LOSSES_IN_A_ROW: u8 = 3;
 
 pub(crate) struct GpuCanvas {
     window: Arc<Window>,
+    instance: wgpu::Instance,
+    lost_in_a_row: u8,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -30,6 +35,8 @@ pub(crate) struct GpuCanvas {
     composition: Option<Bounds>,
     text: Option<TextLayer>,
     shapes: Option<ShapeLayer>,
+    text_ready: bool,
+    prepared_for: Option<(u32, u32)>,
 }
 
 impl GpuCanvas {
@@ -68,6 +75,8 @@ impl GpuCanvas {
 
         let canvas = Self {
             window,
+            instance,
+            lost_in_a_row: 0,
             surface,
             device,
             queue,
@@ -77,6 +86,8 @@ impl GpuCanvas {
             composition: None,
             text: None,
             shapes: None,
+            text_ready: false,
+            prepared_for: None,
         };
         canvas.configure();
         Ok(canvas)
@@ -90,10 +101,24 @@ impl GpuCanvas {
         self.surface.configure(&self.device, &self.configuration);
     }
 
+    fn find_the_surface_again(&mut self) -> Result<(), DesktopError> {
+        self.lost_in_a_row = self.lost_in_a_row.saturating_add(1);
+        if self.lost_in_a_row > SURFACE_LOSSES_IN_A_ROW {
+            return Err(DesktopError::SurfaceLost);
+        }
+        tracing::warn!("the window's surface was lost: Dot makes it again");
+        self.surface = self.instance.create_surface(Arc::clone(&self.window))?;
+        self.configure();
+        self.text_ready = false;
+        self.window.request_redraw();
+        Ok(())
+    }
+
     fn prepare_text(&mut self) -> Result<bool, DesktopError> {
         let layout = &self.scene.layout;
         let runs = self.scene.runs();
         if runs.is_empty() {
+            self.text_ready = false;
             return Ok(false);
         }
 
@@ -101,6 +126,11 @@ impl GpuCanvas {
             width: self.configuration.width,
             height: self.configuration.height,
         };
+        let size = Some((resolution.width, resolution.height));
+        if self.text_ready && self.prepared_for == size {
+            return Ok(true);
+        }
+        self.text_ready = false;
         let text = self.text.get_or_insert_with(|| {
             TextLayer::new(&self.device, &self.queue, self.configuration.format)
         });
@@ -112,6 +142,8 @@ impl GpuCanvas {
             (layout, palette),
             resolution,
         )?;
+        self.text_ready = true;
+        self.prepared_for = size;
         Ok(true)
     }
 
@@ -167,6 +199,7 @@ impl Canvas for GpuCanvas {
     }
 
     fn show(&mut self, scene: Scene) {
+        self.text_ready = self.text_ready && self.scene.has_the_text_of(&scene);
         self.scene = scene;
     }
 
@@ -207,7 +240,9 @@ impl Canvas for GpuCanvas {
                 self.window.request_redraw();
                 return Ok(());
             }
+            AcquiredFrame::Lost => return self.find_the_surface_again(),
         };
+        self.lost_in_a_row = 0;
 
         let target = frame
             .texture

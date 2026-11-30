@@ -1,7 +1,8 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::chat::{Reply, ReplyEvent};
 use crate::session::Cost;
@@ -88,7 +89,9 @@ pub struct Ending {
 /// Why a reply did not end as Claude finished it, as the conversation told the user.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Failure {
-    /// The text that told the user.
+    /// The text that told the user; [`Text::ReplyFailed`] when it was kept under a name this
+    /// version of Dot does not know, so that the end of the reply and its cost are still read.
+    #[serde(deserialize_with = "known_or_failed")]
     pub text: Text,
     /// The technical cause shown under it, in English, when there was one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -163,6 +166,20 @@ impl Carried {
             Happened::Asked(_) | Happened::StartedOver => {}
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Lenient {
+    Known(Text),
+    Other(IgnoredAny),
+}
+
+fn known_or_failed<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Text, D::Error> {
+    Ok(match Lenient::deserialize(deserializer)? {
+        Lenient::Known(text) => text,
+        Lenient::Other(IgnoredAny) => Text::ReplyFailed,
+    })
 }
 
 /// Returns the lines added and removed by the tool whose end `event` tells, when that tool

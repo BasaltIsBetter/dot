@@ -15,9 +15,10 @@ const LINE_BREAK: u8 = b'\n';
 /// shortened line by line: without the colours of the terminal nor the lines redrawn in place,
 /// and with the rules of the tools the command names; the contents of a file pass as they come.
 /// Either way an output that is long is cut, the whole of it is kept in a file, and its last
-/// line names the file; an output still coming names it as soon as something is cut. What is
-/// not text is passed on as it is. Each of these is done only as far as the [`ShapeCompactor`]
-/// does it: an output that is never cut is never kept in a file either.
+/// line names the file; an output still coming names it as soon as something is cut. An output
+/// that is not text is cut as if it came in one piece, by whole lines, but not otherwise
+/// shortened. Each of these is done only as far as the [`ShapeCompactor`] does it: an output
+/// that is never cut is never kept in a file either.
 pub struct Shortening {
     command: String,
     compactor: ShapeCompactor,
@@ -116,6 +117,30 @@ impl Shortening {
         self.cut(waiting)
     }
 
+    fn passed_at_the_end(&mut self) -> Vec<u8> {
+        let Some(stream) = self.stream.as_mut() else {
+            return self.passed_at_a_pause();
+        };
+        let mut waiting = stream.rest().into_bytes();
+        waiting.append(&mut self.cut_character);
+        if let Some(note) = stream.drawn_over_note() {
+            let mid_line = waiting
+                .last()
+                .map_or_else(|| stream.ends_mid_line(), |&last| last != LINE_BREAK);
+            if mid_line {
+                waiting.push(LINE_BREAK);
+            }
+            push_line(&mut waiting, &note);
+        }
+        self.cut(waiting)
+    }
+
+    fn as_it_came(&mut self, output: &[u8]) -> Vec<u8> {
+        let mut told = self.piece(output);
+        told.append(&mut self.last());
+        told
+    }
+
     fn cut(&mut self, told: Vec<u8>) -> Vec<u8> {
         match self.burst.as_mut() {
             Some(burst) => burst.pass(&told),
@@ -162,7 +187,13 @@ impl Shortening {
 
 impl Relay for Shortening {
     fn whole(&mut self, output: &[u8]) -> Option<Vec<u8>> {
-        let text = std::str::from_utf8(output).ok()?;
+        let Ok(text) = std::str::from_utf8(output) else {
+            let may_cut = self
+                .burst
+                .as_ref()
+                .is_some_and(|burst| burst.may_cut(output.len()));
+            return may_cut.then(|| self.as_it_came(output));
+        };
         let shorter = self
             .compactor
             .compact(Origin::Command(&self.command), text)?;
@@ -185,7 +216,7 @@ impl Relay for Shortening {
     }
 
     fn last(&mut self) -> Vec<u8> {
-        let mut told = self.passed_at_a_pause();
+        let mut told = self.passed_at_the_end();
         told.append(&mut self.pause());
         if let Some(note) = self.where_the_whole_is() {
             if self.is_mid_line() {

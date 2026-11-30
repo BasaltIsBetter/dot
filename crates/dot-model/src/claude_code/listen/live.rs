@@ -67,7 +67,7 @@ impl<'c> LiveCommands<'c> {
     pub(crate) fn heard(
         &mut self,
         connection: u64,
-        command: &str,
+        command: Option<&str>,
         bytes: &[u8],
         now: Instant,
     ) -> Option<ReplyEvent> {
@@ -80,7 +80,7 @@ impl<'c> LiveCommands<'c> {
             return ended.waiting.then(|| self.shown(&ended)).flatten();
         }
         let index = found.unwrap_or_else(|| {
-            let (tool, shown) = self.tool_for(command);
+            let (tool, shown) = self.tool_for(command.unwrap_or_default());
             self.connections.push(Connection {
                 number: connection,
                 tool,

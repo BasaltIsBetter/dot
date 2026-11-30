@@ -4,10 +4,11 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use dot_desktop::bench::{
-    CommandBench, ConversationBench, RecorderBench, ReplayBench, ReplyBench, StripBench, TintBench,
-    ToolBench, cut_draft,
+    CommandBench, ConversationBench, RecorderBench, ReplayBench, ReplyBench, StripBench, TextBench,
+    TintBench, ToolBench, cut_draft,
 };
 
+const KEPT_CHANGES: usize = 32 * 1_024 * 1_024;
 const HISTORY: usize = 100_000;
 const HISTORY_WITH_TOOLS: usize = 10_000;
 const TOOLS_PER_REPLY: usize = 5;
@@ -146,6 +147,32 @@ fn keeping_a_session(criterion: &mut Criterion) {
     criterion.bench_function("keeping/replay_100_copy_only", |bench| {
         bench.iter(|| black_box(replay.copy()));
     });
+    let changes = ReplayBench::rich_in_changes(KEPT_CHANGES);
+    criterion.bench_function("keeping/replay_32_mib_of_changes", |bench| {
+        bench.iter(|| black_box(changes.replay()));
+    });
+}
+
+fn text_kept_shaped(criterion: &mut Criterion) {
+    let mut still = TextBench::still();
+    criterion.bench_function("text/still", |bench| {
+        bench.iter(|| black_box(still.frame()));
+    });
+    let mut fading = TextBench::fading();
+    criterion.bench_function("text/fade", |bench| {
+        bench.iter(|| black_box(fading.frame()));
+    });
+    let mut streaming = TextBench::streaming();
+    criterion.bench_function("text/stream", |bench| {
+        bench.iter(|| black_box(streaming.frame()));
+    });
+    let mut changing = TextBench::changing();
+    criterion.bench_function("text/new_screen", |bench| {
+        bench.iter(|| black_box(changing.frame()));
+    });
+    criterion.bench_function("text/areas", |bench| {
+        bench.iter(|| black_box(still.areas()));
+    });
 }
 
 criterion_group!(
@@ -161,6 +188,7 @@ criterion_group!(
     keeping_a_session,
     strip_of_the_status_bar,
     colours_of_meaning,
-    draft_of_a_million_characters
+    draft_of_a_million_characters,
+    text_kept_shaped
 );
 criterion_main!(interface);

@@ -74,7 +74,8 @@ fn finds_the_right_entry_deep_in_a_long_history() {
 #[test]
 fn is_fresh_while_its_last_entry_settles() {
     let sent = Instant::now();
-    let transcript = transcript(&["hello"], sent);
+    let mut transcript = Transcript::default();
+    transcript.notice("hello", sent);
 
     assert!(transcript.is_fresh(sent));
     assert!(transcript.is_fresh(sent + Duration::from_millis(1_199)));
@@ -262,4 +263,17 @@ fn the_question_given_back_fades_in_from_its_last_word_while_the_reply_goes_on()
 
     let shown = transcript.returning(after(start, 460)).unwrap().1;
     assert!(shown > 0.3 && shown < 0.9, "{shown}");
+}
+
+#[test]
+fn a_prompt_sent_is_never_fresh_but_a_notice_is() {
+    let start = Instant::now();
+    let mut transcript = Transcript::default();
+
+    transcript.append("question", start);
+    let after_the_prompt = transcript.is_fresh(after(start, 10));
+    transcript.notice("Nouvelle conversation", after(start, 20));
+
+    assert!(!after_the_prompt);
+    assert!(transcript.is_fresh(after(start, 30)));
 }

@@ -144,7 +144,7 @@ impl Conversation {
     }
 
     pub(crate) fn is_pacing(&self) -> bool {
-        self.pacer.as_ref().is_some_and(Pacer::is_waiting)
+        self.pause.is_none() && self.pacer.as_ref().is_some_and(Pacer::is_waiting)
     }
 
     pub(crate) fn flow(&mut self, now: Instant, translator: &impl Translator) -> Option<Ended> {
@@ -153,6 +153,17 @@ impl Conversation {
         }
         self.show_paced(Release::Paced, now, translator);
         self.end_what_waited(now)
+    }
+
+    pub(crate) fn flow_at_once(
+        &mut self,
+        now: Instant,
+        translator: &impl Translator,
+    ) -> Option<Ended> {
+        if self.pause.is_some() {
+            return None;
+        }
+        self.flush(now, translator)
     }
 
     pub(crate) fn flush(&mut self, now: Instant, translator: &impl Translator) -> Option<Ended> {

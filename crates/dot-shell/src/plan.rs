@@ -22,6 +22,10 @@ pub enum Plan {
         shell: PathBuf,
         /// Arguments the real shell starts with.
         arguments: Vec<OsString>,
+        /// The command Claude wrote, when the real shell runs one of Claude's commands whole:
+        /// what it leaves running ends with the reply. `None` for a hook, a status line or the
+        /// start of an MCP server.
+        command: Option<String>,
     },
     /// The real shell runs `script` and what it prints is shortened.
     Shorten {
@@ -58,6 +62,7 @@ pub enum Plan {
 ///     Plan::Hand {
 ///         shell: "/bin/zsh".into(),
 ///         arguments: vec![OsString::from("-c"), OsString::from("my-hook --check")],
+///         command: None,
 ///     }
 /// );
 /// ```
@@ -68,20 +73,23 @@ pub fn plan(arguments: Vec<OsString>, shell: Option<OsString>) -> Plan {
         return Plan::Hand {
             shell: real_shell(shell, None),
             arguments: Vec::new(),
+            command: None,
         };
     };
     let others: Vec<OsString> = arguments.collect();
 
     let script = first.to_str().filter(|_| others.is_empty());
     let shell = real_shell(shell, script.and_then(snapshot));
-    let shortened = script
-        .and_then(asked)
-        .filter(|command| !ShapeCompactor::keeps_whole(command));
-    if let (Some(script), Some(command)) = (script, shortened) {
+    let asked = script.and_then(asked);
+    if let Some(script) = script
+        && let Some(command) = asked
+            .as_deref()
+            .filter(|command| !ShapeCompactor::keeps_whole(command))
+    {
         return Plan::Shorten {
             shell,
             script: script.to_owned(),
-            command,
+            command: command.to_owned(),
         };
     }
 
@@ -93,6 +101,7 @@ pub fn plan(arguments: Vec<OsString>, shell: Option<OsString>) -> Plan {
     Plan::Hand {
         shell,
         arguments: handed,
+        command: asked,
     }
 }
 

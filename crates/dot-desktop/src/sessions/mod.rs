@@ -25,6 +25,7 @@ pub(crate) use self::card::{Foot, State};
 pub(crate) use self::identity::NameField;
 pub(crate) use self::key::SessionKey;
 pub(crate) use self::rail::{Hit, Rail, RailScroll};
+use self::restore::Unseen;
 pub(crate) use self::restore::{Making, Wiring};
 
 const BLINK_STEP: Duration = Duration::from_millis(50);
@@ -56,6 +57,7 @@ pub(crate) struct WindowSession<P: Parts> {
     pub(crate) identity: Identity,
     pub(crate) folder: Option<PathBuf>,
     pub(crate) tuning: Tuning,
+    unseen: Option<Unseen>,
 }
 
 impl<P: Parts> WindowSession<P> {
@@ -122,7 +124,7 @@ impl<P: Parts> Sessions<P> {
         let hue = fresh_hue(&taken, self.dice.roll());
         let tuning = keeping_model_and_effort(tuning, self.tuning());
         self.push(parts, connector, ((mode, tuning), mailbox), hue);
-        self.switch_to(self.opened.len() - 1);
+        self.activate(self.opened.len() - 1);
     }
 
     pub(crate) fn tuning(&self) -> Tuning {
@@ -145,25 +147,21 @@ impl<P: Parts> Sessions<P> {
         &mut self.opened[self.active]
     }
 
-    pub(crate) fn switch_to(&mut self, index: usize) {
-        if index == self.active || index >= self.opened.len() {
-            return;
-        }
-        self.opened[self.active].conversation.leave();
-        self.active = index;
-        self.opened[index].unread = None;
+    pub(crate) fn switch_to(&mut self, index: usize, translator: &P::Translator) {
+        self.activate(index);
+        self.opened[self.active].see(translator);
     }
 
-    pub(crate) fn step(&mut self, step: Step) {
+    pub(crate) fn step(&mut self, step: Step, translator: &P::Translator) {
         let count = self.opened.len();
         let index = match step {
             Step::Previous => (self.active + count - 1) % count,
             Step::Next => (self.active + 1) % count,
         };
-        self.switch_to(index);
+        self.switch_to(index, translator);
     }
 
-    pub(crate) fn close(&mut self, index: usize) {
+    pub(crate) fn close(&mut self, index: usize, translator: &P::Translator) {
         if self.opened.len() < 2 || index >= self.opened.len() {
             return;
         }
@@ -176,6 +174,16 @@ impl<P: Parts> Sessions<P> {
         } else if index < self.active {
             self.active -= 1;
         }
+        self.opened[self.active].see(translator);
+    }
+
+    fn activate(&mut self, index: usize) {
+        if index == self.active || index >= self.opened.len() {
+            return;
+        }
+        self.opened[self.active].conversation.leave();
+        self.active = index;
+        self.opened[index].unread = None;
     }
 
     pub(crate) fn tune(&mut self, tuning: Tuning) {
@@ -236,7 +244,7 @@ impl<P: Parts> Sessions<P> {
 
     pub(crate) fn cards(
         &self,
-        look: &CardLook<'_>,
+        look: CardLook<'_>,
         now: Instant,
         translator: &impl Translator,
     ) -> Vec<Card> {
@@ -336,6 +344,7 @@ impl<P: Parts> Sessions<P> {
             identity: Identity::new(hue),
             folder: None,
             tuning,
+            unseen: None,
         }
     }
 

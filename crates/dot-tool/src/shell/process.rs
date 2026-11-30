@@ -8,7 +8,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use dot_api::Cancellation;
-use dot_process::{GRACE, Waited, command, end_groups, group_is_alive, stop, wait};
+use dot_process::{GRACE, Polling, Waited, command, end_groups, group_is_alive, stop, wait_paced};
 
 use crate::shell::output::Capture;
 
@@ -119,9 +119,10 @@ fn run_to_the_end(
     on_output: &mut dyn FnMut(&[u8]),
 ) -> io::Result<Ending> {
     let deadline = Instant::now() + timeout;
+    let mut polling = Polling::default();
     loop {
         let look = (Instant::now() + LIVE_EVERY).min(deadline);
-        match wait(child, Some(look), cancellation)? {
+        match wait_paced(child, Some(look), cancellation, &mut polling)? {
             Waited::Exited(status) => return Ok(Ending::Exited(code(status))),
             Waited::Cancelled => return stopped(child, Ending::Stopped),
             Waited::TimedOut if Instant::now() >= deadline => {

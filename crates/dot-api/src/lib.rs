@@ -18,8 +18,8 @@ pub use crate::archive::{
 };
 pub use crate::cancellation::{CancelGuard, Cancellation};
 pub use crate::chat::{
-    AgentEvent, Chat, Image, ImageError, ImageFormat, LIVE_OUTPUT_LINES, Prompt, Reply, ReplyError,
-    ReplyEvent, ReplyFailure,
+    AgentEvent, Chat, Image, ImageError, ImageFormat, LIVE_OUTPUT_LINES, Memory, Prompt, Recalled,
+    Reply, ReplyError, ReplyEvent, ReplyFailure,
 };
 pub use crate::compaction::{
     CUT_OUTPUT_NOTE, Compactor, Origin, RAW_OUTPUT_MARK, WHOLE_OUTPUTS_FOLDER,
@@ -29,7 +29,7 @@ pub use crate::connection::{
     Connection, Connector, Credential, Secret,
 };
 pub use crate::file::{
-    FileChange, Hunk, LARGEST_EDITED, PatchLine, Siblings, Workspace, WorkspaceError,
+    FileChange, Hunk, LARGEST_EDITED, Opened, PatchLine, Siblings, Stamp, Workspace, WorkspaceError,
 };
 pub use crate::neighbours::{AtWork, Briefing, Clash, Message, Neighbours, SendError, Sent};
 pub use crate::session::{

@@ -43,6 +43,7 @@ impl Compactor for Naming {
 pub(crate) struct Answering {
     decision: Decision,
     asked: Mutex<Vec<Permission>>,
+    asks_first: bool,
 }
 
 impl FakeToolbox {
@@ -72,7 +73,11 @@ impl Toolbox for FakeToolbox {
 
     fn inside(&self, path: &str) -> Option<String> {
         let folder = self.folder.as_deref()?;
-        let inside = Path::new(path).strip_prefix(folder).ok()?;
+        let path = Path::new(path);
+        if path.is_relative() {
+            return Some(path.display().to_string());
+        }
+        let inside = path.strip_prefix(folder).ok()?;
         Some(inside.display().to_string())
     }
 
@@ -118,6 +123,14 @@ impl Answering {
         Self {
             decision,
             asked: Mutex::new(Vec::new()),
+            asks_first: false,
+        }
+    }
+
+    pub(crate) fn asking_first() -> Self {
+        Self {
+            asks_first: true,
+            ..Self::with(Decision::Allow)
         }
     }
 
@@ -136,5 +149,9 @@ impl Permissions for Answering {
             .unwrap_or_else(PoisonError::into_inner)
             .push(permission.clone());
         self.decision
+    }
+
+    fn asks_first(&self) -> bool {
+        self.asks_first
     }
 }

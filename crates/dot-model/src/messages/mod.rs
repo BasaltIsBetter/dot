@@ -27,6 +27,7 @@ use self::tools::{Spent, answer};
 pub(crate) use crate::stream::Turn as BenchTurn;
 
 const LARGE_PROMPT: usize = 1_024 * 1_024;
+const SERVER_TOOL_USE: &[u8] = br#""type":"server_tool_use""#;
 
 pub(crate) struct MessagesChat {
     url: String,
@@ -34,6 +35,8 @@ pub(crate) struct MessagesChat {
     effort: Effort,
     first_retry_delay: Duration,
     history: Vec<u8>,
+    round: u64,
+    reached_the_web: bool,
 }
 
 pub(crate) struct Hands<'a, T> {
@@ -62,6 +65,8 @@ impl MessagesChat {
             effort,
             first_retry_delay: response::FIRST_RETRY_DELAY,
             history: Vec::new(),
+            round: 0,
+            reached_the_web: false,
         }
     }
 
@@ -97,6 +102,8 @@ impl MessagesChat {
 
     pub(crate) fn reset(&mut self) {
         self.history = Vec::new();
+        self.round = self.round.wrapping_add(1);
+        self.reached_the_web = false;
     }
 
     fn forget_from(&mut self, start: usize) {
@@ -105,6 +112,7 @@ impl MessagesChat {
         if forgotten >= LARGE_PROMPT {
             self.history.shrink_to(start);
         }
+        self.reached_the_web = holds(&self.history, SERVER_TOOL_USE);
     }
 
     fn exchange<T: Toolbox>(
@@ -118,11 +126,12 @@ impl MessagesChat {
         let folder = hands.toolbox.folder().map(Path::to_path_buf);
         let folder = folder.as_deref();
         let message_tool = hands.neighbours.map(|_| MESSAGE_DEFINITION);
+        let web = !hands.permissions.asks_first() || self.reached_the_web;
         let head = request::head(
             self.model.id,
             self.effort,
-            &system_prompt(folder),
-            message_tool,
+            &system_prompt(folder, web),
+            (message_tool, web),
         )
         .map_err(rejected)?;
         let agent = request::agent();
@@ -142,8 +151,10 @@ impl MessagesChat {
             if turn.is_declined() {
                 return Err(ReplyError::new(ReplyFailure::Declined));
             }
+            let before = self.history.len();
             exchange.answered |=
                 request::append_assistant(&mut self.history, &turn.replayed()).map_err(rejected)?;
+            self.reached_the_web |= holds(&self.history[before..], SERVER_TOOL_USE);
 
             let runs = streamed.is_ok() && turn.wants_tools();
             let results = answer(&turn, runs, hands, on_event);
@@ -214,6 +225,12 @@ impl MessagesChat {
 
 fn rejected(error: serde_json::Error) -> ReplyError {
     ReplyError::caused_by(ReplyFailure::Rejected, error)
+}
+
+fn holds(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
 }
 
 #[cfg(test)]

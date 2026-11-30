@@ -1,9 +1,9 @@
-use std::io::{self, Write};
+use std::io;
 use std::path::PathBuf;
 
 use dot_api::{
-    Cancellation, Chat, Compactor, Credential, Instructions, Neighbours, Permissions, Prompt,
-    Reading, Reply, ReplyError, ReplyEvent, Summaries, Toolbox, Tuning,
+    Cancellation, Chat, Compactor, Credential, Instructions, Memory, Neighbours, Permissions,
+    Prompt, Reading, Recalled, Reply, ReplyError, ReplyEvent, Summaries, Toolbox, Tuning,
 };
 use dot_process::LoginPath;
 use serde::Serialize;
@@ -16,7 +16,6 @@ use crate::neighbours::Visit;
 const MEMORY_FORMAT: u64 = 1;
 const FORMAT: &str = "format";
 const CLAUDE_CODE: &str = "claude-code";
-const END_OF_HEADER: u8 = b'\n';
 
 /// [`Chat`] with Claude for one window, through the Messages API or through Claude Code.
 ///
@@ -236,22 +235,21 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
         self.claude_code.settle(self.toolbox.folder(), cancellation);
     }
 
-    fn remember(&self, memory: &mut dyn Write) -> io::Result<()> {
+    fn remember(&self) -> io::Result<Memory<'_>> {
         let header = Header {
             format: MEMORY_FORMAT,
             claude_code: self.claude_code.kept(),
         };
-        serde_json::to_writer(&mut *memory, &header)?;
-        memory.write_all(&[END_OF_HEADER])?;
-        memory.write_all(self.messages.history())
+        Ok(Memory {
+            state: serde_json::to_vec(&header)?,
+            history: self.messages.history(),
+            round: self.messages.round(),
+        })
     }
 
-    fn recall(&mut self, mut memory: Vec<u8>) {
+    fn recall(&mut self, memory: Recalled) {
         self.reset();
-        let Some(end) = memory.iter().position(|&byte| byte == END_OF_HEADER) else {
-            return;
-        };
-        let Ok(header) = serde_json::from_slice::<Value>(&memory[..end]) else {
+        let Ok(header) = serde_json::from_slice::<Value>(&memory.state) else {
             return;
         };
         if header.get(FORMAT).and_then(Value::as_u64) != Some(MEMORY_FORMAT) {
@@ -260,8 +258,7 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
         if let Some(kept) = header.get(CLAUDE_CODE) {
             self.claude_code.take_up(kept);
         }
-        memory.drain(..=end);
-        self.messages.take_up(memory);
+        self.messages.take_up(memory.history);
     }
 }
 

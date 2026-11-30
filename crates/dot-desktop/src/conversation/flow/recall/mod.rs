@@ -10,8 +10,15 @@ pub(crate) use self::list::Recall;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Recalling {
     at: usize,
+    recalled: String,
     draft: String,
     caret: usize,
+}
+
+impl Recalling {
+    fn place_in(&self, recall: &Recall) -> usize {
+        recall.index_of(&self.recalled).unwrap_or(self.at)
+    }
 }
 
 impl Conversation {
@@ -34,16 +41,21 @@ impl Conversation {
     }
 
     fn recall_older(&mut self, recall: &Recall) -> bool {
-        let than = self.recalling.as_ref().map(|recalling| recalling.at);
+        let than = self
+            .recalling
+            .as_ref()
+            .map(|recalling| recalling.place_in(recall));
         let Some((at, prompt)) = recall.older(than) else {
             return false;
         };
         let recalling = self.recalling.get_or_insert_with(|| Recalling {
             at,
+            recalled: String::new(),
             draft: self.prompter.text().to_owned(),
             caret: self.prompter.caret_offset(),
         });
         recalling.at = at;
+        prompt.clone_into(&mut recalling.recalled);
         self.prompter.show(prompt, CaretAt::EndOfFirstRow);
         true
     }
@@ -52,8 +64,9 @@ impl Conversation {
         let Some(recalling) = self.recalling.as_mut() else {
             return false;
         };
-        if let Some((at, prompt)) = recall.newer(recalling.at) {
+        if let Some((at, prompt)) = recall.newer(recalling.place_in(recall)) {
             recalling.at = at;
+            prompt.clone_into(&mut recalling.recalled);
             self.prompter.show(prompt, CaretAt::End);
             return true;
         }

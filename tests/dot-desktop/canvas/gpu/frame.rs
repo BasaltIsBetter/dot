@@ -234,10 +234,10 @@ fn asks_for_a_new_configuration_when_the_surface_is_outdated() {
 }
 
 #[test]
-fn fails_when_the_surface_is_lost() {
+fn asks_for_the_surface_again_when_it_is_lost() {
     let acquired = acquire(CurrentSurfaceTexture::Lost);
 
-    assert!(matches!(acquired, Err(DesktopError::SurfaceLost)));
+    assert!(matches!(acquired, Ok(AcquiredFrame::Lost)));
 }
 
 #[test]

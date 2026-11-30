@@ -11,8 +11,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use dot_api::{
-    Archive, Chat, Connector, Preferences, PromptHistory, Session, SessionStatus, Settings,
-    Translator, Workspace,
+    Archive, Chat, Connector, Preferences, PromptHistory, Session, Settings, Translator, Workspace,
 };
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::EventLoopProxy;
@@ -30,7 +29,7 @@ use crate::sessions::{NameField, SessionKey, Sessions};
 use crate::settings::{Keeper, SettingsNews, SettingsScreen};
 use crate::shell::ChosenFolder;
 use crate::sign_in::{Report, SignIn};
-use crate::status_bar::StatusBar;
+use crate::status_bar::{StatusBar, StatusNews};
 use crate::worker::Mailbox;
 use crate::{Choices, Keep};
 use dot_transcript::{Glide, to_f32};
@@ -46,7 +45,7 @@ pub(crate) trait Parts {
     type Prompts: PromptHistory + 'static;
     type Wakefulness: Wakefulness;
     type Mailbox: Mailbox<Report>
-        + Mailbox<SessionStatus>
+        + Mailbox<StatusNews>
         + Mailbox<(SessionKey, ReplyNews)>
         + Mailbox<DiskNews>
         + Mailbox<SettingsNews>
@@ -215,6 +214,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             WindowAction::Paint => self.paint(now),
             WindowAction::Hide => {
                 self.window.hidden = true;
+                self.flow_replies(now);
                 Ok(())
             }
             WindowAction::Show => {
@@ -231,7 +231,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             }
             other => {
                 self.follow_input(other, now);
-                self.keep_what_changed();
+                self.keep_what_changed(now);
                 Ok(())
             }
         };
@@ -251,15 +251,25 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             }
             Delivery::Folder(ChosenFolder(folder)) => {
                 self.open_session_in(Some(folder));
-                self.keep_what_changed();
+                self.keep_what_changed(now);
             }
             Delivery::Session(status) => self.status_bar.report(status),
-            Delivery::Reply(key, news) => self.hear(key, news, now),
+            Delivery::Reply(key, news) => {
+                let unseen = news.is_a_piece() && self.sessions.active().key != key;
+                self.hear(key, news, now);
+                if self.window.hidden {
+                    self.flow_replies(now);
+                }
+                if unseen {
+                    self.wake_for_an_unseen_piece(now);
+                    return;
+                }
+            }
             Delivery::Disk(news) => self.disk_news(news, now),
             Delivery::Settings(news) => self.settings_news(&news, now),
             Delivery::Kept(news) => {
                 self.kept_news(news, now);
-                self.keep_what_changed();
+                self.keep_what_changed(now);
             }
         }
         self.request_frame();
@@ -277,8 +287,9 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
     }
 
     fn refresh_status(&mut self) {
-        let session = Arc::clone(&self.sessions.active().session);
-        self.status_bar.refresh(session);
+        let active = self.sessions.active();
+        let session = Arc::clone(&active.session);
+        self.status_bar.refresh(active.key, session);
     }
 
     fn request_frame(&mut self) {

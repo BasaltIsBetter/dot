@@ -49,6 +49,21 @@ impl LiveOutput {
         })
     }
 
+    /// Names to the listener at `address` the caller, which leads the process group of a command
+    /// whose output no one watches, so that what that command leaves running ends with the reply
+    /// too; nothing else is sent, and nothing of the command is shown.
+    ///
+    /// Waits a tenth of a second at most for the name to be taken.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if nothing listens at `address` or the name cannot be sent in time.
+    pub fn hand_over_group(address: &Path) -> io::Result<()> {
+        let mut stream = UnixStream::connect(address)?;
+        stream.set_write_timeout(Some(NAMING))?;
+        stream.write_all(&named(process::id(), ""))
+    }
+
     /// Sends `piece`, the last 64 KiB of it at most, unless Dot has not taken the previous one
     /// yet.
     pub fn send(&mut self, piece: &[u8]) {

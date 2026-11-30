@@ -192,6 +192,7 @@ reply-declined = Claude se negó a responder a esta solicitud.
 reply-claude-code-failed = Claude Code no pudo responder.
 reply-oversized = Una parte de la respuesta supera los 4 MB, más de lo que { -app-name } lee: la respuesta se corta y no se guarda nada de ella.
 reply-crashed = { -app-name } falló durante esta respuesta: la conversación empieza de cero.
+reply-failed = La respuesta no terminó.
 conversation-restarted = Nueva conversación: Claude ya no ve lo anterior.
 conversation-compacted = Conversación resumida para Claude:
 
@@ -243,6 +244,7 @@ editor-outside = Este archivo está fuera de la carpeta de la sesión: Dot no lo
 editor-not-a-file = Esto no es un archivo.
 editor-too-large = Este archivo supera 1 MiB: demasiado grande para retocarlo aquí.
 editor-not-text = Este archivo no es texto.
+editor-changed = Este archivo cambió en el disco desde que lo abriste: vuelve a abrirlo para continuar.
 editor-failed = Este archivo no se abre.
 editor-lost = Dot no pudo guardar { $value }: tus últimos retoques no están en él.
 

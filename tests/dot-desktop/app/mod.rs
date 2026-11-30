@@ -191,6 +191,13 @@ pub(crate) fn settled(app: &mut TestApp) {
     }
 }
 
+pub(crate) fn status_of_the_shown(app: &TestApp) -> Delivery {
+    Delivery::Session(crate::status_bar::StatusNews {
+        key: app.sessions.active().key,
+        status: FixedSession::default().0,
+    })
+}
+
 pub(crate) fn connected_with_status() -> TestApp {
     let mut app = app_with(RecordingCanvas::default());
     deliver(
@@ -198,11 +205,8 @@ pub(crate) fn connected_with_status() -> TestApp {
         Delivery::SignIn(Report::Checked(Ok(Some(Connection::ApiKey)))),
         Instant::now(),
     );
-    deliver(
-        &mut app,
-        Delivery::Session(FixedSession::default().0),
-        Instant::now(),
-    );
+    let status = status_of_the_shown(&app);
+    deliver(&mut app, status, Instant::now());
     app
 }
 
@@ -213,11 +217,8 @@ pub(crate) fn chatting(chat: ScriptedChat) -> (TestApp, Receiver<Delivery>) {
         Delivery::SignIn(Report::Checked(Ok(Some(Connection::ApiKey)))),
         Instant::now(),
     );
-    deliver(
-        &mut app,
-        Delivery::Session(FixedSession::default().0),
-        Instant::now(),
-    );
+    let status = status_of_the_shown(&app);
+    deliver(&mut app, status, Instant::now());
     (app, receiver)
 }
 
@@ -431,11 +432,8 @@ fn shows_the_status_bar_once_connected_and_the_session_read() {
 fn hides_the_status_bar_while_signing_in() {
     let mut app = signing_in();
 
-    deliver(
-        &mut app,
-        Delivery::Session(FixedSession::default().0),
-        Instant::now(),
-    );
+    let status = status_of_the_shown(&app);
+    deliver(&mut app, status, Instant::now());
 
     assert_eq!(canvas_of(&app).shown.strip, None);
     assert_ne!(canvas_of(&app).shown.lines, Vec::<Line>::new());
@@ -515,7 +513,11 @@ fn reads_the_session_again_when_the_window_comes_back() {
     assert_eq!(act(&mut app, WindowAction::Focus), Flow::Continue);
 
     let delivered = mailbox.recv_timeout(PATIENCE).unwrap();
-    assert!(matches!(delivered, Delivery::Session(status) if status == FixedSession::default().0));
+    assert!(matches!(
+        delivered,
+        Delivery::Session(news)
+            if news.status == FixedSession::default().0 && news.key == app.sessions.active().key
+    ));
 }
 
 #[test]

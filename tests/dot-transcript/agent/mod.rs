@@ -170,3 +170,56 @@ fn ends_the_agents_still_at_work_when_the_reply_ends() {
         Some(after(start, 500))
     );
 }
+
+#[test]
+fn keeps_the_latest_words_of_an_agent_and_always_its_last() {
+    let start = Instant::now();
+    let mut agents = one_agent(start);
+    let quarter = "a".repeat(MOST_SAID / 4);
+
+    for _ in 0..6 {
+        agents.said("toolu_1", quarter.clone());
+    }
+    let kept = agents.get("toolu_1").unwrap().said.len();
+    agents.said("toolu_1", "b".repeat(MOST_SAID + 1));
+
+    assert_eq!(kept, 4);
+    assert_eq!(
+        agents.get("toolu_1").unwrap().said,
+        ["b".repeat(MOST_SAID + 1)]
+    );
+}
+
+#[test]
+fn keeps_the_latest_tools_of_an_agent_but_counts_them_all() {
+    let start = Instant::now();
+    let mut agents = one_agent(start);
+
+    agents.start_action("toolu_1", "a0".into(), tool(Glyph::Search, "x"));
+    for action in 1..=MOST_ACTIONS {
+        agents.start_action("toolu_1", format!("a{action}"), tool(Glyph::Read, "y"));
+    }
+
+    let agent = agents.get("toolu_1").unwrap();
+    assert_eq!(agent.actions.len(), MOST_ACTIONS);
+    assert_eq!(agent.actions[0].id, "a1");
+    assert_eq!(
+        agent.mostly(),
+        Some((Glyph::Read, u64::try_from(MOST_ACTIONS).unwrap()))
+    );
+}
+
+#[test]
+fn keeps_two_hundred_kibibytes_said_whole() {
+    let mut agents = Agents::default();
+    agents.start(
+        "toolu_1".to_owned(),
+        "look around".to_owned(),
+        Instant::now(),
+    );
+
+    agents.said("toolu_1", "a".repeat(100 * 1_024));
+    agents.said("toolu_1", "b".repeat(100 * 1_024));
+
+    assert_eq!(agents.get("toolu_1").unwrap().said.len(), 2);
+}

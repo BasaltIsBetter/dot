@@ -2,15 +2,16 @@
 
 use std::hint::black_box;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use dot_api::{Detail, ReplyEvent, ToolEnd, ToolKind, ToolUse};
 use dot_model::bench::{
-    claude_code_output, existing_file, hand_over, prepare_request, read_claude_code,
-    read_claude_code_directly, read_reply, reply_stream,
+    claude_code_output, existing_file, hand_over, kept_conversation, prepare_request,
+    read_claude_code, read_claude_code_directly, read_reply, reply_stream, take_up,
 };
 
 const LONG_REPLY: usize = 100 * 1_024;
 const HISTORY: usize = 1_024 * 1_024;
+const KEPT_CONVERSATION: usize = 32 * 1_024 * 1_024;
 const PIECES: usize = 5_000;
 
 fn reading_a_long_reply(criterion: &mut Criterion) {
@@ -64,6 +65,17 @@ fn watching_what_claude_reads(criterion: &mut Criterion) {
     });
 }
 
+fn recalling_a_long_conversation(criterion: &mut Criterion) {
+    let conversation = kept_conversation(KEPT_CONVERSATION);
+    criterion.bench_function("memory/take_up_32_mib", |bench| {
+        bench.iter_batched(
+            || conversation.clone(),
+            |history| black_box(take_up(history)),
+            BatchSize::LargeInput,
+        );
+    });
+}
+
 criterion_group!(
     replies,
     reading_a_long_reply,
@@ -71,4 +83,9 @@ criterion_group!(
     preparing_a_request,
     watching_what_claude_reads
 );
-criterion_main!(replies);
+criterion_group! {
+    name = memory;
+    config = Criterion::default().sample_size(20);
+    targets = recalling_a_long_conversation
+}
+criterion_main!(replies, memory);

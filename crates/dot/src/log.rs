@@ -1,5 +1,6 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -8,6 +9,8 @@ use tracing::Level;
 const LOG_FILE: &str = "dot.log";
 const PREVIOUS_LOG_FILE: &str = "dot.log.1";
 const LONGEST_LOG: u64 = 1_024 * 1_024;
+const PRIVATE_FOLDER: u32 = 0o700;
+const PRIVATE_FILE: u32 = 0o600;
 
 pub(crate) struct Log {
     folder: PathBuf,
@@ -17,7 +20,10 @@ pub(crate) struct Log {
 
 impl Log {
     pub(crate) fn open(folder: &Path) -> io::Result<Self> {
-        fs::create_dir_all(folder)?;
+        DirBuilder::new()
+            .recursive(true)
+            .mode(PRIVATE_FOLDER)
+            .create(folder)?;
         let path = folder.join(LOG_FILE);
         let full = fs::metadata(&path).is_ok_and(|metadata| metadata.len() > LONGEST_LOG);
         if full {
@@ -81,7 +87,13 @@ pub(crate) fn start_logging(log: Log) -> Result<(), Box<dyn std::error::Error + 
 }
 
 fn append_to(path: &Path) -> io::Result<File> {
-    OpenOptions::new().create(true).append(true).open(path)
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(PRIVATE_FILE)
+        .open(path)?;
+    file.set_permissions(Permissions::from_mode(PRIVATE_FILE))?;
+    Ok(file)
 }
 
 #[cfg(test)]

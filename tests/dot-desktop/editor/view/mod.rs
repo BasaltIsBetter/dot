@@ -190,6 +190,35 @@ fn inks_the_words_of_a_line_where_they_are_in_the_file() {
 }
 
 #[test]
+fn inks_a_minified_line_in_sight_as_the_whole_line_would_and_numbers_it_once() {
+    let start = Instant::now();
+    let line = "let x = 1; ".repeat(50_000);
+    let mut editor = edited(&format!("{line}\nfn"), start);
+
+    let scene = shown(&mut editor, after(start, 1_000), Caret::Dark);
+
+    let numbers = texts(&scene.panes[0]);
+    assert_eq!(
+        numbers.iter().filter(|number| number.contains('1')).count(),
+        1
+    );
+    let rows = &scene.panes[1].lines;
+    assert!(rows.len() > 2);
+    let whole = code_inks(&line, editor.language);
+    for (index, placed) in rows.iter().enumerate() {
+        let mut offset = editor.buffer.rows()[editor.top + index].start;
+        for span in &placed.line.spans {
+            let ink = whole
+                .iter()
+                .find(|(range, _)| range.contains(&offset))
+                .map_or(Ink::Full, |(_, ink)| *ink);
+            assert_eq!(span.ink, ink, "{offset}: {:?}", span.text);
+            offset += span.text.len();
+        }
+    }
+}
+
+#[test]
 fn draws_the_caret_only_on_a_row_in_sight() {
     let start = Instant::now();
     let text: String = (1..=100).fold(String::new(), |mut text, line| {

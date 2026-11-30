@@ -1,5 +1,7 @@
 mod response;
 
+use std::path::Path;
+
 use dot_api::{Action, Permission, ToolKind, Toolbox};
 use serde::Deserialize;
 use serde_json::Value;
@@ -27,8 +29,6 @@ pub(crate) struct Request {
     input: Value,
     #[serde(default)]
     tool_use_id: String,
-    #[serde(default)]
-    description: Option<String>,
     #[serde(default)]
     server_name: String,
     #[serde(default)]
@@ -98,7 +98,11 @@ impl Request {
             },
             ToolKind::Fetch => Action::Fetch { url: subject },
             ToolKind::SearchWeb => Action::SearchWeb { query: subject },
-            ToolKind::Delegate | ToolKind::Message | ToolKind::Other => self.use_of_the_tool(),
+            ToolKind::Delegate | ToolKind::Message => Action::Use {
+                tool: self.tool_name.clone(),
+                input: String::new(),
+            },
+            ToolKind::Other => self.use_of_the_tool(),
         }
     }
 
@@ -106,7 +110,8 @@ impl Request {
         if path.is_empty() {
             return self.use_of_the_tool();
         }
-        match toolbox.inside(&path) {
+        let plain = Path::new(&path).is_absolute() && path.trim() == path;
+        match toolbox.inside(&path).filter(|_| plain) {
             Some(inside) => Action::Change { path: inside },
             None => Action::ChangeOutside { path },
         }
@@ -120,7 +125,7 @@ impl Request {
     fn use_of_the_tool(&self) -> Action {
         Action::Use {
             tool: self.tool_name.clone(),
-            detail: self.description.clone().unwrap_or_default(),
+            input: self.input.to_string(),
         }
     }
 }

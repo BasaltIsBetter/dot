@@ -1,17 +1,19 @@
+mod memory;
+
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use dot_api::{ArchiveError, Happened, Journal, Record};
+use dot_api::{ArchiveError, Happened, Journal, Memory, Recalled, Record};
 use serde_json::Value;
 
+use self::memory::Written;
 use crate::archive::claim::Claim;
-use crate::private::{create_private_folder, open_private_file, write_whole};
+use crate::private::{create_private_folder, open_private_file};
 
 pub(crate) const JOURNAL: &str = "journal";
-pub(crate) const MEMORY: &str = "memory";
 pub(crate) const HEADER: &[u8] = br#"{"journal":1}"#;
 const FORMAT: &str = "journal";
 const JOURNAL_FORMAT: u64 = 1;
@@ -23,14 +25,20 @@ const NOT_A_FILE: &str = "the journal is not an ordinary file";
 /// The records go to `journal`, one per line after a line that names the format: each is the
 /// time in milliseconds on the session's clock and what happened, in JSON. Nothing touches the
 /// disk until the first record; the folder is then created for its owner only, the file opened
-/// to append, readable by its owner only. What the session's chat remembers goes to `memory`,
-/// written whole beside it then put in place of the one before.
+/// to append, readable by its owner only.
+///
+/// What the session's chat remembers goes beside it: its history to a `history-<n>` file, which
+/// only grows while the chat's round stays the same, and its state to `memory`, written whole
+/// then put in place of the one before, with how much of which history belongs to it. A crash
+/// leaves the memory kept before; the first memory of a launch, of a new round, or after a write
+/// that failed is written whole.
 #[derive(Debug)]
 pub struct FileJournal {
     folder: Option<PathBuf>,
     claim: Arc<Claim>,
     file: Option<BufWriter<File>>,
     line: Vec<u8>,
+    memory: Option<Written>,
 }
 
 impl FileJournal {
@@ -40,6 +48,7 @@ impl FileJournal {
             claim,
             file: None,
             line: Vec::new(),
+            memory: None,
         }
     }
 
@@ -85,13 +94,15 @@ impl Journal for FileJournal {
         Ok(())
     }
 
-    fn keep_memory(
-        &mut self,
-        chat: &dyn Fn(&mut dyn Write) -> io::Result<()>,
-    ) -> Result<(), ArchiveError> {
-        let folder = self.folder()?;
-        write_whole(folder, MEMORY, chat)?;
+    fn keep_memory(&mut self, memory: &Memory<'_>) -> Result<(), ArchiveError> {
+        let before = self.memory.take();
+        let written = memory::keep(self.folder()?, memory, before)?;
+        self.memory = Some(written);
         Ok(())
+    }
+
+    fn recall_memory(&mut self) -> Option<Recalled> {
+        memory::recall(self.folder().ok()?)
     }
 }
 
@@ -135,5 +146,5 @@ fn start_on_a_line(file: &mut File) -> io::Result<()> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-session/archive/journal.rs"]
+#[path = "../../../../../tests/dot-session/archive/journal/mod.rs"]
 pub(crate) mod tests;

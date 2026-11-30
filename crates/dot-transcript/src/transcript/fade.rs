@@ -42,6 +42,10 @@ impl Entry {
         }
     }
 
+    pub(crate) const fn cools(&self) -> bool {
+        !matches!(self.kind, Kind::Prompt | Kind::Attachment)
+    }
+
     pub(crate) fn last_arrival(&self) -> Option<Instant> {
         self.arrivals.last().map(|arrival| arrival.at)
     }

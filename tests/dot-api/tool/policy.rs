@@ -117,6 +117,50 @@ fn protects_a_folder_or_a_file_whatever_the_case_of_its_name() {
 }
 
 #[test]
+fn protects_a_name_the_disk_folds_into_a_protected_one() {
+    for path in [
+        ".v\u{17F}code/tasks.json",
+        ".V\u{17F}CODE/tasks.json",
+        "sub/.cargo\u{200B}/config.toml",
+        ".\u{200C}git/hooks/pre-commit",
+        ".gi\u{FEFF}t/config",
+        ".enV\u{17F}rc",
+        "\u{200E}.envrc",
+        ".\u{212A}laude/settings.json",
+    ] {
+        assert!(is_protected(path), "{path:?}");
+    }
+}
+
+#[test]
+fn protects_any_name_that_starts_with_a_dot_and_holds_more_than_ascii() {
+    for path in [
+        ".\u{FF47}it/config",
+        "src/.donn\u{E9}es/x.rs",
+        ".g\u{130}t/config",
+        ".env\u{301}rc",
+    ] {
+        assert!(is_protected(path), "{path:?}");
+    }
+    for path in [
+        "src/caf\u{E9}.rs",
+        "donn\u{E9}es/.gitkeep",
+        "\u{E9}t\u{E9}/a.txt",
+    ] {
+        assert!(!is_protected(path), "{path:?}");
+    }
+}
+
+#[test]
+fn tells_whether_actions_are_put_to_the_user_first() {
+    let mut policy = Policy::new(PermissionMode::Ask);
+
+    assert!(policy.asks_first());
+    policy.switch_to(PermissionMode::Bypass);
+    assert!(!policy.asks_first());
+}
+
+#[test]
 fn asks_again_once_switched_from_bypass_to_ask() {
     let mut policy = Policy::new(PermissionMode::Bypass);
     assert_eq!(policy.judge(&run("make")), Verdict::Allow);

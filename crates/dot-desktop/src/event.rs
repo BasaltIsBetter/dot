@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use dot_api::SessionStatus;
+use crate::status_bar::StatusNews;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -59,7 +59,7 @@ pub(crate) enum Flow {
 #[derive(Debug)]
 pub(crate) enum Delivery {
     SignIn(Report),
-    Session(SessionStatus),
+    Session(StatusNews),
     Reply(SessionKey, ReplyNews),
     Disk(DiskNews),
     Settings(SettingsNews),
@@ -103,9 +103,9 @@ impl From<(SessionKey, ReplyNews)> for Delivery {
     }
 }
 
-impl From<SessionStatus> for Delivery {
-    fn from(status: SessionStatus) -> Self {
-        Self::Session(status)
+impl From<StatusNews> for Delivery {
+    fn from(news: StatusNews) -> Self {
+        Self::Session(news)
     }
 }
 

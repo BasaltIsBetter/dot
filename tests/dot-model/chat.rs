@@ -727,46 +727,56 @@ fn shortens_outputs_as_the_tuning_says_from_the_start_and_after_each_change() {
 const KEPT_SESSION: &str = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
 const KEPT_MESSAGES: &str = r#"{"role":"user","content":"Salut"},{"role":"assistant","content":[{"type":"text","text":"Bonjour"}]}"#;
 
-fn memory_of(chat: &ClaudeChat<FakeToolbox, Untouched>) -> String {
-    let mut memory = Vec::new();
-    chat.remember(&mut memory).unwrap();
-    String::from_utf8(memory).unwrap()
+fn memory_of(chat: &ClaudeChat<FakeToolbox, Untouched>) -> (String, String) {
+    let memory = chat.remember().unwrap();
+    (
+        String::from_utf8(memory.state).unwrap(),
+        String::from_utf8(memory.history.to_vec()).unwrap(),
+    )
 }
 
-fn kept_memory() -> Vec<u8> {
-    format!(
-        "{{\"format\":1,\"claude-code\":{{\"session\":\"{KEPT_SESSION}\",\"billed\":12}}}}\n{KEPT_MESSAGES}"
-    )
-    .into_bytes()
+fn round_of(chat: &ClaudeChat<FakeToolbox, Untouched>) -> u64 {
+    chat.remember().unwrap().round
+}
+
+fn kept_state() -> Vec<u8> {
+    format!("{{\"format\":1,\"claude-code\":{{\"session\":\"{KEPT_SESSION}\",\"billed\":12}}}}")
+        .into_bytes()
+}
+
+fn kept_memory() -> Recalled {
+    Recalled {
+        state: kept_state(),
+        history: KEPT_MESSAGES.as_bytes().to_vec(),
+    }
 }
 
 #[test]
 fn remembers_nothing_of_a_conversation_not_started() {
-    let memory = memory_of(&chat_with("http://127.0.0.1:9/v1/messages"));
+    let (state, history) = memory_of(&chat_with("http://127.0.0.1:9/v1/messages"));
 
-    let (header, messages) = memory.split_once('\n').unwrap();
-    let header: Value = serde_json::from_str(header).unwrap();
-    assert_eq!(header["format"], 1);
-    assert_eq!(header["claude-code"].get("session"), None);
-    assert_eq!(messages, "");
+    let state: Value = serde_json::from_str(&state).unwrap();
+    assert_eq!(state["format"], 1);
+    assert_eq!(state["claude-code"].get("session"), None);
+    assert_eq!(history, "");
 }
 
 #[test]
 fn recalls_what_it_remembered() {
     let mut chat = chat_with("http://127.0.0.1:9/v1/messages");
     chat.recall(kept_memory());
-    let remembered = memory_of(&chat);
+    let (state, history) = memory_of(&chat);
 
     let mut again = chat_with("http://127.0.0.1:9/v1/messages");
-    again.recall(remembered.clone().into_bytes());
+    again.recall(Recalled {
+        state: state.clone().into_bytes(),
+        history: history.clone().into_bytes(),
+    });
 
-    assert_eq!(memory_of(&again), remembered);
-    assert!(
-        remembered.ends_with(&format!("\n{KEPT_MESSAGES}")),
-        "{remembered}"
-    );
-    assert!(remembered.contains(KEPT_SESSION), "{remembered}");
-    assert!(remembered.contains(r#""billed":12"#), "{remembered}");
+    assert_eq!(memory_of(&again), (state.clone(), history.clone()));
+    assert_eq!(history, KEPT_MESSAGES);
+    assert!(state.contains(KEPT_SESSION), "{state}");
+    assert!(state.contains(r#""billed":12"#), "{state}");
 }
 
 #[test]
@@ -792,27 +802,75 @@ fn goes_on_with_the_recalled_conversation_of_the_messages_api() {
 #[test]
 fn a_memory_it_cannot_read_leaves_the_conversation_empty() {
     let fresh = memory_of(&chat_with("http://127.0.0.1:9/v1/messages"));
-    let mut wrong_format = kept_memory();
+    let mut wrong_format = kept_state();
     wrong_format[10] = b'2';
 
-    for memory in [
+    for state in [
         b"no header".to_vec(),
-        b"{not json}\n".to_vec(),
+        b"{not json}".to_vec(),
         wrong_format,
         Vec::new(),
     ] {
         let mut chat = chat_with("http://127.0.0.1:9/v1/messages");
         chat.recall(kept_memory());
 
-        chat.recall(memory.clone());
+        chat.recall(Recalled {
+            state: state.clone(),
+            history: KEPT_MESSAGES.as_bytes().to_vec(),
+        });
 
         assert_eq!(
             memory_of(&chat),
             fresh,
             "{}",
-            String::from_utf8_lossy(&memory)
+            String::from_utf8_lossy(&state)
         );
     }
+}
+
+#[test]
+fn keeps_the_state_of_a_memory_whose_history_is_damaged() {
+    let mut chat = chat_with("http://127.0.0.1:9/v1/messages");
+
+    chat.recall(Recalled {
+        state: kept_state(),
+        history: br#"{"role":"user","content":"cut"#.to_vec(),
+    });
+
+    let (state, history) = memory_of(&chat);
+    assert!(state.contains(KEPT_SESSION), "{state}");
+    assert_eq!(history, "");
+}
+
+#[test]
+fn the_history_only_grows_within_a_round() {
+    let server = serve(vec![streamed(REPLY)]);
+    let mut chat = chat_with(&server.url);
+    let key = Credential::ApiKey(ApiKey::parse("sk-ant-api03-0123456789abcdef").unwrap());
+    chat.recall(kept_memory());
+    let round = round_of(&chat);
+
+    ask(&mut chat, &key, "Encore");
+
+    let (_, history) = memory_of(&chat);
+    assert_eq!(round_of(&chat), round);
+    assert!(history.starts_with(KEPT_MESSAGES), "{history}");
+    assert!(history.len() > KEPT_MESSAGES.len(), "{history}");
+}
+
+#[test]
+fn a_new_conversation_or_a_recall_starts_a_new_round() {
+    let mut chat = chat_with("http://127.0.0.1:9/v1/messages");
+    let first = round_of(&chat);
+
+    chat.recall(kept_memory());
+    let recalled = round_of(&chat);
+    chat.reset();
+    let started_over = round_of(&chat);
+
+    assert_ne!(recalled, first);
+    assert_ne!(started_over, recalled);
+    assert_ne!(started_over, first);
 }
 
 struct Shared(std::sync::Arc<crate::neighbours::tests::Witness>);
@@ -975,12 +1033,17 @@ fn leaves_the_message_claude_writes_and_tells_it_how_it_went() {
 
 #[test]
 fn refuses_to_write_over_a_change_another_session_made() {
-    use crate::neighbours::tests::Witness;
+    use crate::neighbours::tests::{Scratch, Witness};
 
+    let scratch = Scratch::new("chat-clash");
+    let file = scratch.file("a.rs");
     let server = serve(vec![
         wants(
             "str_replace_based_edit_tool",
-            r#"{"command":"create","path":"/project/a.rs","file_text":"x"}"#,
+            &format!(
+                r#"{{"command":"create","path":"{}","file_text":"x"}}"#,
+                file.display()
+            ),
         ),
         streamed(REPLY),
     ]);
@@ -998,12 +1061,9 @@ fn refuses_to_write_over_a_change_another_session_made() {
     server.requests.recv().unwrap();
     let result = last_tool_result(&server.requests.recv().unwrap().body);
     assert_eq!(result["is_error"], true);
-    assert!(
-        result["content"]
-            .as_str()
-            .unwrap()
-            .contains("Session 2 changed a.rs 40 s ago")
-    );
+    let said = result["content"].as_str().unwrap();
+    assert!(said.contains("Session 2 changed "), "{said}");
+    assert!(said.contains("a.rs 40 s ago"), "{said}");
     assert_eq!(chat.toolbox.calls(), []);
 }
 

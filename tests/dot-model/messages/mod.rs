@@ -789,6 +789,90 @@ fn resumes_a_paused_turn_without_adding_anything() {
     );
 }
 
+fn tool_names(request: &Request) -> Vec<String> {
+    request.body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn sends_no_web_tool_when_every_action_is_put_to_the_user_first() {
+    let server = serve(vec![streamed(REPLY)]);
+    let mut chat = MessagesChat::at(&server.url, Model::OPUS_5_5, Effort::High);
+
+    reply_with_tools(
+        &mut chat,
+        &mut FakeToolbox::without_folder(),
+        &Answering::asking_first(),
+    )
+    .0
+    .unwrap();
+
+    let request = server.requests.recv().unwrap();
+    assert_eq!(
+        tool_names(&request),
+        [
+            "bash",
+            "str_replace_based_edit_tool",
+            "find_files",
+            "search_text"
+        ]
+    );
+    let system = request.body["system"].as_str().unwrap();
+    assert!(system.contains("You have no web search nor web fetch here"));
+}
+
+#[test]
+fn a_conversation_that_reached_the_web_keeps_its_web_tools_until_it_starts_afresh() {
+    let searched = streamed(&sse(&[
+        r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":1}}}"#,
+        r#"{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"ureq\"}"}}"#,
+        r#"{"type":"content_block_stop","index":0}"#,
+        r#"{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_1","content":[]}}"#,
+        r#"{"type":"content_block_stop","index":1}"#,
+        r#"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}"#,
+        r#"{"type":"message_stop"}"#,
+    ]));
+    let server = serve(vec![searched, streamed(REPLY), streamed(REPLY)]);
+    let mut chat = MessagesChat::at(&server.url, Model::OPUS_5_5, Effort::High);
+    let mut toolbox = FakeToolbox::without_folder();
+    reply_with_tools(&mut chat, &mut toolbox, &Answering::with(Decision::Allow))
+        .0
+        .unwrap();
+
+    reply_with_tools(&mut chat, &mut toolbox, &Answering::asking_first())
+        .0
+        .unwrap();
+    chat.reset();
+    reply_with_tools(&mut chat, &mut toolbox, &Answering::asking_first())
+        .0
+        .unwrap();
+
+    let first = server.requests.recv().unwrap();
+    let kept = server.requests.recv().unwrap();
+    let afresh = server.requests.recv().unwrap();
+    assert!(tool_names(&first).contains(&"web_search".to_owned()));
+    assert!(tool_names(&kept).contains(&"web_search".to_owned()));
+    assert!(!tool_names(&afresh).contains(&"web_search".to_owned()));
+}
+
+#[test]
+fn finds_a_server_tool_in_a_history_and_nothing_where_there_is_none() {
+    assert!(holds(
+        br#"[{"type":"server_tool_use","id":"x"}]"#,
+        SERVER_TOOL_USE
+    ));
+    assert!(!holds(
+        br#"[{"type":"text","text":"\"type\":\"server_tool_use\""}]"#,
+        SERVER_TOOL_USE
+    ));
+    assert!(!holds(b"", SERVER_TOOL_USE));
+}
+
 #[test]
 fn stops_without_running_tools_once_cancelled() {
     let server = serve(vec![wants_a_command("tool_use")]);

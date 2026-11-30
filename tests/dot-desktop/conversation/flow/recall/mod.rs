@@ -178,3 +178,38 @@ fn down_moves_in_a_recalled_prompt_of_several_rows_before_it_recalls() {
     assert!(!down(&mut conversation, &recall));
     assert_eq!(conversation.prompter.text(), "one\ntwo");
 }
+
+#[test]
+fn skips_no_prompt_when_older_ones_arrive_from_the_disk_while_recalling() {
+    let mut recall = recall_of(&["third", "fourth"]);
+    let mut conversation = Conversation::default();
+    up(&mut conversation, &recall);
+
+    recall.add_older(vec!["first".to_owned(), "second".to_owned()]);
+    up(&mut conversation, &recall);
+    let older = conversation.prompter.text().to_owned();
+    up(&mut conversation, &recall);
+    let oldest_but_one = conversation.prompter.text().to_owned();
+    down(&mut conversation, &recall);
+
+    assert_eq!(older, "third");
+    assert_eq!(oldest_but_one, "second");
+    assert_eq!(conversation.prompter.text(), "third");
+}
+
+#[test]
+fn skips_no_prompt_when_another_session_sends_one_while_recalling() {
+    let mut recall = recall_of(&["first", "second", "third"]);
+    let mut conversation = Conversation::default();
+    up(&mut conversation, &recall);
+    up(&mut conversation, &recall);
+
+    recall.add("first");
+    let went_older = up(&mut conversation, &recall);
+    let stayed = conversation.prompter.text().to_owned();
+    down(&mut conversation, &recall);
+
+    assert!(!went_older);
+    assert_eq!(stayed, "second");
+    assert_eq!(conversation.prompter.text(), "third");
+}

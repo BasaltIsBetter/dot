@@ -183,10 +183,13 @@ impl ClaudeCodeChat {
         let spent = self.spent_by(&heard);
         let Some(outcome) = &heard.outcome else {
             if !heard.understood_a_line {
-                self.session = None;
+                self.forget_the_session();
             }
             let stopped = no_result(status, &running.said());
-            let error = handed.map_or_else(failed, |()| failed(stopped));
+            let error = match handed {
+                Err(lost) if !stopped.says_why() => failed(lost),
+                _ => failed(stopped),
+            };
             return Err(error.with_spent(spent));
         };
         if let Some(failure) = outcome.failure() {
@@ -199,6 +202,10 @@ impl ClaudeCodeChat {
     }
 
     pub(crate) fn reset(&mut self) {
+        self.forget_the_session();
+    }
+
+    fn forget_the_session(&mut self) {
         self.session = None;
         self.ledger = Ledger::NOTHING_YET;
         self.unannounced = None;

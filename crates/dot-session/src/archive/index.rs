@@ -18,8 +18,16 @@ const COLOR: &str = "color";
 const FOLDER: &str = "folder";
 const MODEL: &str = "model";
 const EFFORT: &str = "effort";
+const FORGOTTEN: &str = "forgotten";
 const LONGEST_NAME: usize = 64;
+pub(crate) const MOST_FORGOTTEN: usize = 4_096;
 const UNKNOWN_COLOR: Hue = Hue::Violet;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Kept {
+    pub(crate) arrangement: Arrangement,
+    pub(crate) forgotten: Vec<KeptId>,
+}
 
 #[derive(Serialize)]
 struct Index<'a> {
@@ -27,6 +35,8 @@ struct Index<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     shown: Option<String>,
     sessions: Vec<Entry<'a>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    forgotten: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -43,21 +53,31 @@ struct Entry<'a> {
     effort: Option<&'static str>,
 }
 
-pub(crate) fn written(arrangement: &Arrangement) -> serde_json::Result<Vec<u8>> {
+pub(crate) fn written(
+    arrangement: &Arrangement,
+    forgotten: &[KeptId],
+) -> serde_json::Result<Vec<u8>> {
     let sessions: Vec<Entry<'_>> = arrangement.sessions.iter().filter_map(entry_of).collect();
     let shown = arrangement
         .shown
         .filter(|shown| sessions.iter().any(|entry| entry.id == shown.to_string()))
         .map(|shown| shown.to_string());
+    let forgotten = forgotten
+        .iter()
+        .filter(|id| sessions.iter().all(|entry| entry.id != id.to_string()))
+        .take(MOST_FORGOTTEN)
+        .map(ToString::to_string)
+        .collect();
     let index = Index {
         format: INDEX_FORMAT,
         shown,
         sessions,
+        forgotten,
     };
     serde_json::to_vec(&index)
 }
 
-pub(crate) fn read(written: &[u8]) -> Option<Arrangement> {
+pub(crate) fn read(written: &[u8]) -> Option<Kept> {
     let index = serde_json::from_slice::<Value>(written).ok()?;
     if index.get(FORMAT).and_then(Value::as_u64) != Some(INDEX_FORMAT) {
         return None;
@@ -82,7 +102,20 @@ pub(crate) fn read(written: &[u8]) -> Option<Arrangement> {
         .and_then(Value::as_str)
         .and_then(KeptId::parse)
         .filter(|shown| sessions.iter().any(|kept| kept.id == *shown));
-    Some(Arrangement { sessions, shown })
+    let forgotten = index
+        .get(FORGOTTEN)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter_map(KeptId::parse)
+        .filter(|id| sessions.iter().all(|kept| kept.id != *id))
+        .take(MOST_FORGOTTEN)
+        .collect();
+    Some(Kept {
+        arrangement: Arrangement { sessions, shown },
+        forgotten,
+    })
 }
 
 fn entry_of(session: &KeptSession) -> Option<Entry<'_>> {

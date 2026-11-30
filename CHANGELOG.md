@@ -11,3 +11,28 @@ the section is missing or empty.
 
 - While Claude works in a session, the Mac no longer falls asleep on its own, however long you
   stay away; the screen still turns off. It may sleep again while a question waits for your answer.
+
+### Fixed
+
+- Kept sessions, prompts and settings are no longer lost to a file Dot cannot read: the file is
+  set aside, and only the sessions you closed are forgotten. Quitting waits for what is being
+  saved, and a save that failed is tried again.
+- The editor never writes over a file that changed on the disk since you opened it.
+- Claude's memory of a long conversation grows by what each reply adds instead of being written
+  whole again; a restored session is drawn again only when you first open it.
+- Text fades and streams without being laid out again at each frame (a frame of a fade: 1.2 ms →
+  37 µs).
+- With actions asked, Claude cannot reach the web through an API key or an account unless the
+  conversation already did; a tool Dot does not know is asked with what it would do, and "always"
+  covers only that.
+- A hidden window finishes its replies and sends the prompt waiting after them; so does Escape
+  while a reply ends. The status bar and the first card follow the session you look at.
+- Outputs cut for Claude no longer name wrong line numbers, count what carriage returns drew over,
+  and cut very long lines and outputs that are not text.
+- Agents in containers that may write cannot change `.git`, `.claude`, `.cargo`, `.vscode` or
+  `.envrc`, sign in once per project, and stop when idle.
+- The installers refuse to replace a Dot that runs or another app named Dot. On Linux, Dot needs
+  OpenSSL 3 (`libssl.so.3`) and no longer waits forever for a locked keyring.
+- macOS asks with a reason, in your language, before Claude's commands control another app or open
+  your Desktop, Documents or Downloads folders.
+

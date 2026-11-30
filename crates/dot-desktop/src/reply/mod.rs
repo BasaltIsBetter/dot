@@ -42,6 +42,12 @@ pub(crate) struct ReplyNews {
     news: News,
 }
 
+impl ReplyNews {
+    pub(crate) const fn is_a_piece(&self) -> bool {
+        matches!(self.news, News::Piece(_))
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum News {
     Piece(ReplyEvent),
@@ -113,12 +119,6 @@ where
         }
     }
 
-    pub(crate) fn recall(&mut self, memory: Vec<u8>) {
-        if let Some((chat, _)) = self.chat.as_mut() {
-            chat.recall(memory);
-        }
-    }
-
     pub(crate) fn switch_to(&self, mode: PermissionMode) {
         self.asking.switch_to(mode);
     }
@@ -136,6 +136,7 @@ where
             return false;
         };
         live.cancellation.cancel();
+        self.stop_settling();
         true
     }
 

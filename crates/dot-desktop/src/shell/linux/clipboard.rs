@@ -5,6 +5,7 @@ use dot_api::{Image, ImageError};
 use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
 
 const CHANNELS: usize = 4;
+const LARGEST_PIXELS: usize = 64 * 1_024 * 1_024;
 
 /// On Linux the program that copied serves what it copied: the clipboard stays open as long as
 /// Dot runs.
@@ -27,7 +28,14 @@ pub(crate) fn pasted_image() -> Option<Result<Vec<u8>, ImageError>> {
     let pixels = on_clipboard(Clipboard::get_image)
         .inspect_err(|error| unless_empty(error, "the clipboard's image could not be read"))
         .ok()?;
-    let encoded = encoded(&pixels)?;
+    png_of(&pixels)
+}
+
+fn png_of(pixels: &ImageData<'_>) -> Option<Result<Vec<u8>, ImageError>> {
+    if pixels.bytes.len() > LARGEST_PIXELS {
+        return Some(Err(ImageError::TooLarge));
+    }
+    let encoded = encoded(pixels)?;
     if encoded.len() > Image::LARGEST {
         return Some(Err(ImageError::TooLarge));
     }

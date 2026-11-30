@@ -24,6 +24,11 @@ pub(crate) struct Wiring<'a, P: Parts> {
     pub(crate) mailbox: &'a P::Mailbox,
 }
 
+pub(crate) struct Unseen {
+    records: Vec<Record<'static>>,
+    start: Instant,
+}
+
 enum Shown {
     Restored(usize),
     Fresh(usize),
@@ -43,12 +48,16 @@ impl<P: Parts> Sessions<P> {
     }
 
     pub(crate) fn is_arranged_as(&self, arrangement: &Arrangement) -> bool {
+        self.has_the_sessions_of(arrangement) && arrangement.shown == self.shown_kept()
+    }
+
+    pub(crate) fn has_the_sessions_of(&self, arrangement: &Arrangement) -> bool {
         let mut kept = self.opened.iter().filter(|opened| is_kept(opened));
         let same_sessions = arrangement
             .sessions
             .iter()
             .all(|session| kept.next().is_some_and(|opened| is(opened, session)));
-        same_sessions && kept.next().is_none() && arrangement.shown == self.shown_kept()
+        same_sessions && kept.next().is_none()
     }
 
     pub(crate) fn kept_ids(&self) -> Vec<KeptId> {
@@ -70,10 +79,12 @@ impl<P: Parts> Sessions<P> {
             .into_iter()
             .map(|kept| {
                 let parts = open(kept.session.folder.clone());
-                self.restored(kept, parts, &wiring, (now, translator))
+                self.restored(kept, parts, &wiring, now)
             })
             .collect();
         self.place(restored, shown);
+        let active = self.active;
+        self.opened[active].see(translator);
     }
 
     fn restored(
@@ -81,12 +92,11 @@ impl<P: Parts> Sessions<P> {
         kept: Restored,
         parts: (P::Session, P::Chat),
         wiring: &Wiring<'_, P>,
-        (now, translator): (Instant, &P::Translator),
+        now: Instant,
     ) -> WindowSession<P> {
         let Restored {
             session: identity,
             records,
-            memory,
         } = kept;
         let resumes_at = records.last().map_or(Duration::ZERO, |last| {
             last.at.saturating_add(PAUSE_BETWEEN_LAUNCHES)
@@ -104,13 +114,7 @@ impl<P: Parts> Sessions<P> {
 
         spend_again(opened.session.as_ref(), &records);
         let start = now.checked_sub(resumes_at).unwrap_or(now);
-        let mut conversation = Conversation::default();
-        conversation.replay(records, start, translator);
-        conversation.pace_replies();
-        opened.conversation = conversation;
-        if let Some(memory) = memory {
-            opened.replies.recall(memory);
-        }
+        opened.unseen = Some(Unseen { records, start });
         opened.identity.name = identity.name;
         opened.folder = identity.folder;
         opened
@@ -159,8 +163,32 @@ impl<P: Parts> Sessions<P> {
     }
 }
 
+impl<P: Parts> WindowSession<P> {
+    pub(crate) fn has_exchanges(&self) -> bool {
+        self.conversation.has_exchanges() || self.unseen.as_ref().is_some_and(Unseen::has_exchanges)
+    }
+
+    pub(crate) fn see(&mut self, translator: &P::Translator) {
+        let Some(Unseen { records, start }) = self.unseen.take() else {
+            return;
+        };
+        let mut conversation = Conversation::default();
+        conversation.replay(records, start, translator);
+        conversation.pace_replies();
+        self.conversation = conversation;
+    }
+}
+
+impl Unseen {
+    fn has_exchanges(&self) -> bool {
+        self.records
+            .iter()
+            .any(|record| matches!(record.happened, Happened::Asked(_)))
+    }
+}
+
 fn is_kept<P: Parts>(opened: &WindowSession<P>) -> bool {
-    opened.conversation.has_exchanges() || opened.identity.name.is_some()
+    opened.has_exchanges() || opened.identity.name.is_some()
 }
 
 fn kept_session<P: Parts>(opened: &WindowSession<P>) -> KeptSession {

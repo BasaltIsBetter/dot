@@ -7,6 +7,7 @@ use dot_api::{Effort, Hue, Model, OutputCompaction, PermissionMode, Summaries, T
 use crate::settings::tests::test_settings;
 
 use super::*;
+use crate::app::tests::IdTranslator;
 use crate::app::tests::TestParts;
 use crate::event::Delivery;
 use crate::keeping::tests::MemoryArchive;
@@ -81,9 +82,9 @@ fn stops_the_replies_of_every_session() {
 fn steps_to_the_session_above_or_below_round_the_list() {
     let (mut sessions, _receiver) = sessions(3);
 
-    sessions.step(Step::Next);
+    sessions.step(Step::Next, &IdTranslator);
     let wrapped = sessions.active;
-    sessions.step(Step::Previous);
+    sessions.step(Step::Previous, &IdTranslator);
 
     assert_eq!(wrapped, 0);
     assert_eq!(sessions.active, 2);
@@ -93,8 +94,8 @@ fn steps_to_the_session_above_or_below_round_the_list() {
 fn switching_to_the_session_shown_or_to_none_changes_nothing() {
     let (mut sessions, _receiver) = sessions(2);
 
-    sessions.switch_to(1);
-    sessions.switch_to(9);
+    sessions.switch_to(1, &IdTranslator);
+    sessions.switch_to(9, &IdTranslator);
 
     assert_eq!(sessions.active, 1);
 }
@@ -106,7 +107,7 @@ fn opening_a_session_marks_it_read() {
     sessions.opened[0].unread = Some(start);
 
     let unread = sessions.unread();
-    sessions.switch_to(0);
+    sessions.switch_to(0, &IdTranslator);
 
     assert_eq!(unread, 1);
     assert_eq!(sessions.unread(), 0);
@@ -116,15 +117,15 @@ fn opening_a_session_marks_it_read() {
 #[test]
 fn closing_the_session_shown_shows_its_neighbour() {
     let (mut sessions, _receiver) = sessions(3);
-    sessions.switch_to(1);
+    sessions.switch_to(1, &IdTranslator);
     let third = sessions.opened[2].key;
 
-    sessions.close(1);
+    sessions.close(1, &IdTranslator);
 
     assert_eq!(sessions.opened.len(), 2);
     assert_eq!(sessions.active().key, third);
 
-    sessions.close(1);
+    sessions.close(1, &IdTranslator);
 
     assert_eq!(sessions.active, 0);
 }
@@ -134,7 +135,7 @@ fn closing_another_session_keeps_the_one_shown() {
     let (mut sessions, _receiver) = sessions(3);
     let shown = sessions.active().key;
 
-    sessions.close(0);
+    sessions.close(0, &IdTranslator);
 
     assert_eq!(sessions.active().key, shown);
     assert_eq!(sessions.active, 1);
@@ -144,8 +145,8 @@ fn closing_another_session_keeps_the_one_shown() {
 fn never_closes_the_last_session() {
     let (mut sessions, _receiver) = sessions(1);
 
-    sessions.close(0);
-    sessions.close(5);
+    sessions.close(0, &IdTranslator);
+    sessions.close(5, &IdTranslator);
 
     assert_eq!(sessions.opened.len(), 1);
 }
@@ -171,7 +172,7 @@ fn finds_a_session_by_its_key_and_says_whether_it_is_shown() {
 fn counts_the_sessions_and_those_unread_for_a_narrow_window() {
     let start = Instant::now();
     let (mut sessions, _receiver) = sessions(4);
-    sessions.switch_to(0);
+    sessions.switch_to(0, &IdTranslator);
 
     let read = sessions.count();
     sessions.opened[2].unread = Some(start);
@@ -258,7 +259,7 @@ fn tunes_the_model_and_the_effort_of_the_session_shown_only() {
         last_tuning(&recorded.tunings[0]),
         Some(test_settings().tuning)
     );
-    recorded.sessions.switch_to(0);
+    recorded.sessions.switch_to(0, &IdTranslator);
     assert_eq!(recorded.sessions.tuning(), test_settings().tuning);
 }
 
@@ -337,6 +338,6 @@ fn paints_only_the_session_shown() {
     assert_eq!(sessions.hue(), Hue::Amber);
     assert_eq!(sessions.opened[1].identity.hue, Hue::Amber);
     assert_eq!(sessions.opened[0].identity.hue, first);
-    sessions.switch_to(0);
+    sessions.switch_to(0, &IdTranslator);
     assert_eq!(sessions.hue(), first);
 }

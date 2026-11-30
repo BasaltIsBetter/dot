@@ -19,9 +19,10 @@ Baixe a versão mais recente nas [releases](https://github.com/BasaltIsBetter/do
   Aplicativos. Estas pré-versões ainda não são assinadas pela Apple: na primeira vez, permita em
   Ajustes do Sistema › Privacidade e Segurança › “Abrir Mesmo Assim”, ou execute
   `xattr -dr com.apple.quarantine /Applications/Dot.app`.
-- **Linux (x86_64 ou arm64, glibc 2.35 ou mais recente)**: descompacte o arquivo do seu processador
-  e execute o `install.sh` dele. O Dot é instalado em `~/.local/share/dot-app`, o comando `dot` em
-  `~/.local/bin`, com uma entrada no lançador de aplicativos.
+- **Linux (x86_64 ou arm64, glibc 2.35 ou mais recente, OpenSSL 3 com `libssl.so.3`)**:
+  descompacte o arquivo do seu processador e execute o `install.sh` dele. O Dot é instalado em
+  `~/.local/share/dot-app`, o comando `dot` em `~/.local/bin`, com uma entrada no lançador de
+  aplicativos.
 
 A partir do código-fonte, `./crates/dot/macos/install.sh` compila o app e o instala em
 `~/Applications`, com `dot` em `~/.local/bin`.
@@ -55,14 +56,14 @@ O log é gravado em `~/Library/Logs/Dot/dot.log` no Mac e em `~/.local/state/dot
 ## Agentes em contêineres
 
 Agentes podem viver em contêineres Docker (ou Podman) e ser chamados sob demanda, de um terminal ou
-pelo Claude no Dot (`@revisor olhe este arquivo`): cada agente mantém seu contêiner por projeto,
-acordado quando necessário, e sua memória em um volume próprio.
+pelo Claude no Dot (`@revisor olhe este arquivo`): cada agente tem um contêiner e uma pasta pessoal
+próprios por projeto, acordado por uma chamada e adormecido de novo um minuto depois da última.
 
 ```bash
 cargo build --release -p dot-container            # o comando: target/release/dot-agents
 dot-agents new revisor                            # descreve um agente, para editar depois
 dot-agents build                                  # constrói a imagem, com o Claude Code dentro
-dot-agents --folder ~/meu-projeto login revisor   # conecta o agente ao Claude, uma única vez
+dot-agents --folder ~/meu-projeto login revisor   # conecta o agente ao Claude, uma vez por projeto
 dot-agents --folder ~/meu-projeto call revisor "Revise o último commit"
 dot-agents list                                   # os agentes e seus contêineres
 dot-agents --folder ~/meu-projeto stop revisor    # põe o agente para dormir
@@ -81,14 +82,16 @@ inicia nenhum.
 | `minutes` | duração máxima de uma chamada | 30 |
 | `model`, `instructions` | modelo e instruções do Claude Code no contêiner | nenhum |
 | `command` | programa que responde no lugar do Claude Code (pedido na entrada, resposta na saída) | Claude Code |
-| `image` | imagem do contêiner; ela precisa ter `sh`, `tr`, `grep` e um `/home/agent` em que todos possam escrever | `dot-agent:latest` |
+| `image` | imagem do contêiner; ela precisa ter `sh`, `tr`, `grep`, `sleep` e um `/home/agent` em que todos possam escrever; nada mais nela pode ser alterado | `dot-agent:latest` |
 | `env` | nomes das variáveis repassadas ao agente | nenhuma |
 
 O contêiner não tem nenhum privilégio (`--cap-drop ALL`, `no-new-privileges`), roda com a
 identidade do usuário e só enxerga o projeto, no mesmo caminho que na máquina; a pasta pessoal
-inteira e a raiz do disco são recusadas. Lá dentro, o Claude Code não pede permissão: é o contêiner
-que limita o agente. Um agente em `write` pode, portanto, mudar qualquer coisa no projeto,
-incluindo `.git/hooks`. O Claude pode chamar os agentes no Dot quando `dot-agents` está ao lado de
+inteira, a raiz do disco e uma pasta que contém as descrições dos agentes são recusadas. Lá dentro,
+o Claude Code não pede permissão: é o contêiner que limita o agente. Um agente em `write` pode mudar
+o projeto, mas `.git`, `.claude`, `.cargo`, `.vscode` e `.envrc` na raiz dele ficam somente leitura
+quando existem (então ele não pode fazer commits); ainda pode criá-los se faltarem, e mudar o código
+do projeto, que depois roda na máquina. O Claude pode chamar os agentes no Dot quando `dot-agents` está ao lado de
 `dot` e a conexão passa pelo Claude Code; ainda não com uma chave de API.
 
 ## Verificar

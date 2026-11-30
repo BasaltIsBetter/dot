@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 
 use rustix::process::Pid;
 
@@ -10,8 +11,15 @@ const ENDED: [&str; 2] = ["Z", "X"];
 /// Returns whether a process of `group` has not ended yet, and is not only waiting to be
 /// collected.
 ///
+/// The process that leads the group is looked at first: while it runs, nothing else is read.
 /// When `/proc` cannot be read, the group is taken for one that still runs.
 pub(crate) fn is_more_than_ended_processes(group: Pid) -> bool {
+    let leader = Path::new(PROCESSES)
+        .join(group.as_raw_pid().to_string())
+        .join(STATE_FILE);
+    if fs::read(leader).is_ok_and(|state| runs_in(&String::from_utf8_lossy(&state), group)) {
+        return true;
+    }
     let Ok(entries) = fs::read_dir(PROCESSES) else {
         return true;
     };

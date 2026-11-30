@@ -141,6 +141,47 @@ fn ending_a_tool_marks_when_it_ended() {
 }
 
 #[test]
+fn a_tool_that_ends_without_a_row_asks_for_no_more_frames() {
+    let start = Instant::now();
+    let mut transcript = replying("look", start);
+    transcript.start_tool("t1".into(), read("layout.rs"), start);
+    let calm = after(start, 5_000);
+
+    transcript.end_tool("t1", None, calm);
+
+    assert!(!transcript.is_animating(after(start, 5_010)));
+}
+
+#[test]
+fn a_tool_that_sums_itself_up_cools_for_a_moment() {
+    let start = Instant::now();
+    let mut transcript = replying("test it", start);
+    transcript.start_tool("t1".into(), command("cargo test"), start);
+    let ended = after(start, 5_000);
+
+    transcript.end_tool("t1", Some(whole("⌘ cargo test  ✓")), ended);
+
+    assert!(transcript.is_animating(after(start, 5_010)));
+    assert!(!transcript.is_animating(after(start, 6_300)));
+}
+
+#[test]
+fn a_tool_the_end_of_the_reply_stops_asks_for_frames_only_if_it_shows() {
+    let start = Instant::now();
+    let mut quiet = replying("look", start);
+    quiet.start_tool("t1".into(), read("layout.rs"), start);
+    let mut shown = replying("fix", start);
+    shown.start_tool("t1".into(), edit("src/a.rs"), start);
+    shown.change_tool("t1", change_of("src/a.rs"), start);
+
+    quiet.settle_running_tools(after(start, 5_000));
+    shown.settle_running_tools(after(start, 5_000));
+
+    assert!(!quiet.is_animating(after(start, 5_010)));
+    assert!(shown.is_animating(after(start, 5_010)));
+}
+
+#[test]
 fn an_unknown_or_ended_tool_changes_nothing() {
     let start = Instant::now();
     let mut transcript = replying("look", start);
@@ -473,4 +514,18 @@ fn tells_when_its_blocks_will_have_all_their_rows() {
     assert_eq!(transcript.grows_until(), Some(after(start, 20 + 70 * 4)));
     transcript.grow_code(after(start, 20 + 70 * 4));
     assert_eq!(transcript.grows_until(), None);
+}
+
+#[test]
+fn a_tool_that_shows_rows_cools_for_a_moment_when_it_ends_even_without_a_line() {
+    let start = Instant::now();
+    let mut transcript = replying("fix it", start);
+    transcript.start_tool("t1".into(), edit("a.rs"), start);
+    transcript.change_tool("t1", change_of("src/a.rs"), start);
+    transcript.grow_code(after(start, 5_000));
+    let ended = after(start, 5_000);
+
+    transcript.end_tool("t1", None, ended);
+
+    assert_eq!(transcript.last_arrival, Some(ended));
 }

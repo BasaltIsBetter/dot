@@ -15,7 +15,10 @@ pub(crate) fn described<'a>(name: &'a str, input: &'a Value) -> (ToolKind, &'a s
         "bash" if input.get(RESTART).and_then(Value::as_bool) == Some(true) => {
             (ToolKind::Run, RESTART)
         }
-        "bash" | "Bash" => (ToolKind::Run, field("command")),
+        "bash" | "Bash" | "Monitor" | "PowerShell" | "mcp__workspace__bash" => {
+            (ToolKind::Run, field("command"))
+        }
+        "REPL" | "Eval" => (ToolKind::Run, field("code")),
         "str_replace_based_edit_tool" => match field("command") {
             "view" => (ToolKind::Read, field("path")),
             "create" => (ToolKind::Write, field("path")),

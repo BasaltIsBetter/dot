@@ -7,6 +7,7 @@ mod agent;
 mod command;
 mod conversation;
 mod keeping;
+mod text;
 mod tool;
 
 use std::borrow::Cow;
@@ -21,12 +22,14 @@ use dot_transcript::{rows, to_f32, wrap_characters};
 
 use crate::canvas::{Layout, Scene};
 use crate::conversation::Conversation;
-use crate::status_bar::{Activity, StatusBar};
+use crate::sessions::SessionKey;
+use crate::status_bar::{Activity, StatusBar, StatusNews};
 use crate::worker::Mailbox;
 
 pub use self::command::CommandBench;
 pub use self::conversation::{ConversationBench, ReplyBench, TintBench};
 pub use self::keeping::{RecorderBench, ReplayBench};
+pub use self::text::TextBench;
 pub use self::tool::ToolBench;
 
 const SELECTED_REPLY: &str = "A first paragraph long enough to wrap around the column of the conversation at least once, so that its rows end ragged and the selection has to follow them.\n\nA second paragraph, shorter.\n- a list item\n- another list item that goes on\n\nLast words.";
@@ -59,7 +62,12 @@ impl StripBench {
     #[must_use]
     pub fn new() -> Self {
         let mut status_bar = StatusBar::new(NoMail);
-        status_bar.report(FixedSession.status());
+        let key = SessionKey(1);
+        status_bar.gauge_for(key);
+        status_bar.report(StatusNews {
+            key,
+            status: FixedSession.status(),
+        });
         Self {
             status_bar,
             layout: Layout::reflowed(conversation::WINDOW, conversation::RETINA),

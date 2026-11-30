@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::measure::spark::SAMPLES_SHOWN;
 
 fn after(start: Instant, milliseconds: u64) -> Instant {
     start + Duration::from_millis(milliseconds)
@@ -265,4 +266,53 @@ fn tokens_counted_elsewhere_start_the_rate_and_the_spark() {
     let measures = meter.measures(start + Duration::from_millis(900));
     assert_eq!(measures.rate, Some(20));
     assert!(measures.spark.rates.iter().any(|&rate| rate > 0));
+}
+
+fn spark_the_long_way(meter: &Meter, until: Instant, now: Instant) -> Spark {
+    let Some(first) = meter.first else {
+        return Spark::default();
+    };
+    let samples = sample_count(until.saturating_duration_since(first));
+    let shown = samples.min(SAMPLES_SHOWN);
+    let rates: Vec<f64> = (samples - shown + 1..=samples)
+        .map(|sample| meter.written_over(first + SAMPLE_EVERY * sample))
+        .collect();
+    let newest = (meter.ended.is_none() && samples > 0).then(|| first + SAMPLE_EVERY * samples);
+    Spark::of(&rates, newest, now)
+}
+
+proptest! {
+    #[test]
+    fn draws_the_spark_in_one_pass_exactly_as_column_by_column(
+        pieces in prop::collection::vec((0_usize..400, 0_u64..450), 0..80),
+        looked in 0_u64..6_000,
+    ) {
+        let sent = Instant::now();
+        let mut meter = Meter::new(sent);
+        let mut at = sent;
+        for (characters, wait) in pieces {
+            at += Duration::from_millis(wait);
+            meter.hear(characters, &calibration(), at);
+        }
+        let now = at + Duration::from_millis(looked);
+
+        prop_assert_eq!(meter.measures(now).spark, spark_the_long_way(&meter, now, now));
+        prop_assert_eq!(meter.is_flashing(now), meter.measures(now).spark.is_flashing());
+    }
+}
+
+#[test]
+fn an_ended_reply_keeps_its_measures_and_forgets_its_pieces() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+    meter.hear(CHARACTERS_OF_TEN_TOKENS, &calibration(), after(sent, 100));
+    meter.hear(CHARACTERS_OF_TEN_TOKENS, &calibration(), after(sent, 500));
+
+    meter.end(None, after(sent, 900));
+    let at_the_end = meter.measures(after(sent, 900));
+
+    assert_eq!(meter.measures(after(sent, 60_000)), at_the_end);
+    assert_eq!(at_the_end.elapsed, Duration::from_millis(900));
+    assert!(meter.arrivals.is_empty());
+    assert!(!meter.is_flashing(after(sent, 1_000)));
 }

@@ -1,7 +1,7 @@
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 
-use dot_api::{Column, Effort};
+use dot_api::{Column, Effort, PermissionMode};
 
 use super::*;
 use crate::git::tests::ScratchFolder;
@@ -74,7 +74,7 @@ fn reads_no_more_than_its_largest_file() {
 
     let loaded = FilePreferences::new(Some(folder.path().to_path_buf())).load(&defaults());
 
-    assert_eq!(loaded, defaults());
+    assert_eq!(loaded, asking(defaults()));
 }
 
 #[test]
@@ -90,13 +90,37 @@ fn reads_a_file_just_under_its_largest_size() {
 }
 
 #[test]
-fn a_folder_in_place_of_the_file_gives_the_defaults() {
+fn a_folder_in_place_of_the_file_gives_the_defaults_asking_first() {
     let folder = ScratchFolder::new("settings-dir");
     fs::create_dir(folder.path().join(FILE_NAME)).unwrap();
 
     let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
 
-    assert_eq!(preferences.load(&defaults()), defaults());
+    assert_eq!(preferences.load(&defaults()), asking(defaults()));
+}
+
+#[test]
+fn a_file_it_cannot_open_makes_claude_ask_first() {
+    let folder = ScratchFolder::new("settings-locked");
+    let path = folder.write(FILE_NAME, "{}");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = fs::File::open(&path).is_ok();
+
+    let loaded = FilePreferences::new(Some(folder.path().to_path_buf())).load(&defaults());
+
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    if !readable_anyway {
+        assert_eq!(loaded, asking(defaults()));
+    }
+}
+
+#[test]
+fn a_missing_file_keeps_the_default_actions() {
+    let folder = ScratchFolder::new("settings-missing");
+
+    let loaded = FilePreferences::new(Some(folder.path().to_path_buf())).load(&defaults());
+
+    assert_eq!(loaded.permissions, PermissionMode::Bypass);
 }
 
 #[test]
@@ -138,4 +162,11 @@ fn reads_a_file_of_sixty_kibibytes() {
     let loaded = FilePreferences::new(Some(folder.path().to_path_buf())).load(&defaults());
 
     assert_eq!(loaded.tuning.effort, Effort::Low);
+}
+
+fn asking(settings: Settings) -> Settings {
+    Settings {
+        permissions: PermissionMode::Ask,
+        ..settings
+    }
 }

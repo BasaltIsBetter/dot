@@ -103,15 +103,15 @@ impl Chat for Forgetful {
 }
 
 #[test]
-fn a_chat_that_keeps_no_memory_writes_nothing() {
-    let mut memory = Vec::new();
+fn a_chat_that_keeps_no_memory_remembers_nothing() {
+    let mut forgetful = Forgetful;
 
-    Forgetful
-        .remember(&mut memory)
-        .expect("a vector takes every byte");
-    Forgetful.recall(b"anything".to_vec());
+    forgetful.recall(Recalled {
+        state: b"anything".to_vec(),
+        history: b"else".to_vec(),
+    });
 
-    assert_eq!(memory, Vec::<u8>::new());
+    assert_eq!(forgetful.remember().unwrap(), Memory::default());
 }
 
 #[test]

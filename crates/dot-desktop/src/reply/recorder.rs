@@ -121,11 +121,18 @@ impl<J: Journal> Recorder<J> {
     }
 
     pub(crate) fn remember(&mut self, chat: &impl Chat) {
-        let kept = self
-            .journal
-            .keep_memory(&|memory: &mut dyn std::io::Write| chat.remember(memory));
+        let kept = chat
+            .remember()
+            .map_err(ArchiveError::from)
+            .and_then(|memory| self.journal.keep_memory(&memory));
         if let Err(error) = kept {
             self.warn(&error);
+        }
+    }
+
+    pub(crate) fn recall_into(&mut self, chat: &mut impl Chat) {
+        if let Some(memory) = self.journal.recall_memory() {
+            chat.recall(memory);
         }
     }
 

@@ -11,6 +11,7 @@ pub(crate) enum AcquiredFrame {
     Skipped,
     Late,
     Outdated,
+    Lost,
 }
 
 pub(crate) fn encode_frame(
@@ -53,9 +54,8 @@ pub(crate) fn acquire(current: CurrentSurfaceTexture) -> Result<AcquiredFrame, D
         CurrentSurfaceTexture::Occluded => Ok(AcquiredFrame::Skipped),
         CurrentSurfaceTexture::Timeout => Ok(AcquiredFrame::Late),
         CurrentSurfaceTexture::Outdated => Ok(AcquiredFrame::Outdated),
-        CurrentSurfaceTexture::Lost | CurrentSurfaceTexture::Validation => {
-            Err(DesktopError::SurfaceLost)
-        }
+        CurrentSurfaceTexture::Lost => Ok(AcquiredFrame::Lost),
+        CurrentSurfaceTexture::Validation => Err(DesktopError::SurfaceLost),
     }
 }
 

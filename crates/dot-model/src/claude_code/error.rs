@@ -16,6 +16,12 @@ pub(crate) enum ClaudeCodeError {
     NoResultSaying(ExitStatus, String),
 }
 
+impl ClaudeCodeError {
+    pub(crate) const fn says_why(&self) -> bool {
+        matches!(self, Self::NoResultSaying(..))
+    }
+}
+
 pub(crate) fn no_result(status: ExitStatus, said: &str) -> ClaudeCodeError {
     let Some(line) = said
         .lines()

@@ -77,6 +77,9 @@ pub(crate) fn clash(
     neighbours: &dyn Neighbours,
 ) -> Option<String> {
     let file = located(path, folder)?;
+    if !file.exists() {
+        return None;
+    }
     let clash = neighbours.clash(&file, Instant::now())?;
     Some(words::clash(&relative(path, folder), &clash))
 }

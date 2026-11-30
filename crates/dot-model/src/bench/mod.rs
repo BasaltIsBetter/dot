@@ -71,8 +71,40 @@ pub fn read_reply(stream: &[u8]) -> usize {
 /// returns how many bytes the request carries in all.
 #[must_use]
 pub fn prepare_request(history: &[u8]) -> usize {
-    let head = messages::head(Model::OPUS_5_5.id, Effort::High, SYSTEM, None);
+    let head = messages::head(Model::OPUS_5_5.id, Effort::High, SYSTEM, (None, true));
     head.map_or(0, |head| head.len() + history.len())
+}
+
+/// Returns a conversation of about `length` bytes as the memory of the Messages API keeps it:
+/// prompts and answers in turn, their texts full of commas, quotes and brackets.
+#[must_use]
+pub fn kept_conversation(length: usize) -> Vec<u8> {
+    let text = "a \"quoted\" word, [a list], {a set}, and more words ".repeat(64);
+    let mut history = Vec::with_capacity(length + text.len() * 2);
+    let mut assistant = false;
+    while history.len() < length {
+        if !history.is_empty() {
+            history.push(b',');
+        }
+        let message = if assistant {
+            serde_json::json!({"role": "assistant", "content": [{"type": "text", "text": text}]})
+        } else {
+            serde_json::json!({"role": "user", "content": text})
+        };
+        if serde_json::to_writer(&mut history, &message).is_err() {
+            break;
+        }
+        assistant = !assistant;
+    }
+    history
+}
+
+/// Takes `history` up as a conversation recalled at launch, and returns whether it was one.
+#[must_use]
+pub fn take_up(history: Vec<u8>) -> bool {
+    let mut chat = messages::MessagesChat::new(Model::OPUS_5_5, Effort::High);
+    chat.take_up(history);
+    !chat.history().is_empty()
 }
 
 /// Returns what Claude Code prints of a reply carrying `length` bytes of text, one JSON line per

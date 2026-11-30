@@ -22,6 +22,15 @@ fn hear(conversation: &mut Conversation, event: ReplyEvent, now: Instant) {
     conversation.hear(event, now, &IdTranslator);
 }
 
+fn pause(conversation: &mut Conversation, now: Instant) {
+    conversation.type_key(
+        crate::conversation::prompter::Intent::Pause,
+        now,
+        || None,
+        &IdTranslator,
+    );
+}
+
 fn flow(conversation: &mut Conversation, now: Instant) -> Option<Ended> {
     conversation.flow(now, &IdTranslator)
 }
@@ -92,6 +101,80 @@ fn keeps_pacing_while_something_waits() {
     hear(&mut conversation, text("un deux trois quatre"), start);
 
     assert!(conversation.is_pacing());
+}
+
+#[test]
+fn a_pause_stops_the_pacing_and_the_frames_it_asks_for() {
+    let start = Instant::now();
+    let mut conversation = paced("hi", start);
+    hear(
+        &mut conversation,
+        text("un deux trois quatre cinq six"),
+        start,
+    );
+    let pacing = conversation.is_pacing();
+
+    pause(&mut conversation, start);
+
+    assert!(pacing);
+    assert!(conversation.pause.is_some());
+    assert!(!conversation.is_pacing());
+}
+
+#[test]
+fn the_instrument_stops_at_the_real_end_even_while_the_text_waits() {
+    let start = Instant::now();
+    let mut conversation = paced("hi", start);
+    hear(
+        &mut conversation,
+        text("un deux trois quatre cinq six sept"),
+        start,
+    );
+
+    conversation.end_reply(None, Some(7), after(start, 10));
+
+    assert!(conversation.is_live());
+    assert_eq!(conversation.instrument.next_change(after(start, 20)), None);
+}
+
+#[test]
+fn flows_everything_at_once_unless_paused() {
+    let start = Instant::now();
+    let mut conversation = paced("hi", start);
+    hear(
+        &mut conversation,
+        text("un deux trois quatre cinq six"),
+        start,
+    );
+    type_text(&mut conversation, "next", start);
+    press_return(&mut conversation, start);
+    conversation.end_reply(None, Some(6), start);
+
+    let ended = conversation.flow_at_once(after(start, 1), &IdTranslator);
+
+    assert!(shown(&conversation).ends_with("un deux trois quatre cinq six"));
+    assert_eq!(
+        ended.and_then(|ended| ended.next).map(|prompt| prompt.text),
+        Some("next".to_owned())
+    );
+}
+
+#[test]
+fn flows_nothing_at_once_during_a_pause() {
+    let start = Instant::now();
+    let mut conversation = paced("hi", start);
+    hear(
+        &mut conversation,
+        text("un deux trois quatre cinq six"),
+        start,
+    );
+    let before = shown(&conversation);
+    pause(&mut conversation, start);
+
+    let ended = conversation.flow_at_once(after(start, 1), &IdTranslator);
+
+    assert!(ended.is_none());
+    assert_eq!(shown(&conversation), before);
 }
 
 #[test]

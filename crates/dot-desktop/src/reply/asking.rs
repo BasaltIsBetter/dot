@@ -88,6 +88,10 @@ impl<W: Wakefulness> Permissions for Asker<'_, W> {
             answered(&answers, cancellation)
         })
     }
+
+    fn asks_first(&self) -> bool {
+        self.asking.shared().policy.asks_first()
+    }
 }
 
 fn answered(answers: &Receiver<Decision>, cancellation: &Cancellation) -> Decision {

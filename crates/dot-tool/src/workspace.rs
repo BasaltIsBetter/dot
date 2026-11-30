@@ -1,9 +1,10 @@
 use std::borrow::Cow;
-use std::fs;
+use std::fs::{self, Metadata};
 use std::io::{self, Read};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use dot_api::{LARGEST_EDITED, Workspace, WorkspaceError};
+use dot_api::{LARGEST_EDITED, Opened, Stamp, Workspace, WorkspaceError};
 use dot_process::open_without_waiting;
 
 use crate::file::store::{read_first_line, write_atomically};
@@ -15,6 +16,7 @@ const LF: &str = "\n";
 const HIDDEN: char = '.';
 const FOLDER_MARK: char = '/';
 const ITSELF: &str = ".";
+const NANOSECONDS: i128 = 1_000_000_000;
 
 /// [`Workspace`] of a session's folder on this Mac, and of the files Claude changed elsewhere.
 ///
@@ -54,7 +56,7 @@ impl LocalWorkspace {
 }
 
 impl Workspace for LocalWorkspace {
-    fn read(&self, path: &str) -> Result<String, WorkspaceError> {
+    fn read(&self, path: &str) -> Result<Opened, WorkspaceError> {
         let path = self.resolved(path)?;
         let (file, metadata) = open_without_waiting(&path).map_err(|error| failed(&error))?;
         if !metadata.is_file() {
@@ -68,13 +70,20 @@ impl Workspace for LocalWorkspace {
             return Err(WorkspaceError::TooLarge);
         }
         let text = String::from_utf8(bytes).map_err(|_| WorkspaceError::NotText)?;
-        Ok(text.replace(CRLF, LF))
+        Ok(Opened {
+            text: text.replace(CRLF, LF),
+            stamp: stamp_of(&metadata),
+        })
     }
 
-    fn write(&self, path: &str, text: &str) -> Result<(), WorkspaceError> {
+    fn write(&self, path: &str, text: &str, expected: &Stamp) -> Result<Stamp, WorkspaceError> {
         let path = self.resolved(path)?;
         if path.is_dir() {
             return Err(WorkspaceError::NotAFile);
+        }
+        let now = fs::metadata(&path).map_err(|_| WorkspaceError::Changed)?;
+        if stamp_of(&now) != *expected {
+            return Err(WorkspaceError::Changed);
         }
         let original = read_first_line(&path).map_err(WorkspaceError::Failed)?;
         let crlf = original
@@ -86,7 +95,9 @@ impl Workspace for LocalWorkspace {
             Cow::Borrowed(text)
         };
         let permissions = original.and_then(|original| original.permissions);
-        write_atomically(&path, text.as_bytes(), permissions).map_err(|error| failed(&error))
+        write_atomically(&path, text.as_bytes(), permissions)
+            .map(|written| stamp_of(&written))
+            .map_err(|error| failed(&error))
     }
 
     fn list(&self, path: &str) -> Result<Vec<String>, WorkspaceError> {
@@ -109,6 +120,14 @@ impl Workspace for LocalWorkspace {
             .collect();
         names.sort_by_cached_key(|name| name.to_lowercase());
         Ok(names)
+    }
+}
+
+fn stamp_of(metadata: &Metadata) -> Stamp {
+    Stamp {
+        length: metadata.len(),
+        changed: i128::from(metadata.mtime()) * NANOSECONDS + i128::from(metadata.mtime_nsec()),
+        identity: (metadata.dev(), metadata.ino()),
     }
 }
 

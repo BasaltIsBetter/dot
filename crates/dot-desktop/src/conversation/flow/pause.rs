@@ -1,5 +1,6 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::mem;
+use std::ops::Range;
 use std::time::Instant;
 
 use dot_api::{ImageError, Opening, Prompt, ReplyEvent, Translator};
@@ -19,7 +20,7 @@ pub(crate) struct Pause {
 pub(crate) struct Queued {
     pub(super) text: String,
     pub(super) attachments: Vec<Attachment>,
-    pub(super) rows: Cell<Option<(TextWidth, usize)>>,
+    pub(super) wrapped: RefCell<Option<(TextWidth, Vec<Range<usize>>)>>,
 }
 
 enum Resumed {
@@ -35,14 +36,19 @@ struct Ended {
 
 impl Queued {
     pub(super) fn rows_at(&self, width: TextWidth) -> usize {
-        if let Some((known, rows)) = self.rows.get()
-            && known == width
-        {
-            return rows;
+        self.with_rows(width, <[Range<usize>]>::len) + self.attachments.len()
+    }
+
+    pub(super) fn with_rows<T>(
+        &self,
+        width: TextWidth,
+        read: impl FnOnce(&[Range<usize>]) -> T,
+    ) -> T {
+        let mut wrapped = self.wrapped.borrow_mut();
+        if wrapped.as_ref().is_none_or(|(known, _)| *known != width) {
+            *wrapped = Some((width, wrap(&self.text, width.columns())));
         }
-        let rows = wrap(&self.text, width.columns()).len() + self.attachments.len();
-        self.rows.set(Some((width, rows)));
-        rows
+        read(wrapped.as_ref().map_or(&[][..], |(_, rows)| rows))
     }
 }
 
@@ -119,7 +125,7 @@ impl Conversation {
         }
         queued.text.push_str(&text);
         queued.attachments.extend(attachments);
-        queued.rows.set(None);
+        *queued.wrapped.get_mut() = None;
         Ok(())
     }
 

@@ -53,7 +53,6 @@ jobs:
           persist-credentials: false
       - name: Install the toolchain of rust-toolchain.toml
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build and pack
         run: |
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
@@ -91,7 +90,6 @@ jobs:
           persist-credentials: false
       - name: Install the toolchain of rust-toolchain.toml
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build and pack
         run: echo "archive=$(./crates/dot/linux/bundle.sh | tail -n 1)" >> "$GITHUB_ENV"
       - name: Install the bundle into an empty home
@@ -121,16 +119,16 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Wait for ci.yml on this commit
+      - name: Wait for the latest ci.yml run on this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 140); do
             state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=20" --jq '
-              [.workflow_runs[] | select(.status == "completed") | .conclusion] as $ended
-              | if any($ended[]; . == "success") then "success"
-                elif any($ended[]; . == "failure" or . == "timed_out") then "failure"
-                else "waiting" end')" || state="unreachable"
+              (.workflow_runs | sort_by(.run_number) | last) as $latest
+              | if $latest == null or $latest.status != "completed" then "waiting"
+                elif $latest.conclusion == "success" then "success"
+                else "failure" end')" || state="unreachable"
             echo "attempt $attempt: ci on $GITHUB_SHA is $state"
             case "$state" in
               success) exit 0 ;;
@@ -153,11 +151,33 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: dist
-          merge-multiple: true
+          path: artifacts
+      - name: Gather each file the release expects, once
+        run: |
+          set -euo pipefail
+          mkdir dist
+          gather() {
+            local found=()
+            for file in "artifacts/$1"/$2; do [ -f "$file" ] && found+=("$file"); done
+            [ "${#found[@]}" -eq 1 ] || { echo "::error::artifacts/$1: ${#found[@]} files match $2, one expected"; exit 1; }
+            [ ! -e "dist/$(basename "${found[0]}")" ] || { echo "::error::$(basename "${found[0]}") comes twice"; exit 1; }
+            cp "${found[0]}" dist/
+          }
+          gather notes notes.md
+          gather macos 'Dot-*-macos-arm64.zip'
+          gather macos 'Dot-*-macos-arm64.dSYM.zip'
+          gather linux-x86_64 'dot-*-x86_64-unknown-linux-gnu.tar.gz'
+          gather linux-aarch64 'dot-*-aarch64-unknown-linux-gnu.tar.gz'
+          ls -l dist
       - name: Checksums
         working-directory: dist
         run: sha256sum Dot-*.zip dot-*.tar.gz | tee SHA256SUMS
+      - name: The tag still names the commit that was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)"
+          [ "$tagged" = "$GITHUB_SHA" ] || { echo "::error::$GITHUB_REF_NAME now names $tagged, but $GITHUB_SHA was built"; exit 1; }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

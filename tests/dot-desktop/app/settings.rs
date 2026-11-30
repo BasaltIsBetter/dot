@@ -20,7 +20,6 @@ use crate::event::{Delivery, Wheel, WindowAction};
 use crate::reply::tests::{ScriptedChat, connected, wait_until};
 use crate::settings::tests::{MemoryPreferences, test_settings};
 use crate::sign_in::Report;
-use crate::status_bar::FixedSession;
 use dot_api::Connection;
 
 fn command(text: &str) -> WindowAction {
@@ -50,7 +49,8 @@ fn keeping_in(preferences: MemoryPreferences, chat: ScriptedChat) -> (TestApp, R
         Delivery::SignIn(Report::Checked(Ok(Some(Connection::ApiKey)))),
         now,
     );
-    deliver(&mut app, Delivery::Session(FixedSession::default().0), now);
+    let status = crate::app::tests::status_of_the_shown(&app);
+    deliver(&mut app, status, now);
     (app, receiver)
 }
 
@@ -233,7 +233,7 @@ fn each_session_keeps_its_own_model_and_effort() {
     act(&mut app, named(NamedKey::ArrowRight));
     act(&mut app, command(","));
 
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
     settled(&mut app);
     let first_strip = shown_strip(&app);
     act(&mut app, command(","));
@@ -251,7 +251,7 @@ fn each_session_keeps_its_own_model_and_effort() {
     assert_eq!(app.settings.tuning.effort, Effort::High);
     assert!(first_strip.contains("Opus 5.5"), "{first_strip}");
     act(&mut app, command(","));
-    app.sessions.switch_to(1);
+    app.sessions.switch_to(1, &IdTranslator);
     settled(&mut app);
     assert!(
         shown_strip(&app).contains("Sonnet 5.5"),
@@ -270,7 +270,7 @@ fn a_new_model_glows_only_in_its_own_session() {
     app.close_settings(now);
 
     let glowing = app.tuned_heats(now);
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
 
     assert_eq!(glowing, [u8::MAX, 0]);
     assert_eq!(app.tuned_heats(now), [0, 0]);
@@ -373,7 +373,7 @@ fn a_new_colour_reaches_only_the_session_shown_and_is_kept() {
     assert_eq!(app.settings.color, Hue::Green);
     assert_eq!(app.palette().live, Hue::Green.rgb());
     assert_eq!(app.colours().tool, Some(Hue::Green.rgb()));
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
     assert_eq!(first, Hue::Violet);
     assert_eq!(app.palette().live, first.rgb());
     assert_eq!(app.colours().tool, Some(first.rgb()));

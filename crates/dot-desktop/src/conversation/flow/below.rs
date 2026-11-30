@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::Instant;
 
 use dot_api::{Text, Translator};
@@ -7,9 +8,9 @@ use crate::conversation::flow::Conversation;
 use crate::conversation::flow::pause::Queued;
 use crate::conversation::flow::question::Question;
 use crate::conversation::prompter::Mark;
-use crate::conversation::stage::{Stage, rows_in_sight};
+use crate::conversation::stage::{Stage, rows_in_sight, within_columns};
 use crate::conversation::suggestion::Hint;
-use dot_transcript::{Ink, Line, MARKER, Placed, Plan, Span, TEXT_INDENT, TextWidth, wrap};
+use dot_transcript::{Ink, Line, MARKER, Placed, Plan, Span, TEXT_INDENT, TextWidth};
 
 const QUEUED_INK: Ink = Ink::Secondary;
 const QUEUED_SUFFIX_INK: Ink = Ink::Receding;
@@ -174,12 +175,24 @@ fn queued_lines(
     (top_of, row, height): (impl Fn(usize) -> f32, f32, f32),
     translator: &impl Translator,
 ) -> Vec<Placed> {
-    let rows = wrap(&queued.text, width.columns());
+    queued.with_rows(width, |rows| {
+        placed_queued(queued, rows, width, (top_of, row, height), translator)
+    })
+}
+
+fn placed_queued(
+    queued: &Queued,
+    rows: &[Range<usize>],
+    width: TextWidth,
+    (top_of, row, height): (impl Fn(usize) -> f32, f32, f32),
+    translator: &impl Translator,
+) -> Vec<Placed> {
     let count = rows.len() + queued.attachments.len();
     rows_in_sight(count, &top_of, row, height)
         .filter_map(|index| {
             let mut line = if let Some(range) = rows.get(index) {
-                let text = Span::new(&queued.text[range.clone()], QUEUED_INK);
+                let shown = within_columns(&queued.text[range.clone()], width.columns());
+                let text = Span::new(shown, QUEUED_INK);
                 if index == 0 {
                     Line::new(0, vec![Span::new(MARKER, QUEUED_INK), text])
                 } else {

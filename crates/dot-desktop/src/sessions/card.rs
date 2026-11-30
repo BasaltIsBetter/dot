@@ -1,3 +1,5 @@
+use std::ffi::OsStr;
+use std::path::Path;
 use std::time::Instant;
 
 use dot_api::{Text, Translator};
@@ -28,7 +30,6 @@ pub(crate) struct Card {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct CardLook<'a> {
-    pub(crate) project: Option<&'a str>,
     pub(crate) renaming: Option<&'a NameField>,
 }
 
@@ -49,7 +50,7 @@ impl Card {
     pub(crate) fn of<P: Parts>(
         opened: &WindowSession<P>,
         here: bool,
-        look: &CardLook<'_>,
+        look: CardLook<'_>,
         now: Instant,
         translator: &impl Translator,
     ) -> Self {
@@ -68,7 +69,7 @@ impl Card {
             live: opened.identity.hue.rgb(),
         };
         Self {
-            name: shown_name(opened, look.project, translator),
+            name: shown_name(opened, translator),
             here,
             state,
             foot: conversation
@@ -89,9 +90,13 @@ impl Card {
 
 pub(crate) fn shown_name<P: Parts>(
     opened: &WindowSession<P>,
-    project: Option<&str>,
     translator: &impl Translator,
 ) -> String {
+    let project = opened
+        .folder
+        .as_deref()
+        .and_then(Path::file_name)
+        .and_then(OsStr::to_str);
     opened
         .identity
         .name

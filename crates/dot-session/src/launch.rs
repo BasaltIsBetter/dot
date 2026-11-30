@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 const OPTION_PREFIX: &[u8] = b"-";
 
@@ -7,24 +7,30 @@ const OPTION_PREFIX: &[u8] = b"-";
 /// else the current folder.
 ///
 /// A relative argument is taken from the current folder. The root of the disk, where macOS starts
-/// an app opened from the Finder or the Dock, is no project and yields `None`, as does a missing
-/// current folder. Nothing is read from the disk: the folder may not exist.
+/// an app opened from the Finder or the Dock, is no project and yields `None`, as do the user's
+/// `home` folder, where a new terminal starts, too wide to be one project (a "yes, always" on its
+/// files would cover the shell's settings and what macOS starts at login), and a missing current
+/// folder; `.` and `..` are resolved by name for these. Nothing is read from the disk: the folder
+/// may not exist.
 ///
 /// # Examples
 ///
 /// ```
 /// use std::ffi::OsString;
-/// use std::path::PathBuf;
+/// use std::path::{Component, Path, PathBuf};
 ///
+/// let home = Path::new("/Users/me");
 /// let arguments = [OsString::from("-psn_0_42"), OsString::from("Dot")];
-/// let folder = dot_session::launch_folder(arguments, Some(PathBuf::from("/Users/me")));
+/// let folder = dot_session::launch_folder(arguments, Some(home.to_path_buf()), Some(home));
 ///
 /// assert_eq!(folder, Some(PathBuf::from("/Users/me/Dot")));
+/// assert_eq!(dot_session::launch_folder([], Some(home.to_path_buf()), Some(home)), None);
 /// ```
 #[must_use]
 pub fn launch_folder(
     arguments: impl IntoIterator<Item = OsString>,
     current_folder: Option<PathBuf>,
+    home: Option<&Path>,
 ) -> Option<PathBuf> {
     let argument = arguments
         .into_iter()
@@ -36,7 +42,24 @@ pub fn launch_folder(
         Some(path) => current_folder?.join(path),
         None => current_folder?,
     };
-    folder.parent().is_some().then_some(folder)
+    let place = lexically(&folder);
+    let is_root = place.parent().is_none();
+    let is_home = home.is_some_and(|home| lexically(home) == place);
+    (!is_root && !is_home).then_some(folder)
+}
+
+fn lexically(path: &Path) -> PathBuf {
+    let mut place = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                place.pop();
+            }
+            other => place.push(other),
+        }
+    }
+    place
 }
 
 #[cfg(test)]

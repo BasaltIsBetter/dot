@@ -12,6 +12,7 @@ const SECONDS_IN_A_DAY: u64 = 24 * 60 * 60;
 const FOLDER_OF_ITS_OWNER: u32 = 0o700;
 const FILE_OF_ITS_OWNER: u32 = 0o600;
 const OPEN_TO_OTHERS: u32 = 0o077;
+const CACHE_IN_THE_HOME_FOLDER: &str = ".cache";
 const BYTES_IN_A_MEBIBYTE: usize = 1_024 * 1_024;
 const BYTES_IN_A_MEBIBYTE_OF_A_FOLDER: u64 = 1_024 * 1_024;
 const THE_FOLDER_OF_WHOLE_OUTPUTS_IS_OPEN_TO_OTHER_USERS: &str =
@@ -30,12 +31,13 @@ pub const MOST_MEBIBYTES_IN_ALL: u64 = 512;
 /// Each one is a file only its owner can read, in a folder that is its owner's and that only
 /// its owner can open: an output may hold what a command printed of a secret. No more than
 /// [`MOST_MEBIBYTES_KEPT`] mebibytes are kept of an output, and no more than
-/// [`MOST_MEBIBYTES_IN_ALL`] of all of them: before a new one is started, the oldest are
-/// forgotten until it fits. When the folder is refused, the file goes to the fallback folder,
-/// if there is one, under the same checks.
+/// [`MOST_MEBIBYTES_IN_ALL`] of all of them: once a new one is started, the oldest are
+/// forgotten until it fits. When the folder is refused, the file goes to the first fallback
+/// folder that is not, under the same checks. Nothing in a folder is forgotten before the
+/// folder is known to be the user's own.
 pub struct WholeOutputs {
     folder: PathBuf,
-    fallback: Option<PathBuf>,
+    fallbacks: Vec<PathBuf>,
     name: String,
     now: SystemTime,
     pub(crate) most_kept: usize,
@@ -53,7 +55,7 @@ impl WholeOutputs {
             .map_or(0, |since| since.as_secs() % SECONDS_IN_A_DAY);
         Self {
             folder,
-            fallback: None,
+            fallbacks: Vec::new(),
             name: format!("{second_of_the_day}-{process}"),
             now,
             most_kept: MOST_MEBIBYTES_KEPT * BYTES_IN_A_MEBIBYTE,
@@ -61,14 +63,13 @@ impl WholeOutputs {
         }
     }
 
-    /// Returns the same keeper, which keeps an output in `fallback` when its own folder is
-    /// refused: another user made it, it is open to others, or it cannot be made.
+    /// Returns the same keeper, which keeps an output in `fallback` when its own folder, and
+    /// every fallback given before this one, is refused: another user made it, it is open to
+    /// others, or it cannot be made.
     #[must_use]
-    pub fn or_else_in(self, fallback: PathBuf) -> Self {
-        Self {
-            fallback: Some(fallback),
-            ..self
-        }
+    pub fn or_else_in(mut self, fallback: PathBuf) -> Self {
+        self.fallbacks.push(fallback);
+        self
     }
 
     /// Writes `output` to its file and returns the path, after forgetting the outputs kept for
@@ -76,7 +77,7 @@ impl WholeOutputs {
     ///
     /// # Errors
     ///
-    /// Returns an error if, in the folder and then in the fallback, the folder cannot be
+    /// Returns an error if, in the folder and then in each fallback, the folder cannot be
     /// created, is open to other users or belongs to one, or the file already exists; or if the
     /// file cannot be written.
     pub fn keep(&self, output: &[u8]) -> io::Result<PathBuf> {
@@ -90,14 +91,17 @@ impl WholeOutputs {
     ///
     /// # Errors
     ///
-    /// Returns an error if, in the folder and then in the fallback, the folder cannot be
+    /// Returns an error if, in the folder and then in each fallback, the folder cannot be
     /// created, is open to other users or belongs to one, or the file already exists.
     pub fn start(&self) -> io::Result<Kept> {
-        self.start_in(&self.folder).or_else(|refusal| {
-            self.fallback
-                .as_deref()
-                .map_or(Err(refusal), |fallback| self.start_in(fallback))
-        })
+        let mut started = self.start_in(&self.folder);
+        for fallback in &self.fallbacks {
+            if started.is_ok() {
+                break;
+            }
+            started = self.start_in(fallback);
+        }
+        started
     }
 
     fn start_in(&self, folder_path: &Path) -> io::Result<Kept> {
@@ -109,7 +113,6 @@ impl WholeOutputs {
         if !folder.is_dir() || folder.mode() & OPEN_TO_OTHERS != 0 {
             return Err(refused(THE_FOLDER_OF_WHOLE_OUTPUTS_IS_OPEN_TO_OTHER_USERS));
         }
-        self.forget_the_old(folder_path);
 
         let path = folder_path.join(&self.name);
         let file = OpenOptions::new()
@@ -121,6 +124,7 @@ impl WholeOutputs {
             fs::remove_file(&path)?;
             return Err(refusal);
         }
+        self.forget_the_old(folder_path, &path);
         Ok(Kept {
             file,
             path,
@@ -129,12 +133,12 @@ impl WholeOutputs {
         })
     }
 
-    fn forget_the_old(&self, folder: &Path) {
+    fn forget_the_old(&self, folder: &Path, started: &Path) {
         let Ok(kept) = fs::read_dir(folder) else {
             return;
         };
         let mut young = Vec::new();
-        for file in kept.flatten() {
+        for file in kept.flatten().filter(|file| file.path() != started) {
             let Ok(metadata) = file.metadata() else {
                 continue;
             };
@@ -177,6 +181,21 @@ pub fn in_own_temporary_folder(named: Option<OsString>) -> Option<PathBuf> {
     named
         .map(PathBuf::from)
         .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(WHOLE_OUTPUTS_FOLDER))
+}
+
+/// Returns where outputs are kept whole inside the user's own cache folder: the one `cache`
+/// names (`XDG_CACHE_HOME`), or else `.cache` in the `home` folder. `None` when neither is
+/// named by an absolute path.
+#[must_use]
+pub fn in_own_cache_folder(cache: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
+    let absolute = |named: Option<OsString>| {
+        named
+            .map(PathBuf::from)
+            .filter(|folder| folder.is_absolute())
+    };
+    absolute(cache)
+        .or_else(|| absolute(home).map(|home| home.join(CACHE_IN_THE_HOME_FOLDER)))
         .map(|folder| folder.join(WHOLE_OUTPUTS_FOLDER))
 }
 

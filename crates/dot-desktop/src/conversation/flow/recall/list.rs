@@ -55,6 +55,10 @@ impl Recall {
         self.prompts.get(at).map(|prompt| (at, prompt.as_str()))
     }
 
+    pub(crate) fn index_of(&self, prompt: &str) -> Option<usize> {
+        self.prompts.iter().rposition(|kept| kept == prompt)
+    }
+
     pub(crate) fn prompts(&self) -> &[String] {
         &self.prompts
     }

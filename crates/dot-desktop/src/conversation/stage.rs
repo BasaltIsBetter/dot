@@ -148,6 +148,12 @@ impl Stage {
     }
 }
 
+pub(crate) fn within_columns(text: &str, columns: usize) -> &str {
+    text.char_indices()
+        .nth(columns)
+        .map_or(text, |(at, _)| &text[..at])
+}
+
 pub(crate) fn rows_in_sight(
     count: usize,
     top_of: impl Fn(usize) -> f32,

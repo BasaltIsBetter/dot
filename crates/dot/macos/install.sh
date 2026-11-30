@@ -3,11 +3,26 @@ set -euo pipefail
 
 readonly APP_NAME="Dot.app"
 readonly PROGRAM="Contents/MacOS/dot"
+readonly IDENTIFIER="dev.dot.desktop"
+readonly PLIST_BUDDY="/usr/libexec/PlistBuddy"
 readonly LAUNCH_SERVICES="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 fail() {
   echo "install: $*" >&2
   exit 1
+}
+
+identifier_of() {
+  "$PLIST_BUDDY" -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null || true
+}
+
+runs() {
+  local program="$1" command
+  while IFS= read -r command; do
+    command="${command#"${command%%[![:space:]]*}"}"
+    [[ "$command" == "$program" || "$command" == "$program "* ]] && return 0
+  done < <(ps -axww -o command=)
+  return 1
 }
 
 is_ours() {
@@ -23,9 +38,17 @@ if [[ -z "$source_app" ]]; then
 fi
 [[ "$(basename "$source_app")" == "$APP_NAME" && -x "$source_app/$PROGRAM" ]] \
   || fail "expected a built $APP_NAME, got: $source_app"
+[[ "$(identifier_of "$source_app")" == "$IDENTIFIER" ]] \
+  || fail "$source_app is not Dot: its bundle identifier is not $IDENTIFIER"
 
 applications="${HOME:?}/Applications"
 app="$applications/$APP_NAME"
+if [[ -e "$app" || -L "$app" ]] && [[ "$(identifier_of "$app")" != "$IDENTIFIER" ]]; then
+  fail "$app is another app; move it away, then install again"
+fi
+if runs "$app/$PROGRAM"; then
+  fail "Dot is running from $app; quit it, then install again"
+fi
 bin="$HOME/.local/bin"
 launcher="$bin/dot"
 if [[ -e "$launcher" || -L "$launcher" ]] && ! is_ours "$launcher"; then

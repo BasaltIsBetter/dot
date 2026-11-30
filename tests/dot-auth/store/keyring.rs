@@ -51,3 +51,17 @@ fn an_entry_is_found_by_its_service_and_its_account() {
     assert_eq!(attributes[SERVICE_ATTRIBUTE], "dev.dot.desktop");
     assert_eq!(attributes[ACCOUNT_ATTRIBUTE], "claude-connection");
 }
+
+#[test]
+fn gives_up_on_an_answer_that_does_not_come_in_time() {
+    let (release, held) = mpsc::channel::<()>();
+
+    let late = within(Duration::from_millis(20), move || {
+        drop(held.recv_timeout(Duration::from_secs(5)));
+        1
+    });
+    drop(release);
+
+    assert_eq!(late, None);
+    assert_eq!(within(Duration::from_secs(5), || 2), Some(2));
+}

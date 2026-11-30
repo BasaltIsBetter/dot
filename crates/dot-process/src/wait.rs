@@ -8,6 +8,18 @@ use dot_api::Cancellation;
 const FIRST_POLL: Duration = Duration::from_millis(1);
 const LONGEST_POLL: Duration = Duration::from_millis(50);
 
+/// How long [`wait_paced`] lets pass before it looks at the child again, carried from one call
+/// to the next so that a caller who waits in steps does not start looking every millisecond again
+/// at each step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Polling(Duration);
+
+impl Default for Polling {
+    fn default() -> Self {
+        Self(FIRST_POLL)
+    }
+}
+
 /// How [`wait`] ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Waited {
@@ -34,7 +46,21 @@ pub fn wait(
     deadline: Option<Instant>,
     cancellation: &Cancellation,
 ) -> io::Result<Waited> {
-    let mut pause = FIRST_POLL;
+    wait_paced(child, deadline, cancellation, &mut Polling::default())
+}
+
+/// Waits like [`wait`], but goes on looking at the pace `polling` had reached, and leaves it
+/// where it got to.
+///
+/// # Errors
+///
+/// Returns an error if the child's state cannot be read.
+pub fn wait_paced(
+    child: &mut Child,
+    deadline: Option<Instant>,
+    cancellation: &Cancellation,
+    polling: &mut Polling,
+) -> io::Result<Waited> {
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(Waited::Exited(status));
@@ -46,9 +72,9 @@ pub fn wait(
         if deadline.is_some_and(|deadline| now >= deadline) {
             return Ok(Waited::TimedOut);
         }
-        let left = deadline.map_or(pause, |deadline| deadline - now);
-        thread::sleep(pause.min(left));
-        pause = longer(pause);
+        let left = deadline.map_or(polling.0, |deadline| deadline - now);
+        thread::sleep(polling.0.min(left));
+        polling.0 = longer(polling.0);
     }
 }
 

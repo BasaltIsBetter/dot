@@ -1,14 +1,20 @@
+use std::borrow::Cow;
+
 use crate::cancellation::Cancellation;
 use crate::text::Text;
 use crate::tool::policy::is_protected;
 
-const SCHEME_END: &str = "://";
+const SCHEME_END: char = ':';
+const WEB_SCHEMES: [&str; 2] = ["http", "https"];
+const SLASHES: [char; 2] = ['/', '\\'];
 const AUTHORITY_ENDS: [char; 4] = ['/', '\\', '?', '#'];
 const LEFT_OUT: [char; 3] = ['\t', '\n', '\r'];
 const USER_INFO_END: char = '@';
 const PORT_START: char = ':';
 const BRACKETED_HOST_END: char = ']';
 const SPACE: char = ' ';
+const LONGEST_INPUT_SHOWN: usize = 400;
+const CUT: char = '…';
 
 /// Something Claude wants to do that needs the user's yes first.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,8 +62,9 @@ pub enum Action {
     Use {
         /// Name of the tool.
         tool: String,
-        /// What it would work on, when known.
-        detail: String,
+        /// Its input as Claude wrote it, in JSON, so that a "yes, always" covers this exact use
+        /// only; empty for a tool every use of which one "yes, always" may cover.
+        input: String,
     },
 }
 
@@ -98,8 +105,17 @@ pub enum Grant {
     Host(String),
     /// Every web search.
     SearchWeb,
+    /// This exact address, whose host cannot be told for sure.
+    Page(String),
     /// Every use of this tool.
     Tool(String),
+    /// This tool with this exact input.
+    ToolInput {
+        /// Name of the tool.
+        tool: String,
+        /// Its input, in JSON.
+        input: String,
+    },
 }
 
 /// Asks the user whether Claude may go ahead with what it wants to do.
@@ -109,13 +125,19 @@ pub trait Permissions {
     /// Raising `cancellation` ends the wait at once with [`Decision::Deny`]: a stopped reply
     /// never goes ahead.
     fn ask(&self, permission: &Permission, cancellation: &Cancellation) -> Decision;
+
+    /// Returns whether actions are put to the user before they happen
+    /// ([`PermissionMode::Ask`]). What cannot be put to them first, such as the web tools
+    /// Anthropic runs on its own side, is then left out.
+    fn asks_first(&self) -> bool;
 }
 
 impl Action {
     /// Returns what a "yes, always" answer to this action covers.
     ///
     /// A command covers itself only; a change inside the folder covers every change inside it,
-    /// except a protected file, which covers itself only; a page covers its host.
+    /// except a protected file, which covers itself only; a page covers its host, or itself
+    /// alone when its host cannot be told for sure; a tool given an input covers that input only.
     #[must_use]
     pub fn grant(&self) -> Grant {
         match self {
@@ -124,9 +146,13 @@ impl Action {
             Self::Change { .. } => Grant::Changes,
             Self::ChangeOutside { path } => Grant::ChangeOutside(path.clone()),
             Self::ReadOutside { path } => Grant::ReadOutside(path.clone()),
-            Self::Fetch { url } => Grant::Host(host(url)),
+            Self::Fetch { url } => host(url).map_or_else(|| Grant::Page(url.clone()), Grant::Host),
             Self::SearchWeb { .. } => Grant::SearchWeb,
-            Self::Use { tool, .. } => Grant::Tool(tool.clone()),
+            Self::Use { tool, input } if input.is_empty() => Grant::Tool(tool.clone()),
+            Self::Use { tool, input } => Grant::ToolInput {
+                tool: tool.clone(),
+                input: input.clone(),
+            },
         }
     }
 
@@ -144,17 +170,19 @@ impl Action {
         }
     }
 
-    /// Returns what the action works on, as the user reads it.
+    /// Returns what the action works on, as the user reads it: a tool given an input shows its
+    /// name, then its input cut after 400 characters.
     #[must_use]
-    pub fn subject(&self) -> &str {
+    pub fn subject(&self) -> Cow<'_, str> {
         match self {
-            Self::Run { command } => command,
+            Self::Run { command } => Cow::Borrowed(command),
             Self::Change { path } | Self::ChangeOutside { path } | Self::ReadOutside { path } => {
-                path
+                Cow::Borrowed(path)
             }
-            Self::Fetch { url } => url,
-            Self::SearchWeb { query } => query,
-            Self::Use { tool, .. } => tool,
+            Self::Fetch { url } => Cow::Borrowed(url),
+            Self::SearchWeb { query } => Cow::Borrowed(query),
+            Self::Use { tool, input } if input.is_empty() => Cow::Borrowed(tool),
+            Self::Use { tool, input } => Cow::Owned(format!("{tool} {}", shortened(input))),
         }
     }
 }
@@ -166,9 +194,11 @@ impl Grant {
         match self {
             Self::Command(_) => Text::GrantCommand,
             Self::Changes => Text::GrantChanges,
-            Self::ProtectedFile(_) | Self::ChangeOutside(_) | Self::ReadOutside(_) => {
-                Text::GrantFile
-            }
+            Self::ProtectedFile(_)
+            | Self::ChangeOutside(_)
+            | Self::ReadOutside(_)
+            | Self::Page(_)
+            | Self::ToolInput { .. } => Text::GrantFile,
             Self::Host(_) => Text::GrantHost,
             Self::SearchWeb => Text::GrantSearchWeb,
             Self::Tool(_) => Text::GrantTool,
@@ -176,16 +206,19 @@ impl Grant {
     }
 }
 
-fn host(url: &str) -> String {
+fn host(url: &str) -> Option<String> {
     let url: String = url
         .trim_matches(|character: char| character.is_ascii_control() || character == SPACE)
         .chars()
         .filter(|character| !LEFT_OUT.contains(character))
         .collect();
-    let after_scheme = url
-        .split_once(SCHEME_END)
-        .map_or(url.as_str(), |(_, rest)| rest);
+    let after_scheme = match scheme_of(&url) {
+        Some((scheme, rest)) if WEB_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) => rest,
+        Some(_) => return None,
+        None => url.as_str(),
+    };
     let authority = after_scheme
+        .trim_start_matches(SLASHES)
         .split(AUTHORITY_ENDS)
         .next()
         .unwrap_or_default();
@@ -196,7 +229,26 @@ fn host(url: &str) -> String {
         Some((bracketed, _)) => &host_and_port[..=bracketed.len()],
         None => host_and_port.split(PORT_START).next().unwrap_or_default(),
     };
-    host.to_ascii_lowercase()
+    let host = host.to_ascii_lowercase();
+    let known = !host.is_empty() && !WEB_SCHEMES.contains(&host.as_str());
+    known.then_some(host)
+}
+
+fn scheme_of(url: &str) -> Option<(&str, &str)> {
+    let (scheme, rest) = url.split_once(SCHEME_END)?;
+    let mut letters = scheme.chars();
+    let is_a_scheme = letters
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && letters.all(|letter| letter.is_ascii_alphanumeric() || "+-.".contains(letter));
+    is_a_scheme.then_some((scheme, rest))
+}
+
+fn shortened(input: &str) -> Cow<'_, str> {
+    match input.char_indices().nth(LONGEST_INPUT_SHOWN) {
+        Some((cut, _)) => Cow::Owned(format!("{}{CUT}", &input[..cut])),
+        None => Cow::Borrowed(input),
+    }
 }
 
 #[cfg(test)]

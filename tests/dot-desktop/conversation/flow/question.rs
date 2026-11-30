@@ -241,3 +241,17 @@ fn ignores_other_keys_and_keys_with_modifiers() {
         Some(Answer::Deny)
     );
 }
+
+#[test]
+fn cuts_a_subject_row_of_spaces_at_the_column() {
+    let now = Instant::now();
+    let width = text_width(&layout());
+    let asked = question(&run(&format!("{}rm x", " ".repeat(500_000))), now);
+
+    let rows = texts(&asked);
+
+    assert!(rows.len() >= 3);
+    for row in &rows[1..rows.len() - 1] {
+        assert!(row.chars().count() <= width.columns(), "{}", row.len());
+    }
+}

@@ -255,17 +255,33 @@ fn tells_claude_who_changed_a_file_it_wants_to_write() {
 
 #[test]
 fn no_clash_and_no_place_say_nothing() {
+    let scratch = Scratch::new("no-clash");
+    let file = scratch.file("main.rs");
     let witness = Witness::default();
 
     assert_eq!(
-        clash("main.rs", Some(Path::new("/nowhere")), &witness),
+        clash(file.to_str().unwrap(), Some(&scratch.0), &witness),
         None
     );
     assert_eq!(clash("main.rs", None, &witness), None);
-    assert_eq!(
-        witness.seen(),
-        [Seen::Clash(PathBuf::from("/nowhere/main.rs"))]
-    );
+    assert_eq!(witness.seen(), [Seen::Clash(file)]);
+}
+
+#[test]
+fn a_file_that_is_not_there_never_clashes_whoever_was_granted_to_write_it() {
+    let scratch = Scratch::new("gone");
+    let witness = Witness {
+        clash: Some(Clash {
+            by: Some("Session 2".to_owned()),
+            ago: Duration::from_secs(5),
+        }),
+        ..Witness::default()
+    };
+
+    let said = clash("never-written.rs", Some(&scratch.0), &witness);
+
+    assert_eq!(said, None);
+    assert_eq!(witness.seen(), []);
 }
 
 #[test]

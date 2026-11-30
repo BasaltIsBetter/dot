@@ -208,3 +208,53 @@ fn leaves_the_sessions_and_settings_of_dot_alone() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(fs::read_to_string(kept).unwrap(), "my sessions");
 }
+
+#[test]
+fn refuses_a_bundle_without_its_launcher_entry() {
+    let trial = Trial::new("entryless");
+    let bundle = trial.bundle("first");
+    fs::remove_file(bundle.join("share/applications").join(DESKTOP_ENTRY)).unwrap();
+
+    let output = trial.install(&bundle, Some(&trial.data()));
+
+    assert!(!output.status.success());
+    assert!(!trial.data().join("dot-app").exists());
+}
+
+#[test]
+fn leaves_a_folder_of_another_app_where_dot_goes() {
+    let trial = Trial::new("taken");
+    let bundle = trial.bundle("first");
+    let precious = trial.data().join("dot-app/precious.txt");
+    fs::create_dir_all(precious.parent().unwrap()).unwrap();
+    fs::write(&precious, "not dot's").unwrap();
+
+    let output = trial.install(&bundle, Some(&trial.data()));
+
+    assert!(!output.status.success());
+    assert_eq!(fs::read_to_string(precious).unwrap(), "not dot's");
+    assert!(!trial.launcher().exists());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn refuses_while_dot_runs_from_the_install() {
+    let trial = Trial::new("running");
+    let first = trial.bundle("first");
+    let second = trial.bundle("second");
+    assert!(trial.install(&first, Some(&trial.data())).status.success());
+    let installed = trial.data().join("dot-app/bin/dot");
+    fs::copy("/bin/sleep", &installed).unwrap();
+    let mut running = Command::new(&installed).arg("30").spawn().unwrap();
+
+    let refused = trial.install(&second, Some(&trial.data()));
+    let kept = fs::read_to_string(trial.data().join("dot-app/bin/dot-shell")).unwrap();
+    running.kill().unwrap();
+    running.wait().unwrap();
+    let after = trial.install(&second, Some(&trial.data()));
+
+    assert!(!refused.status.success());
+    assert_eq!(kept, "#!/bin/sh\necho first \"$@\"\n");
+    assert!(after.status.success(), "{after:?}");
+    assert_eq!(run(&trial.launcher()), "second project\n");
+}

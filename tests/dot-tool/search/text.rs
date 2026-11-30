@@ -185,6 +185,20 @@ fn cuts_long_lines_and_caps_the_lines_shown() {
 }
 
 #[test]
+fn counts_every_match_while_it_keeps_only_the_lines_it_shows() {
+    let folder = TempFolder::new("text-line-cap");
+    for number in 0..600 {
+        folder.write(&format!("f{number:03}.txt"), "needle\n");
+    }
+
+    let lines = searched(folder.path(), &asking("needle", SearchShow::Lines));
+
+    assert_eq!(lines.end, ToolEnd::Done(Detail::Matches(600)));
+    assert_eq!(text(&lines).matches(":1:needle").count(), 500);
+    assert!(text(&lines).contains("[Only the first 500 lines are shown"));
+}
+
+#[test]
 fn caps_the_files_listed() {
     let folder = TempFolder::new("text-file-cap");
     for number in 0..201 {

@@ -101,7 +101,8 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                     bytes,
                 } => {
                     let now = Instant::now();
-                    if let Some(event) = commands.heard(connection, &command, &bytes, now) {
+                    let named = command.as_deref();
+                    if let Some(event) = commands.heard(connection, named, &bytes, now) {
                         (self.on_event)(event);
                     }
                     continue;

@@ -39,9 +39,12 @@ impl Transcript {
             return;
         };
         entry.end(now);
-        self.last_arrival = Some(now);
+        let sums_up = aside.is_some();
         if let Some(aside) = aside {
             self.sum_up(position, aside, now);
+        }
+        if sums_up || self.shows(position) {
+            self.last_arrival = Some(now);
         }
     }
 
@@ -205,9 +208,17 @@ impl Transcript {
         for tool in mem::take(&mut self.running_tools) {
             if let Some(entry) = self.entries.get_mut(tool.position) {
                 entry.end(now);
+            }
+            if self.shows(tool.position) {
                 self.last_arrival = Some(now);
             }
         }
+    }
+
+    fn shows(&self, position: usize) -> bool {
+        self.entries
+            .get(position)
+            .is_some_and(|entry| entry.row_count() > 0)
     }
 }
 

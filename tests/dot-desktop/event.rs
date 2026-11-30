@@ -82,7 +82,7 @@ fn maps_composed_text_from_the_input_method() {
 
 #[test]
 fn wraps_what_background_work_delivers() {
-    let status = SessionStatus {
+    let status = dot_api::SessionStatus {
         project: None,
         branch: None,
         usage: dot_api::Usage::default(),
@@ -93,9 +93,13 @@ fn wraps_what_background_work_delivers() {
         Delivery::from(Report::KeyChecked(Ok(()))),
         Delivery::SignIn(Report::KeyChecked(Ok(())))
     ));
+    let news = crate::status_bar::StatusNews {
+        key: crate::sessions::SessionKey(3),
+        status,
+    };
     assert!(matches!(
-        Delivery::from(status.clone()),
-        Delivery::Session(delivered) if delivered == status
+        Delivery::from(news.clone()),
+        Delivery::Session(delivered) if delivered == news
     ));
 }
 

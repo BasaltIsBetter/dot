@@ -11,7 +11,6 @@ pub(crate) fn request(tool: &str, input: Value) -> ControlRequest {
             tool_name: tool.to_owned(),
             input,
             tool_use_id: "toolu_1".to_owned(),
-            description: Some("What it does".to_owned()),
             ..Request::default()
         },
     }
@@ -87,6 +86,16 @@ fn asks_about_what_each_tool_of_claude_code_would_do() {
                 path: owned("/var"),
             },
         ),
+    ];
+
+    for (tool, input, expected) in actions {
+        assert_eq!(action(tool, input), expected, "{tool}");
+    }
+}
+
+#[test]
+fn asks_about_the_web_the_agents_and_every_other_tool_with_its_input() {
+    let actions = [
         (
             "WebFetch",
             json!({"url": "https://a.b"}),
@@ -103,10 +112,10 @@ fn asks_about_what_each_tool_of_claude_code_would_do() {
         ),
         (
             "Agent",
-            json!({}),
+            json!({"description": "look around"}),
             Action::Use {
                 tool: owned("Agent"),
-                detail: owned("What it does"),
+                input: String::new(),
             },
         ),
         (
@@ -114,7 +123,36 @@ fn asks_about_what_each_tool_of_claude_code_would_do() {
             json!({}),
             Action::Use {
                 tool: owned("Write"),
-                detail: owned("What it does"),
+                input: owned("{}"),
+            },
+        ),
+        (
+            "Monitor",
+            json!({"command": "npm run dev"}),
+            Action::Run {
+                command: owned("npm run dev"),
+            },
+        ),
+        (
+            "PowerShell",
+            json!({"command": "Remove-Item x"}),
+            Action::Run {
+                command: owned("Remove-Item x"),
+            },
+        ),
+        (
+            "REPL",
+            json!({"code": "require('fs')"}),
+            Action::Run {
+                command: owned("require('fs')"),
+            },
+        ),
+        (
+            "mcp__github__create_issue",
+            json!({"title": "a"}),
+            Action::Use {
+                tool: owned("mcp__github__create_issue"),
+                input: owned(r#"{"title":"a"}"#),
             },
         ),
     ];
@@ -122,6 +160,31 @@ fn asks_about_what_each_tool_of_claude_code_would_do() {
     for (tool, input, expected) in actions {
         assert_eq!(action(tool, input), expected, "{tool}");
     }
+}
+
+#[test]
+fn judges_inside_the_project_only_a_plain_absolute_path() {
+    for path in [
+        "~/.zshenv",
+        "~/Library/LaunchAgents/x.plist",
+        "~",
+        "src/a.rs",
+        " /project/a.rs",
+        "/project/a.rs ",
+        "/project/a.rs\n",
+    ] {
+        assert_eq!(
+            action("Write", json!({ "file_path": path })),
+            Action::ChangeOutside { path: owned(path) },
+            "{path:?}"
+        );
+    }
+    assert_eq!(
+        action("Edit", json!({"file_path": "/project/src/a.rs"})),
+        Action::Change {
+            path: owned("src/a.rs"),
+        }
+    );
 }
 
 #[test]

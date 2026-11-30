@@ -8,7 +8,7 @@ xattr -dr com.apple.quarantine /Applications/Dot.app
 
 macOS also asks again for keychain access the first time each new version connects.
 
-**Linux (x86_64 or arm64, glibc 2.35 or newer, such as Ubuntu 22.04 and Debian 12)**: take the package of your processor (`uname -m`: `x86_64` or `aarch64`), then:
+**Linux (x86_64 or arm64, glibc 2.35 or newer and OpenSSL 3 with `libssl.so.3`, such as Ubuntu 22.04 and Debian 12)**: take the package of your processor (`uname -m`: `x86_64` or `aarch64`), then:
 
 ```bash
 tar -xzf dot-{version}-x86_64-unknown-linux-gnu.tar.gz

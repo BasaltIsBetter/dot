@@ -61,3 +61,26 @@ fn refuses_a_header_too_short_for_a_process() {
     assert_eq!(Header::read(b""), None);
     assert_eq!(Header::read(b"abc"), None);
 }
+
+#[test]
+fn reads_many_frames_of_one_piece_in_order_and_keeps_what_is_still_coming() {
+    let mut frames = Frames::default();
+    let mut bytes: Vec<u8> = (0..1_000_u32)
+        .flat_map(|number| frame(&number.to_be_bytes()))
+        .collect();
+    let partial = frame(b"late");
+    bytes.extend_from_slice(&partial[..3]);
+
+    frames.extend(&bytes);
+    let mut found = Vec::new();
+    while let Some(Ok(frame)) = frames.next() {
+        found.push(frame);
+    }
+    frames.extend(&partial[3..]);
+
+    assert_eq!(found.len(), 1_000);
+    assert_eq!(found[999], 999_u32.to_be_bytes());
+    assert_eq!(frames.next().map(Result::ok), Some(Some(b"late".to_vec())));
+    assert!(frames.next().is_none());
+    assert!(frames.buffer.len() <= partial.len());
+}

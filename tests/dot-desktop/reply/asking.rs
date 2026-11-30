@@ -237,3 +237,23 @@ fn an_action_allowed_without_a_question_never_lets_the_computer_sleep() {
     assert_eq!(asked.recv_timeout(PATIENCE), Ok(Decision::Allow));
     assert_eq!(wakefulness.taken(), 1);
 }
+
+#[test]
+fn says_it_asks_first_only_while_actions_are_asked() {
+    let asking = Asking::new(PermissionMode::Ask);
+    let wakefulness = RecordingWakefulness::default();
+    let vigil = Vigil::keep(&wakefulness);
+    let deliver = |_: ReplyNews| {};
+    let asker = Asker {
+        id: 7,
+        asking: asking.clone(),
+        deliver: &deliver,
+        vigil: &vigil,
+    };
+
+    let while_asking = asker.asks_first();
+    asking.switch_to(PermissionMode::Bypass);
+
+    assert!(while_asking);
+    assert!(!asker.asks_first());
+}

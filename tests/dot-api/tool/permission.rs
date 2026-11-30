@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::tool::policy::{Policy, Verdict};
 
 fn owned(text: &str) -> String {
     text.to_owned()
@@ -75,7 +76,8 @@ fn finds_the_host_behind_user_names_brackets_and_missing_schemes() {
         ("https://example.io#part", "example.io"),
         ("https://example.com ", "example.com"),
         ("https://example.com\u{7}", "example.com"),
-        ("", ""),
+        ("//example.com/page", "example.com"),
+        ("127.0.0.1:8000/docs", "127.0.0.1"),
     ];
 
     for (url, host) in hosts {
@@ -100,27 +102,120 @@ fn every_web_search_shares_one_grant() {
 }
 
 #[test]
-fn another_tool_is_granted_by_its_name() {
+fn a_tool_without_input_is_granted_by_its_name() {
     let action = Action::Use {
-        tool: owned("NotebookEdit"),
-        detail: owned("a.ipynb"),
+        tool: owned("Agent"),
+        input: String::new(),
     };
 
-    assert_eq!(action.grant(), Grant::Tool(owned("NotebookEdit")));
+    assert_eq!(action.grant(), Grant::Tool(owned("Agent")));
     assert_eq!(action.text(), Text::PermissionUse);
-    assert_eq!(action.subject(), "NotebookEdit");
+    assert_eq!(action.subject(), "Agent");
     assert_eq!(action.grant().text(), Text::GrantTool);
+}
+
+#[test]
+fn a_tool_given_an_input_is_granted_for_that_input_only() {
+    let use_with = |input: &str| Action::Use {
+        tool: owned("mcp__github__create_issue"),
+        input: owned(input),
+    };
+    let mut policy = Policy::new(PermissionMode::Ask);
+
+    policy.grant_always(&use_with(r#"{"title":"a"}"#));
+
+    assert_eq!(
+        use_with(r#"{"title":"a"}"#).grant(),
+        Grant::ToolInput {
+            tool: owned("mcp__github__create_issue"),
+            input: owned(r#"{"title":"a"}"#),
+        }
+    );
+    assert_eq!(use_with("{}").grant().text(), Text::GrantFile);
+    assert_eq!(policy.judge(&use_with(r#"{"title":"a"}"#)), Verdict::Allow);
+    assert_eq!(policy.judge(&use_with(r#"{"title":"b"}"#)), Verdict::Ask);
+    assert_eq!(
+        use_with(r#"{"title":"a"}"#).subject(),
+        r#"mcp__github__create_issue {"title":"a"}"#
+    );
+}
+
+#[test]
+fn shows_a_long_input_cut_but_grants_it_whole() {
+    let long = format!(r#"{{"body":"{}"}}"#, "é".repeat(1_000));
+    let action = Action::Use {
+        tool: owned("Tool"),
+        input: long.clone(),
+    };
+
+    let shown = action.subject();
+
+    assert_eq!(
+        shown.chars().count(),
+        "Tool ".len() + LONGEST_INPUT_SHOWN + 1
+    );
+    assert!(shown.ends_with(CUT));
+    assert_eq!(
+        action.grant(),
+        Grant::ToolInput {
+            tool: owned("Tool"),
+            input: long,
+        }
+    );
+}
+
+#[test]
+fn finds_the_host_whatever_slashes_follow_the_scheme() {
+    let hosts = [
+        ("https:///docs.rs/x", "docs.rs"),
+        ("https:docs.rs/x", "docs.rs"),
+        ("https:\\\\docs.rs\\x", "docs.rs"),
+        ("HTTP:/\\Docs.rs/", "docs.rs"),
+        ("https:////docs.rs?x", "docs.rs"),
+    ];
+
+    for (url, host) in hosts {
+        assert_eq!(
+            Action::Fetch { url: owned(url) }.grant(),
+            Grant::Host(owned(host)),
+            "{url:?}"
+        );
+    }
+}
+
+#[test]
+fn grants_only_the_page_when_its_host_cannot_be_told() {
+    for url in [
+        "",
+        "https:///",
+        "https://",
+        "https://https/x",
+        "https:http",
+        "ftp://example.com/file",
+        "javascript:alert(1)",
+        "localhost:3000/x",
+        "example.com:8080/x",
+    ] {
+        let action = Action::Fetch { url: owned(url) };
+
+        assert_eq!(action.grant(), Grant::Page(owned(url)), "{url:?}");
+        assert_eq!(action.grant().text(), Text::GrantFile, "{url:?}");
+    }
 }
 
 proptest! {
     #[test]
-    fn a_host_never_keeps_a_path_a_port_or_capitals(url in "\\PC{0,80}") {
-        let Grant::Host(host) = (Action::Fetch { url }).grant() else {
-            unreachable!("a page always grants a host");
-        };
-
-        prop_assert!(!host.contains(['/', '?', '#']));
-        prop_assert_eq!(host.to_ascii_lowercase(), host);
+    fn a_host_never_keeps_a_path_a_port_capitals_or_its_scheme(url in "\\PC{0,80}") {
+        match (Action::Fetch { url: url.clone() }).grant() {
+            Grant::Host(host) => {
+                prop_assert!(!host.is_empty());
+                prop_assert!(!host.contains(['/', '\\', '?', '#']));
+                prop_assert_eq!(host.to_ascii_lowercase(), host.clone());
+                prop_assert!(host != "http" && host != "https");
+            }
+            Grant::Page(page) => prop_assert_eq!(page, url),
+            other => prop_assert!(false, "{other:?}"),
+        }
     }
 }
 

@@ -100,13 +100,14 @@ pub(crate) fn write_atomically(
     path: &Path,
     bytes: &[u8],
     permissions: Option<Permissions>,
-) -> io::Result<()> {
+) -> io::Result<Metadata> {
     let (temporary, mut file) = temporary_beside(path, permissions.is_some())?;
     let written = file
         .write_all(bytes)
         .and_then(|()| file.sync_all())
         .and_then(|()| permissions.map_or(Ok(()), |permissions| file.set_permissions(permissions)))
-        .and_then(|()| fs::rename(&temporary, path));
+        .and_then(|()| file.metadata())
+        .and_then(|metadata| fs::rename(&temporary, path).map(|()| metadata));
     if written.is_err() {
         let _cleanup = fs::remove_file(&temporary);
     }

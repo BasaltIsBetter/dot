@@ -4,6 +4,7 @@ use dot_api::{
 };
 use serde_json::{Map, Value};
 
+const ACTIONS: &str = "actions";
 const SUMMARIES: [(Summaries, &str); 2] = [
     (Summaries::WhenTheyPay, "when-they-pay"),
     (Summaries::LeftToClaude, "left-to-claude"),
@@ -88,7 +89,7 @@ const FIELDS: [Field; 19] = [
         },
     },
     Field {
-        key: "actions",
+        key: ACTIONS,
         name: |settings| named(&PERMISSIONS, settings.permissions),
         set: |settings, name| {
             settings.permissions = by_name(&PERMISSIONS, name)?;
@@ -220,7 +221,8 @@ const FIELDS: [Field; 19] = [
 pub(crate) fn read(written: &[u8], defaults: &Settings) -> Settings {
     let mut settings = *defaults;
     let Ok(Value::Object(fields)) = serde_json::from_slice::<Value>(written) else {
-        return settings;
+        tracing::warn!("the settings are not JSON Dot reads: Claude asks before it acts");
+        return cautious(defaults);
     };
     for field in &FIELDS {
         if let Some(name) = fields.get(field.key).and_then(Value::as_str) {
@@ -230,7 +232,22 @@ pub(crate) fn read(written: &[u8], defaults: &Settings) -> Settings {
             }
         }
     }
+    let actions = fields.get(ACTIONS);
+    let known = actions
+        .and_then(Value::as_str)
+        .is_some_and(|name| by_name(&PERMISSIONS, name).is_some());
+    if actions.is_some() && !known {
+        tracing::warn!("the actions setting is unknown: Claude asks before it acts");
+        settings.permissions = PermissionMode::Ask;
+    }
     settings
+}
+
+pub(crate) const fn cautious(defaults: &Settings) -> Settings {
+    Settings {
+        permissions: PermissionMode::Ask,
+        ..*defaults
+    }
 }
 
 pub(crate) fn written(settings: &Settings, defaults: &Settings) -> Vec<u8> {

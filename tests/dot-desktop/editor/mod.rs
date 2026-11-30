@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use dot_api::{Hunk, PatchLine, Workspace};
+use dot_api::{Hunk, PatchLine, Stamp, Workspace};
 use dot_transcript::Ink;
 
 use crate::canvas::{Paint, Rectangle};
@@ -10,7 +10,7 @@ use super::*;
 
 #[derive(Debug, Default)]
 pub(crate) struct MemoryWorkspace {
-    files: Mutex<BTreeMap<String, String>>,
+    files: Mutex<BTreeMap<String, (String, i128)>>,
     refuses_writes: bool,
 }
 
@@ -18,7 +18,7 @@ impl MemoryWorkspace {
     pub(crate) fn with(files: &[(&str, &str)]) -> Self {
         let files = files
             .iter()
-            .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
+            .map(|(path, text)| ((*path).to_owned(), ((*text).to_owned(), 0)))
             .collect();
         Self {
             files: Mutex::new(files),
@@ -34,24 +34,48 @@ impl MemoryWorkspace {
     }
 
     pub(crate) fn text(&self, path: &str) -> Option<String> {
-        self.files.lock().unwrap().get(path).cloned()
+        self.files
+            .lock()
+            .unwrap()
+            .get(path)
+            .map(|(text, _)| text.clone())
+    }
+
+    pub(crate) fn change_behind(&self, path: &str, text: &str) {
+        let mut files = self.files.lock().unwrap();
+        let version = files.get(path).map_or(0, |(_, version)| version + 1);
+        files.insert(path.to_owned(), (text.to_owned(), version));
+    }
+
+    pub(crate) fn stamp(version: i128) -> Stamp {
+        Stamp {
+            changed: version,
+            ..Stamp::default()
+        }
     }
 }
 
 impl Workspace for MemoryWorkspace {
-    fn read(&self, path: &str) -> Result<String, WorkspaceError> {
-        self.text(path).ok_or(WorkspaceError::NotAFile)
+    fn read(&self, path: &str) -> Result<dot_api::Opened, WorkspaceError> {
+        let files = self.files.lock().unwrap();
+        let (text, version) = files.get(path).ok_or(WorkspaceError::NotAFile)?;
+        Ok(dot_api::Opened {
+            text: text.clone(),
+            stamp: Self::stamp(*version),
+        })
     }
 
-    fn write(&self, path: &str, text: &str) -> Result<(), WorkspaceError> {
+    fn write(&self, path: &str, text: &str, expected: &Stamp) -> Result<Stamp, WorkspaceError> {
         if self.refuses_writes {
             return Err(WorkspaceError::Failed("disk full".to_owned()));
         }
-        self.files
-            .lock()
-            .unwrap()
-            .insert(path.to_owned(), text.to_owned());
-        Ok(())
+        let mut files = self.files.lock().unwrap();
+        let version = match files.get(path) {
+            Some((_, version)) if Self::stamp(*version) == *expected => version + 1,
+            _ => return Err(WorkspaceError::Changed),
+        };
+        files.insert(path.to_owned(), (text.to_owned(), version));
+        Ok(Self::stamp(version))
     }
 
     fn list(&self, folder: &str) -> Result<Vec<String>, WorkspaceError> {

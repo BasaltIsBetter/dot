@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::fs;
 use std::sync::Arc;
 
 use dot_api::{Cost, Detail, Ending, Journal, Reply, ReplyEvent, ToolEnd};
@@ -146,8 +145,42 @@ fn carries_the_oldest_exchanges_of_a_journal_grown_too_large() {
 }
 
 #[test]
-fn keeps_the_latest_exchange_however_large() {
+fn bounds_the_latest_exchange_too_keeping_what_opened_it_and_its_latest_records() {
     let folder = ScratchFolder::new("shelf-one");
+    let records = [
+        asked(0, "a"),
+        changed(1, 4, 1),
+        heard(2, "bbbbbbbbbbbbbbbbbbbbbbbbb"),
+        heard(3, "c"),
+        ended(4, 1),
+    ];
+    let room = size_of(&records[0]) + size_of(&records[3]) + size_of(&records[4]);
+    write_all(folder.path(), &records);
+
+    let read = records_within(folder.path(), room);
+
+    let carried = Record {
+        at: Duration::ZERO,
+        happened: Happened::Carried(Carried {
+            lines_added: 4,
+            lines_removed: 1,
+            ..Carried::default()
+        }),
+    };
+    assert_eq!(
+        read,
+        [
+            carried,
+            records[0].clone(),
+            records[3].clone(),
+            records[4].clone()
+        ]
+    );
+}
+
+#[test]
+fn keeps_at_least_what_opened_the_latest_exchange_and_its_last_record() {
+    let folder = ScratchFolder::new("shelf-least");
     let records = [
         asked(0, "a"),
         heard(1, "bbbbbbbbbbbbbbbbbbbbbbbbb"),
@@ -155,21 +188,50 @@ fn keeps_the_latest_exchange_however_large() {
     ];
     write_all(folder.path(), &records);
 
-    assert_eq!(records_within(folder.path(), 1), records);
+    let read = records_within(folder.path(), 1);
+
+    assert_eq!(read[1..], [records[0].clone(), records[2].clone()]);
+    assert_eq!(read[0].happened, Happened::Carried(Carried::default()));
 }
 
 #[test]
-fn reads_a_memory_within_its_size_only() {
-    let folder = ScratchFolder::new("shelf-memory");
+fn a_journal_cut_mid_exchange_drops_its_oldest_records_first() {
+    let folder = ScratchFolder::new("shelf-mid");
+    let records = [
+        heard(0, "aaaaaaaaaaaaaaaa"),
+        changed(1, 3, 0),
+        heard(2, "b"),
+        ended(3, 9),
+    ];
+    let room = size_of(&records[2]) + size_of(&records[3]);
+    write_all(folder.path(), &records);
 
-    assert_eq!(memory_within(folder.path(), 4), None);
-    folder.write(MEMORY, "abcd");
-    assert_eq!(memory_within(folder.path(), 4), Some(b"abcd".to_vec()));
-    assert_eq!(memory_within(folder.path(), 3), None);
-    assert_eq!(memory_of(folder.path()), Some(b"abcd".to_vec()));
-    fs::remove_file(folder.path().join(MEMORY)).unwrap();
-    fs::create_dir(folder.path().join(MEMORY)).unwrap();
-    assert_eq!(memory_of(folder.path()), None);
+    let read = records_within(folder.path(), room);
+
+    assert_eq!(read[1..], records[2..]);
+    assert_eq!(
+        read[0].happened,
+        Happened::Carried(Carried {
+            lines_added: 3,
+            ..Carried::default()
+        })
+    );
+}
+
+#[test]
+fn reads_a_long_exchange_far_beyond_its_size_whole_to_the_end() {
+    let folder = ScratchFolder::new("shelf-many");
+    let mut records = vec![asked(0, "a")];
+    records.extend((1..20_000).map(|_| heard(5, "piece")));
+    records.push(ended(5, 3));
+    let room = size_of(&records[0]) + 10 * size_of(&records[1]) + size_of(&records[20_000]);
+    write_all(folder.path(), &records);
+
+    let read = records_within(folder.path(), room);
+
+    assert_eq!(read.len(), 1 + 1 + 10 + 1);
+    assert_eq!(read[1], records[0]);
+    assert_eq!(read.last(), records.last());
 }
 
 #[test]
@@ -215,15 +277,20 @@ fn keeps_records_of_seven_mebibytes_and_journals_of_twenty() {
 }
 
 #[test]
-fn reads_a_memory_of_forty_mebibytes_but_not_more() {
-    let folder = ScratchFolder::new("shelf-large-memory");
-    let largest = vec![b'm'; 40 * 1_024 * 1_024];
-    fs::write(folder.path().join(MEMORY), &largest).unwrap();
+fn bounds_the_latest_exchange_alone_once_the_ones_before_are_carried() {
+    let folder = ScratchFolder::new("shelf-two");
+    let records = [
+        asked(0, "a"),
+        heard(1, "first answer"),
+        asked(2, "b"),
+        heard(3, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        heard(4, "c"),
+    ];
+    let room = size_of(&records[2]) + size_of(&records[4]);
+    write_all(folder.path(), &records);
 
-    assert_eq!(
-        memory_of(folder.path()).map(|memory| memory.len()),
-        Some(largest.len())
-    );
-    fs::write(folder.path().join(MEMORY), [largest, vec![b'm']].concat()).unwrap();
-    assert_eq!(memory_of(folder.path()), None);
+    let read = records_within(folder.path(), room);
+
+    assert_eq!(read[1..], [records[2].clone(), records[4].clone()]);
+    assert!(matches!(read[0].happened, Happened::Carried(_)));
 }

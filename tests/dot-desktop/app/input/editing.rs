@@ -386,7 +386,10 @@ fn opens_the_file_asked_last_whichever_opening_ends_first() {
     app.open_file("src/b.rs".to_owned());
     let opened = |path: &str, text: &str| DiskNews::Opened {
         path: path.to_owned(),
-        text: Ok(text.to_owned()),
+        text: Ok(dot_api::Opened {
+            text: text.to_owned(),
+            stamp: dot_api::Stamp::default(),
+        }),
         entries: Vec::new(),
     };
 
@@ -437,7 +440,7 @@ fn counts_the_sessions_in_the_bar_of_the_editor() {
     let (mut app, _receiver, _) = opened(&[("src/a.rs", FILE)]);
 
     app.open_session();
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
     crate::app::tests::settled(&mut app);
 
     assert!(shown_strip(&app).contains("1/2"), "{}", shown_strip(&app));

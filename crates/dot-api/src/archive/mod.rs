@@ -3,9 +3,10 @@ mod record;
 
 use std::error::Error;
 use std::fmt;
-use std::io::{self, Write};
+use std::io;
 use std::path::PathBuf;
 
+use crate::chat::{Memory, Recalled};
 use crate::settings::{Effort, Hue, Model};
 
 pub use self::prompts::PromptHistory;
@@ -46,9 +47,6 @@ pub struct Restored {
     pub session: KeptSession,
     /// Its conversation, first to last, on the session's own clock.
     pub records: Vec<Record<'static>>,
-    /// What its [`Chat`](crate::Chat) remembered, for [`Chat::recall`](crate::Chat::recall);
-    /// `None` when nothing was kept or it could not be read.
-    pub memory: Option<Vec<u8>>,
 }
 
 /// The sessions Dot kept at the last launch, in the order of the window's column.
@@ -78,18 +76,20 @@ pub struct ArchiveError(pub String);
 ///
 /// Each session has a [`Journal`]: what happened in its conversation and what its
 /// [`Chat`](crate::Chat) remembers. The [`Arrangement`] says which sessions are kept: a session
-/// it no longer lists is forgotten, its journal with it, at the next [`Archive::restore`].
+/// it no longer lists, among those restored or given a journal at this launch, is forgotten, its
+/// journal with it, at the next [`Archive::restore`].
 pub trait Archive: Send + Sync {
     /// The journal of one session.
     type Journal: Journal + 'static;
 
     /// Returns the sessions kept at the last launch, each with its conversation and its memory,
-    /// and forgets on the disk every kept session that is neither in the last [`Arrangement`]
-    /// nor among `alive`, the sessions of this launch.
+    /// and forgets on the disk every session the last launch dropped from its [`Arrangement`],
+    /// unless it is among `alive`, the sessions of this launch.
     ///
     /// A journal grown too large keeps only its latest exchanges, what the others spent carried
     /// over. What cannot be read is left out: a damaged record costs that record, a damaged
-    /// memory starts the conversation with Claude afresh.
+    /// memory starts the conversation with Claude afresh, and arrangements that cannot be read
+    /// restore no session and forget none.
     ///
     /// Reads and writes the disk: call it off the interface thread.
     fn restore(&self, alive: &[KeptId]) -> Shelf;
@@ -127,16 +127,20 @@ pub trait Journal: Send {
     /// Returns an [`ArchiveError`] when the journal cannot be written.
     fn flush(&mut self) -> Result<(), ArchiveError>;
 
-    /// Keeps what `chat` writes, the memory of the session's [`Chat`](crate::Chat), in place of
-    /// the one kept before; the one before stays whole until the new one is.
+    /// Keeps `memory`, the memory of the session's [`Chat`](crate::Chat), in place of the one
+    /// kept before, which stays whole until the new one is. While the [`Memory::round`] stays
+    /// the same, only what the history gained since the memory before is written.
     ///
     /// # Errors
     ///
-    /// Returns an [`ArchiveError`] when the memory cannot be written, `chat`'s error included.
-    fn keep_memory(
-        &mut self,
-        chat: &dyn Fn(&mut dyn Write) -> io::Result<()>,
-    ) -> Result<(), ArchiveError>;
+    /// Returns an [`ArchiveError`] when the memory cannot be written; the next call writes it
+    /// whole again.
+    fn keep_memory(&mut self, memory: &Memory<'_>) -> Result<(), ArchiveError>;
+
+    /// Returns the memory kept last, at this launch or before, for
+    /// [`Chat::recall`](crate::Chat::recall); `None` when nothing was kept, it cannot be read, or
+    /// it is larger than Dot reads back.
+    fn recall_memory(&mut self) -> Option<Recalled>;
 }
 
 impl KeptId {

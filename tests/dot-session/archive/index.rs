@@ -28,19 +28,31 @@ fn arrangement() -> Arrangement {
 }
 
 fn read_text(text: &str) -> Option<Arrangement> {
-    read(text.as_bytes())
+    read(text.as_bytes()).map(|kept| kept.arrangement)
+}
+
+fn read_back(arrangement: &Arrangement) -> Arrangement {
+    read(&written(arrangement, &[]).unwrap())
+        .unwrap()
+        .arrangement
 }
 
 #[test]
 fn reads_back_what_it_wrote() {
-    let written = written(&arrangement()).unwrap();
+    let written = written(&arrangement(), &[KeptId::new(5)]).unwrap();
 
-    assert_eq!(read(&written), Some(arrangement()));
+    assert_eq!(
+        read(&written),
+        Some(Kept {
+            arrangement: arrangement(),
+            forgotten: vec![KeptId::new(5)],
+        })
+    );
 }
 
 #[test]
 fn writes_stable_names() {
-    let written = String::from_utf8(written(&arrangement()).unwrap()).unwrap();
+    let written = String::from_utf8(written(&arrangement(), &[]).unwrap()).unwrap();
 
     assert_eq!(
         written,
@@ -51,6 +63,49 @@ fn writes_stable_names() {
             r#"{"id":"0000000000000002","color":"violet"}]}"#
         )
     );
+}
+
+#[test]
+fn writes_the_sessions_closed_after_the_sessions_kept() {
+    let forgotten = [KeptId::new(9), KeptId::new(2), KeptId::new(10)];
+
+    let written = String::from_utf8(written(&arrangement(), &forgotten).unwrap()).unwrap();
+
+    assert!(
+        written.ends_with(r#"],"forgotten":["0000000000000009","000000000000000a"]}"#),
+        "{written}"
+    );
+}
+
+#[test]
+fn forgets_no_session_it_keeps_nor_what_is_not_an_id() {
+    let read = read(
+        concat!(
+            r#"{"format":1,"sessions":[{"id":"0000000000000001"}],"#,
+            r#""forgotten":["0000000000000001","0000000000000002",3,"x","0000000000000004"]}"#
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+
+    assert_eq!(read.forgotten, [KeptId::new(2), KeptId::new(4)]);
+}
+
+#[test]
+fn an_index_written_before_forgets_nothing() {
+    let read = read(br#"{"format":1,"sessions":[{"id":"0000000000000001"}]}"#).unwrap();
+
+    assert_eq!(read.forgotten, []);
+}
+
+#[test]
+fn forgets_at_most_its_bound_of_sessions_at_once() {
+    let many = u64::try_from(2 * MOST_FORGOTTEN).unwrap();
+    let closed: Vec<KeptId> = (10..10 + many).map(KeptId::new).collect();
+
+    let read = read(&written(&Arrangement::default(), &closed).unwrap()).unwrap();
+
+    assert_eq!(read.forgotten, closed[..MOST_FORGOTTEN]);
 }
 
 #[test]
@@ -135,7 +190,7 @@ fn shows_no_session_it_does_not_keep() {
     let mut arrangement = arrangement();
     arrangement.shown = Some(KeptId::new(7));
 
-    let written = String::from_utf8(written(&arrangement).unwrap()).unwrap();
+    let written = String::from_utf8(written(&arrangement, &[]).unwrap()).unwrap();
 
     assert!(!written.contains("shown"), "{written}");
 }
@@ -145,7 +200,7 @@ fn leaves_out_a_session_whose_folder_it_cannot_write() {
     let mut arrangement = arrangement();
     arrangement.sessions[1].folder = Some(PathBuf::from(OsStr::from_bytes(b"/tmp/\xff")));
 
-    let read = read(&written(&arrangement).unwrap()).unwrap();
+    let read = read_back(&arrangement);
 
     assert_eq!(read.sessions, arrangement.sessions[..1]);
     assert_eq!(read.shown, None);
@@ -174,7 +229,7 @@ proptest! {
         };
         let name_is_kept = !name.trim().is_empty();
 
-        let read = read(&written(&kept).unwrap()).unwrap();
+        let read = read_back(&kept);
 
         prop_assert_eq!(read.sessions[0].id, KeptId::new(id));
         prop_assert_eq!(read.sessions[0].name.is_some(), name_is_kept);

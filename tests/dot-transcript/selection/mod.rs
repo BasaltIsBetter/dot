@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+use proptest::prelude::*;
+
 use super::*;
 use crate::line::TextWidth;
 
@@ -236,4 +238,26 @@ fn keeps_an_end_at_either_edge_of_a_row_where_it_is() {
 
     assert_eq!(to_the_next_row.ends(), (spot(0, 6), spot(1, 0)));
     assert_eq!(to_the_end.ends(), (spot(1, 6), spot(1, 11)));
+}
+
+proptest! {
+    #[test]
+    fn counts_as_many_characters_as_it_copies(
+        texts in prop::collection::vec("[a-zé \\t]{0,40}", 1..6),
+        ends in (0_usize..30, 0_usize..14, 0_usize..30, 0_usize..14),
+    ) {
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+        let transcript = narrow(&texts);
+        let (from_row, from_column, to_row, to_column) = ends;
+        let selection = Selection {
+            anchor: spot(from_row.min(transcript.total()), from_column),
+            head: spot(to_row.min(transcript.total()), to_column),
+        };
+
+        let (characters, rows) = selection.size(&transcript);
+
+        prop_assert_eq!(characters, selection.text(&transcript).chars().count());
+        let (start, end) = selection.ends();
+        prop_assert_eq!(rows, end.row - start.row + 1);
+    }
 }

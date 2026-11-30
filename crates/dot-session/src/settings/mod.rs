@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use dot_api::{Preferences, PreferencesError, Settings};
 
-use crate::private::{read_at_most, write_whole};
+use crate::private::{read_kept, write_shared};
 
 pub(crate) use self::stored::{hue_name, hue_named};
 
@@ -16,7 +16,13 @@ const NO_FOLDER: &str = "Dot has no folder to keep its settings in";
 ///
 /// The file holds only the settings that differ from Dot's defaults, as JSON. A setting that is
 /// missing, unknown or unreadable falls back to its default, the others are kept: a damaged
-/// file never costs more than the settings it damaged.
+/// file never costs more than the settings it damaged. One exception, so that damage never
+/// lets Claude act unasked: a file that is there but cannot be read at all, or whose actions
+/// setting is unknown, makes Claude ask before it acts
+/// ([`PermissionMode::Ask`](dot_api::PermissionMode::Ask)).
+///
+/// The file is written whole under a name of the writing process, then put in place: two Dots
+/// that save at once each leave a whole file, the last one's.
 #[derive(Clone, Debug)]
 pub struct FilePreferences {
     folder: Option<PathBuf>,
@@ -29,16 +35,21 @@ impl FilePreferences {
     pub const fn new(folder: Option<PathBuf>) -> Self {
         Self { folder }
     }
-
-    fn read(&self) -> Option<Vec<u8>> {
-        read_at_most(&self.folder.as_ref()?.join(FILE_NAME), LARGEST_FILE)
-    }
 }
 
 impl Preferences for FilePreferences {
     fn load(&self, defaults: &Settings) -> Settings {
-        self.read()
-            .map_or(*defaults, |written| stored::read(&written, defaults))
+        let Some(folder) = &self.folder else {
+            return *defaults;
+        };
+        match read_kept(&folder.join(FILE_NAME), LARGEST_FILE) {
+            Ok(None) => *defaults,
+            Ok(Some(written)) => stored::read(&written, defaults),
+            Err(error) => {
+                tracing::warn!(%error, "the settings cannot be read: Claude asks before it acts");
+                stored::cautious(defaults)
+            }
+        }
     }
 
     fn save(&self, settings: &Settings, defaults: &Settings) -> Result<(), PreferencesError> {
@@ -46,7 +57,7 @@ impl Preferences for FilePreferences {
             .folder
             .as_ref()
             .ok_or_else(|| PreferencesError(NO_FOLDER.to_owned()))?;
-        write_whole(folder, FILE_NAME, |file| {
+        write_shared(folder, FILE_NAME, |file| {
             file.write_all(&stored::written(settings, defaults))
         })
         .map_err(|error| PreferencesError(error.to_string()))

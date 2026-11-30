@@ -192,6 +192,7 @@ reply-declined = Claude declined to answer this request.
 reply-claude-code-failed = Claude Code could not answer.
 reply-oversized = Part of the reply is over 4 MB, more than { -app-name } reads: the reply is cut and none of it is kept.
 reply-crashed = { -app-name } crashed during this reply: the conversation starts afresh.
+reply-failed = The reply did not finish.
 conversation-restarted = New conversation: Claude no longer sees what came before.
 conversation-compacted = Conversation summarized for Claude:
 
@@ -243,6 +244,7 @@ editor-outside = This file is outside the session’s folder: Dot does not open 
 editor-not-a-file = This is not a file.
 editor-too-large = This file is larger than 1 MiB: too large to touch up here.
 editor-not-text = This file is not text.
+editor-changed = This file changed on the disk since you opened it: open it again to go on editing.
 editor-failed = This file does not open.
 editor-lost = Dot could not save { $value }: your last touch-ups are not in it.
 

@@ -71,6 +71,7 @@ fn command_down() -> WindowAction {
 #[test]
 fn shows_each_session_as_a_card_beside_the_conversation() {
     let (mut app, _receiver) = chatting(ScriptedChat::default());
+    app.sessions.active_mut().folder = Some(std::path::PathBuf::from("/Users/me/Dot"));
 
     act(&mut app, WindowAction::Paint);
 

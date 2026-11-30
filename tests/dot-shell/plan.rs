@@ -21,6 +21,7 @@ fn handed(shell: &str, arguments: &[&str]) -> Plan {
     Plan::Hand {
         shell: PathBuf::from(shell),
         arguments: arguments.iter().map(OsString::from).collect(),
+        command: None,
     }
 }
 
@@ -67,7 +68,11 @@ fn hands_to_the_shell_what_must_stay_whole() {
 
         assert_eq!(
             planned(&script, Some("/bin/zsh")),
-            handed("/bin/zsh", &["-c", &script]),
+            Plan::Hand {
+                shell: PathBuf::from("/bin/zsh"),
+                arguments: vec![OsString::from("-c"), OsString::from(&script)],
+                command: Some(command.to_owned()),
+            },
             "{command}"
         );
     }
@@ -108,6 +113,7 @@ fn hands_over_whatever_else_it_is_given() {
         Plan::Hand {
             shell: PathBuf::from(DEFAULT),
             arguments: vec![OsString::from("-c"), not_text],
+            command: None,
         }
     );
     assert_eq!(

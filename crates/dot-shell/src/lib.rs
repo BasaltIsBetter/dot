@@ -33,7 +33,8 @@ use crate::plan::COMMAND_FLAG;
 pub use crate::plan::{Plan, plan};
 pub use crate::shortening::Shortening;
 pub use crate::whole::{
-    Kept, MOST_MEBIBYTES_IN_ALL, MOST_MEBIBYTES_KEPT, WholeOutputs, in_own_temporary_folder,
+    Kept, MOST_MEBIBYTES_IN_ALL, MOST_MEBIBYTES_KEPT, WholeOutputs, in_own_cache_folder,
+    in_own_temporary_folder,
 };
 
 /// How often the program looks whether Claude Code, which started it, still runs.
@@ -112,6 +113,20 @@ pub fn failure_code(error: &io::Error) -> u8 {
         ErrorKind::NotFound | ErrorKind::PermissionDenied => COULD_NOT_RUN,
         _ => OUTPUT_LOST,
     }
+}
+
+/// Returns whether `process` leads `group`: then the group is the command's own, which Claude
+/// Code started for it, and ending it ends nothing else.
+#[must_use]
+pub const fn leads(group: u32, process: u32) -> bool {
+    group == process
+}
+
+/// Returns whether the command may still run after `error` stopped its relay: the command
+/// started, and only its output was lost, so what it started must be ended with it.
+#[must_use]
+pub fn leaves_the_command_running(error: &io::Error) -> bool {
+    failure_code(error) == OUTPUT_LOST
 }
 
 /// Looks, on a thread of its own and every `look`, whether the program that started this one

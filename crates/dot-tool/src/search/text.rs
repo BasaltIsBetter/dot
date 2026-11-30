@@ -21,6 +21,12 @@ struct Found {
     count: usize,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Seen {
+    files: usize,
+    matches: usize,
+}
+
 pub(crate) fn search(root: &Path, search: &TextSearch, cancellation: &Cancellation) -> ToolOutput {
     let regex = match RegexBuilder::new(&search.pattern)
         .case_insensitive(search.ignore_case)
@@ -37,6 +43,7 @@ pub(crate) fn search(root: &Path, search: &TextSearch, cancellation: &Cancellati
     };
 
     let mut found = Vec::new();
+    let mut seen = Seen::default();
     let mut lines_kept = 0;
     let mut buffer = Vec::new();
     for entry in walk(root).filter_map(Result::ok) {
@@ -60,11 +67,19 @@ pub(crate) fn search(root: &Path, search: &TextSearch, cancellation: &Cancellati
             0
         };
         if let Some(file) = matching(&regex, &buffer, relative, keep) {
+            seen.files += 1;
+            seen.matches += file.count;
             lines_kept += file.lines.len();
-            found.push(file);
+            let shown = match search.show {
+                SearchShow::Lines => !file.lines.is_empty(),
+                SearchShow::Files | SearchShow::Counts => found.len() < MOST_FILES,
+            };
+            if shown {
+                found.push(file);
+            }
         }
     }
-    answer(root, search, &found)
+    answer(root, search, &found, seen)
 }
 
 fn shown_path(root: &Path, path: &Path) -> PathBuf {
@@ -116,9 +131,9 @@ fn shown_line(line: &[u8]) -> String {
     kept
 }
 
-fn answer(root: &Path, search: &TextSearch, found: &[Found]) -> ToolOutput {
-    let matches: usize = found.iter().map(|file| file.count).sum();
-    if found.is_empty() {
+fn answer(root: &Path, search: &TextSearch, found: &[Found], seen: Seen) -> ToolOutput {
+    let Seen { files, matches } = seen;
+    if files == 0 {
         return ToolOutput::done(
             format!(
                 "Nothing under {} matches {}.",
@@ -134,7 +149,7 @@ fn answer(root: &Path, search: &TextSearch, found: &[Found]) -> ToolOutput {
             for file in found.iter().take(MOST_FILES) {
                 append(&mut text, format_args!("{}\n", file.path.display()));
             }
-            note(&mut text, found.len() > MOST_FILES, "files", MOST_FILES);
+            note(&mut text, files > MOST_FILES, "files", MOST_FILES);
         }
         SearchShow::Counts => {
             for file in found.iter().take(MOST_FILES) {
@@ -143,7 +158,7 @@ fn answer(root: &Path, search: &TextSearch, found: &[Found]) -> ToolOutput {
                     format_args!("{}:{}\n", file.path.display(), file.count),
                 );
             }
-            note(&mut text, found.len() > MOST_FILES, "files", MOST_FILES);
+            note(&mut text, files > MOST_FILES, "files", MOST_FILES);
         }
         SearchShow::Lines => {
             for file in found {
@@ -157,7 +172,7 @@ fn answer(root: &Path, search: &TextSearch, found: &[Found]) -> ToolOutput {
             note(&mut text, matches > MOST_LINES, "lines", MOST_LINES);
         }
     }
-    ToolOutput::done(text, detail(search.show, found.len(), matches))
+    ToolOutput::done(text, detail(search.show, files, matches))
 }
 
 fn note(text: &mut String, cut: bool, what: &str, most: usize) {

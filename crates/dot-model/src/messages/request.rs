@@ -6,10 +6,11 @@ use serde::Serialize;
 use ureq::http::Response;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::{Agent, SendBody};
+use zeroize::Zeroizing;
 
 use crate::content::UserMessage;
 use crate::stream::Replayed;
-use crate::tool::{TOOLS, ToolResults};
+use crate::tool::{LOCAL_TOOLS, ToolResults, WEB_TOOLS};
 
 pub(crate) const MESSAGES_URL: &str = "https://api.anthropic.com/v1/messages";
 const API_VERSION: &str = "2026-10-21";
@@ -23,7 +24,7 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(60);
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(10);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(300);
-const TOOLS_FIELD: &[u8] = br#","tools":"#;
+const TOOLS_FIELD: &[u8] = br#","tools":["#;
 const MESSAGES_FIELD: &[u8] = br#","messages":["#;
 const TOOLS_END: &str = "]";
 const MESSAGES_END: &[u8] = b"]}";
@@ -114,9 +115,12 @@ pub(crate) fn post(
         Authorization::ApiKey(key) => request
             .header("x-api-key", key.expose())
             .header("anthropic-beta", BETAS),
-        Authorization::Bearer(token) => request
-            .header("authorization", format!("Bearer {}", token.expose()))
-            .header("anthropic-beta", ACCOUNT_BETAS),
+        Authorization::Bearer(token) => {
+            let bearer = Zeroizing::new(format!("Bearer {}", token.expose()));
+            request
+                .header("authorization", bearer.as_str())
+                .header("anthropic-beta", ACCOUNT_BETAS)
+        }
     };
     let mut body = head.chain(history).chain(MESSAGES_END);
     request.send(SendBody::from_reader(&mut body))
@@ -126,7 +130,7 @@ pub(crate) fn head(
     model: &str,
     effort: Effort,
     system: &str,
-    also: Option<&str>,
+    (also, web): (Option<&str>, bool),
 ) -> serde_json::Result<Vec<u8>> {
     let settings = Settings {
         model,
@@ -149,7 +153,11 @@ pub(crate) fn head(
     let mut head = serde_json::to_vec(&settings)?;
     head.pop();
     head.extend_from_slice(TOOLS_FIELD);
-    head.extend_from_slice(TOOLS.strip_suffix(TOOLS_END).unwrap_or(TOOLS).as_bytes());
+    head.extend_from_slice(LOCAL_TOOLS.as_bytes());
+    if web {
+        head.push(SEPARATOR);
+        head.extend_from_slice(WEB_TOOLS.as_bytes());
+    }
     if let Some(tool) = also {
         head.push(SEPARATOR);
         head.extend_from_slice(tool.as_bytes());

@@ -105,6 +105,10 @@ impl Permissions for Answering {
         }
         self.decision
     }
+
+    fn asks_first(&self) -> bool {
+        true
+    }
 }
 
 fn run(toolbox: &mut LocalToolbox, call: &ToolCall, answering: &Answering) -> ToolOutput {

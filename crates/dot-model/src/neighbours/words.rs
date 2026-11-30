@@ -4,6 +4,8 @@ use dot_api::{AtWork, Briefing, Clash, Message, SendError, Sent};
 
 const UNNAMED: &str = "an unnamed session";
 const LONGEST_NAME: usize = 100;
+const LONGEST_PATH: usize = 1_000;
+const LONGEST_ASKED: usize = 200;
 const BLANK: char = ' ';
 const SECONDS_IN_A_MINUTE: u64 = 60;
 const SECONDS_IN_AN_HOUR: u64 = 3_600;
@@ -22,7 +24,8 @@ pub(crate) fn note(briefing: &Briefing) -> String {
         lines.push(MESSAGES.to_owned());
         lines.extend(briefing.messages.iter().map(|message| {
             let from = name_or_unnamed(message.from.as_deref());
-            format!("- From {from}: \"{}\"", message.text)
+            let text = one_line(&message.text, Message::LONGEST);
+            format!("- From {from}: \"{text}\"")
         }));
     }
     lines.push(ANSWER.to_owned());
@@ -30,6 +33,7 @@ pub(crate) fn note(briefing: &Briefing) -> String {
 }
 
 pub(crate) fn clash(file: &str, clash: &Clash) -> String {
+    let file = one_line(file, LONGEST_PATH);
     let by = name_or_unnamed(clash.by.as_deref());
     let ago = ago(clash.ago);
     format!(
@@ -87,10 +91,9 @@ fn at_work_line(at_work: &AtWork) -> String {
     } else {
         ""
     };
-    let asked = at_work
-        .asked
-        .as_ref()
-        .map_or_else(String::new, |asked| format!(", was asked \"{asked}\""));
+    let asked = at_work.asked.as_ref().map_or_else(String::new, |asked| {
+        format!(", was asked \"{}\"", one_line(asked, LONGEST_ASKED))
+    });
     let changed = if at_work.changed.is_empty() {
         String::new()
     } else {
@@ -99,7 +102,12 @@ fn at_work_line(at_work: &AtWork) -> String {
         } else {
             String::new()
         };
-        format!("; changed lately: {}{more}", at_work.changed.join(", "))
+        let changed: Vec<String> = at_work
+            .changed
+            .iter()
+            .map(|file| one_line(file, LONGEST_PATH))
+            .collect();
+        format!("; changed lately: {}{more}", changed.join(", "))
     };
     format!("- {name}{answering}{asked}{changed}")
 }
@@ -109,7 +117,7 @@ fn one_line(text: &str, most: usize) -> String {
         .chars()
         .take(most)
         .map(|character| {
-            if character.is_control() {
+            if breaks_a_line(character) {
                 BLANK
             } else {
                 character
@@ -119,8 +127,12 @@ fn one_line(text: &str, most: usize) -> String {
     line.trim().to_owned()
 }
 
-fn name_or_unnamed(name: Option<&str>) -> &str {
-    name.unwrap_or(UNNAMED)
+fn breaks_a_line(character: char) -> bool {
+    character.is_control() || matches!(character, '\u{2028}' | '\u{2029}')
+}
+
+fn name_or_unnamed(name: Option<&str>) -> String {
+    name.map_or_else(|| UNNAMED.to_owned(), |name| one_line(name, LONGEST_NAME))
 }
 
 fn ago(duration: Duration) -> String {

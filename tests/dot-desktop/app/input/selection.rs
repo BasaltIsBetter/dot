@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use winit::dpi::PhysicalPosition;
 
-use crate::app::tests::{TestApp, act, connected_with_status, named};
+use crate::app::tests::{IdTranslator, TestApp, act, connected_with_status, named};
 
 const SETTLING: Duration = Duration::from_millis(1_500);
 use crate::event::WindowAction;
@@ -162,7 +162,7 @@ fn switching_session_clears_the_selection() {
     assert!(app.sessions.active().conversation.selected_text().is_some());
 
     app.open_session();
-    app.sessions.switch_to(0);
+    app.sessions.switch_to(0, &IdTranslator);
 
     assert_eq!(app.sessions.active().conversation.selected_text(), None);
 }

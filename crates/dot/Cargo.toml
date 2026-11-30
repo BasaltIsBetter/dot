@@ -17,6 +17,7 @@ dot-model.workspace = true
 dot-process.workspace = true
 dot-session.workspace = true
 dot-tool.workspace = true
+log.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

@@ -70,7 +70,11 @@ fn main() -> ExitCode {
     let connector = anthropic_connector(claude_code.clone(), ant, workspace.as_deref());
 
     let login_path = LoginPath::new(env::var_os("SHELL").map(PathBuf::from));
-    let folder = launch_folder(env::args_os().skip(1), env::current_dir().ok());
+    let folder = launch_folder(
+        env::args_os().skip(1),
+        env::current_dir().ok(),
+        home.as_deref(),
+    );
     let settings_roots: Vec<_> = home.iter().chain(&folder).map(PathBuf::as_path).collect();
     let summaries_allowed = summaries_for(Summaries::WhenTheyPay, &settings_roots);
     let files = LocalWorkspace::new(folder.clone());
@@ -172,7 +176,8 @@ fn log_panics() {
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
         let backtrace = Backtrace::force_capture();
-        tracing::error!("{panic}\n{backtrace}");
+        let anchor = log_panics as fn() as usize;
+        tracing::error!("{panic}\nlog_panics runs at {anchor:#x}\n{backtrace:#}");
         report(panic);
     }));
 }
@@ -180,6 +185,10 @@ fn log_panics() {
 #[cfg(test)]
 #[path = "../../../tests/dot/linux/install.rs"]
 mod linux_install;
+
+#[cfg(test)]
+#[path = "../../../tests/dot/macos/info.rs"]
+mod macos_info;
 
 #[cfg(test)]
 #[path = "../../../tests/dot/macos/install.rs"]

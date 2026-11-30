@@ -5,6 +5,9 @@ use std::time::{Duration, Instant};
 use crate::measure::{Measures, Meter};
 use crate::transcript::{Glyph, Tool};
 
+const MOST_SAID: usize = 256 * 1_024;
+const MOST_ACTIONS: usize = 1_000;
+
 /// An agent Claude handed a task to, as Dot follows it from the call that starts it to the
 /// report it hands back.
 #[derive(Clone, Debug)]
@@ -25,6 +28,7 @@ pub struct Agent {
     pub report: Option<String>,
     meter: Meter,
     counted: u64,
+    tallies: Vec<(Glyph, u64)>,
 }
 
 /// A tool an agent called.
@@ -58,6 +62,7 @@ impl Agents {
             report: None,
             meter: Meter::new(now),
             counted: 0,
+            tallies: Vec::new(),
         };
         if self.working().next().is_none() {
             self.wave = self.agents.len();
@@ -83,22 +88,44 @@ impl Agents {
         tokens
     }
 
-    /// Keeps what the agent of `id` said.
+    /// Keeps what the agent of `id` said: its latest words only, 256 KiB at most, the oldest
+    /// said forgotten first.
     pub fn said(&mut self, id: &str, text: String) {
-        if let Some(agent) = self.get_mut(id) {
-            agent.said.push(text);
+        let Some(agent) = self.get_mut(id) else {
+            return;
+        };
+        agent.said.push(text);
+        let mut kept: usize = agent.said.iter().map(String::len).sum();
+        let mut forgotten = 0;
+        while kept > MOST_SAID && forgotten + 1 < agent.said.len() {
+            kept -= agent.said[forgotten].len();
+            forgotten += 1;
         }
+        agent.said.drain(..forgotten);
     }
 
-    /// Adds the tool the agent of `id` calls, under its own `action` identifier.
+    /// Adds the tool the agent of `id` calls, under its own `action` identifier; past 1,000
+    /// tools, the oldest is forgotten, though still counted by [`Agent::mostly`].
     pub fn start_action(&mut self, id: &str, action: String, tool: Tool) {
-        if let Some(agent) = self.get_mut(id) {
-            agent.actions.push(Action {
-                id: action,
-                tool,
-                result: None,
-            });
+        let Some(agent) = self.get_mut(id) else {
+            return;
+        };
+        match agent
+            .tallies
+            .iter_mut()
+            .find(|(glyph, _)| *glyph == tool.glyph)
+        {
+            Some((_, count)) => *count += 1,
+            None => agent.tallies.push((tool.glyph, 1)),
         }
+        if agent.actions.len() >= MOST_ACTIONS {
+            agent.actions.remove(0);
+        }
+        agent.actions.push(Action {
+            id: action,
+            tool,
+            result: None,
+        });
     }
 
     /// Ends the tool `action` of the agent of `id` with its `result`.
@@ -202,17 +229,11 @@ impl Agent {
     /// the first called on a tie; `None` when it called none.
     #[must_use]
     pub fn mostly(&self) -> Option<(Glyph, u64)> {
-        let mut counts: Vec<(Glyph, u64)> = Vec::new();
-        for action in &self.actions {
-            match counts
-                .iter_mut()
-                .find(|(glyph, _)| *glyph == action.tool.glyph)
-            {
-                Some((_, count)) => *count += 1,
-                None => counts.push((action.tool.glyph, 1)),
-            }
-        }
-        counts.into_iter().rev().max_by_key(|&(_, count)| count)
+        self.tallies
+            .iter()
+            .copied()
+            .rev()
+            .max_by_key(|&(_, count)| count)
     }
 }
 

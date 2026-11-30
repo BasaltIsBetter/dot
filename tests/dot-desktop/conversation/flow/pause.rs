@@ -268,6 +268,22 @@ fn counts_the_rows_of_the_queue_once_for_a_width_and_again_once_it_changes() {
 }
 
 #[test]
+fn keeps_the_rows_of_the_queue_until_its_text_or_width_changes() {
+    let queued = Queued {
+        text: "one two three four five".to_owned(),
+        ..Queued::default()
+    };
+    let width = dot_transcript::TextWidth::new(8);
+
+    queued.rows_at(width);
+    let kept = queued.wrapped.borrow().clone();
+    queued.rows_at(width);
+
+    assert_eq!(kept, Some((width, dot_transcript::wrap(&queued.text, 8))));
+    assert_eq!(*queued.wrapped.borrow(), kept);
+}
+
+#[test]
 fn counts_the_rows_of_the_queue_again_once_a_prompt_joins_it() {
     let start = Instant::now();
     let mut conversation = writing("Hello", start);

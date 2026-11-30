@@ -98,12 +98,15 @@ impl Chat for ScriptedChat {
         self.tunings.lock().unwrap().push(tuning);
     }
 
-    fn remember(&self, memory: &mut dyn std::io::Write) -> std::io::Result<()> {
-        memory.write_all(&self.remembers)
+    fn remember(&self) -> std::io::Result<dot_api::Memory<'_>> {
+        Ok(dot_api::Memory {
+            state: self.remembers.clone(),
+            ..dot_api::Memory::default()
+        })
     }
 
-    fn recall(&mut self, memory: Vec<u8>) {
-        self.recalled.lock().unwrap().push(memory);
+    fn recall(&mut self, memory: dot_api::Recalled) {
+        self.recalled.lock().unwrap().push(memory.state);
     }
 
     fn settle(&mut self, cancellation: &Cancellation) {
@@ -478,6 +481,58 @@ fn a_new_prompt_waits_for_what_dot_is_doing_between_two_prompts() {
     assert_eq!(asked_meanwhile, 1);
     assert_eq!(*prompts.lock().unwrap(), ["Salut", "Encore"]);
     assert!(!stopped.load(Ordering::Relaxed));
+}
+
+#[test]
+fn stopping_a_prompt_that_waits_stops_what_dot_was_doing_before_it() {
+    let chat = settling_chat();
+    let (settles, stopped, prompts) = (
+        Arc::clone(&chat.settles),
+        Arc::clone(&chat.settle_stopped),
+        Arc::clone(&chat.prompts),
+    );
+    let (mut replies, receiver) = replies(connected(), chat);
+    replies.ask(asked("Salut"), Opened::default());
+    heard_until_the_end(&mut replies, &receiver);
+    wait_until("nothing was settled", || {
+        settles.load(Ordering::Relaxed) == 1
+    });
+    replies.ask(asked("Encore"), Opened::default());
+
+    assert!(replies.stop());
+
+    wait_until("the settling never stopped", || {
+        stopped.load(Ordering::Relaxed)
+    });
+    stop_and_wait(&mut replies);
+    assert_eq!(*prompts.lock().unwrap(), ["Salut"]);
+}
+
+#[test]
+fn stopping_with_no_reply_live_lets_dot_finish_what_it_does_between_two_prompts() {
+    let chat = settling_chat();
+    let (settles, stopped, released) = (
+        Arc::clone(&chat.settles),
+        Arc::clone(&chat.settle_stopped),
+        Arc::clone(&chat.released),
+    );
+    let (mut replies, receiver) = replies(connected(), chat);
+    replies.ask(asked("Salut"), Opened::default());
+    heard_until_the_end(&mut replies, &receiver);
+    wait_until("nothing was settled", || {
+        settles.load(Ordering::Relaxed) == 1
+    });
+
+    assert!(!replies.stop());
+    released.store(true, Ordering::Relaxed);
+    stop_and_wait_released(&mut replies);
+
+    assert!(!stopped.load(Ordering::Relaxed));
+}
+
+fn stop_and_wait_released(replies: &mut TestReplies) {
+    replies.settling = None;
+    stop_and_wait(replies);
 }
 
 #[test]

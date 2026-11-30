@@ -37,7 +37,10 @@ fn opens_a_file_with_the_listing_of_its_folder() {
         news.recv_timeout(WAIT).unwrap(),
         DiskNews::Opened {
             path: "src/a.rs".to_owned(),
-            text: Ok("a".to_owned()),
+            text: Ok(dot_api::Opened {
+                text: "a".to_owned(),
+                stamp: MemoryWorkspace::stamp(0),
+            }),
             entries: vec!["a.rs".to_owned(), "b.rs".to_owned()],
         }
     );
@@ -62,6 +65,7 @@ fn tells_why_a_file_would_not_open() {
 #[test]
 fn saves_each_keystroke_and_ends_on_the_last_text() {
     let (mut disk, news, workspace) = disk(MemoryWorkspace::with(&[("a.rs", "")]));
+    disk.expect("a.rs", MemoryWorkspace::stamp(0));
 
     for text in ["a", "ab", "abc"] {
         disk.save("a.rs", text);
@@ -80,7 +84,9 @@ fn saves_each_keystroke_and_ends_on_the_last_text() {
 
 #[test]
 fn writes_every_file_of_a_burst_even_when_they_alternate() {
-    let (mut disk, _news, workspace) = disk(MemoryWorkspace::default());
+    let (mut disk, _news, workspace) = disk(MemoryWorkspace::with(&[("a.rs", ""), ("b.rs", "")]));
+    disk.expect("a.rs", MemoryWorkspace::stamp(0));
+    disk.expect("b.rs", MemoryWorkspace::stamp(0));
 
     disk.save("a.rs", "a1");
     disk.save("b.rs", "b1");
@@ -94,6 +100,7 @@ fn writes_every_file_of_a_burst_even_when_they_alternate() {
 #[test]
 fn tells_when_a_keystroke_could_not_be_saved() {
     let (mut disk, news, _) = disk(MemoryWorkspace::default().refusing());
+    disk.expect("a.rs", MemoryWorkspace::stamp(0));
 
     disk.save("a.rs", "a");
 
@@ -102,6 +109,95 @@ fn tells_when_a_keystroke_could_not_be_saved() {
         DiskNews::Saved {
             path: "a.rs".to_owned(),
             result: Err(WorkspaceError::Failed("disk full".to_owned())),
+        }
+    );
+}
+
+#[test]
+fn never_writes_over_a_file_changed_behind_the_editor_nor_again_after() {
+    let (mut disk, news, workspace) = disk(MemoryWorkspace::with(&[("a.rs", "mine")]));
+    disk.expect("a.rs", MemoryWorkspace::stamp(0));
+    workspace.change_behind("a.rs", "claude's");
+
+    disk.save("a.rs", "mine, typed");
+    let first = news.recv_timeout(WAIT).unwrap();
+    disk.save("a.rs", "mine, typed again");
+    let second = news.recv_timeout(WAIT).unwrap();
+
+    let refused = DiskNews::Saved {
+        path: "a.rs".to_owned(),
+        result: Err(WorkspaceError::Changed),
+    };
+    assert_eq!(first, refused);
+    assert_eq!(second, refused);
+    assert_eq!(workspace.text("a.rs").as_deref(), Some("claude's"));
+}
+
+#[test]
+fn writes_nothing_for_a_file_it_never_saw_opened() {
+    let (mut disk, news, workspace) = disk(MemoryWorkspace::with(&[("a.rs", "mine")]));
+
+    disk.save("a.rs", "typed");
+
+    assert_eq!(
+        news.recv_timeout(WAIT).unwrap(),
+        DiskNews::Saved {
+            path: "a.rs".to_owned(),
+            result: Err(WorkspaceError::Changed),
+        }
+    );
+    assert_eq!(workspace.text("a.rs").as_deref(), Some("mine"));
+}
+
+#[test]
+fn a_file_opened_again_drops_what_waited_from_before_and_writes_from_its_new_stamp() {
+    let (mut disk, _news, workspace) = disk(MemoryWorkspace::with(&[("a.rs", "one")]));
+    disk.expect("a.rs", MemoryWorkspace::stamp(0));
+    workspace.change_behind("a.rs", "two");
+
+    keep_latest(
+        &mut disk
+            .saver
+            .get_or_insert_with(|| Saver {
+                waiting: Arc::new(Waiting::default()),
+                handle: std::thread::spawn(|| {}),
+            })
+            .waiting
+            .pending()
+            .latest,
+        "a.rs",
+        "stale",
+    );
+    disk.expect("a.rs", MemoryWorkspace::stamp(1));
+    let waiting = disk
+        .saver
+        .as_ref()
+        .unwrap()
+        .waiting
+        .pending()
+        .latest
+        .clone();
+    disk.saver = None;
+    disk.save("a.rs", "two, typed");
+    disk.finish();
+
+    assert_eq!(waiting, Vec::<(String, String)>::new());
+    assert_eq!(workspace.text("a.rs").as_deref(), Some("two, typed"));
+}
+
+#[test]
+fn a_writer_that_crashes_says_so() {
+    let (sender, news) = mpsc::channel::<DiskNews>();
+    let mut disk = Disk::new(Arc::new(Panicking), sender);
+    disk.expect("a.rs", Stamp::default());
+
+    disk.save("a.rs", "a");
+
+    assert_eq!(
+        news.recv_timeout(WAIT).unwrap(),
+        DiskNews::Saved {
+            path: "a.rs".to_owned(),
+            result: Err(WorkspaceError::Failed(WRITER_FELL.to_owned())),
         }
     );
 }
@@ -158,6 +254,7 @@ fn hands_the_writer_what_still_waits_when_it_is_finished() {
 #[test]
 fn finishing_writes_what_waits_and_lets_the_writer_go() {
     let (mut disk, _news, workspace) = disk(MemoryWorkspace::with(&[("a.rs", "")]));
+    disk.expect("a.rs", MemoryWorkspace::stamp(0));
     disk.save("a.rs", "a");
     disk.save("a.rs", "ab");
 
@@ -170,12 +267,12 @@ fn finishing_writes_what_waits_and_lets_the_writer_go() {
 struct Panicking;
 
 impl Workspace for Panicking {
-    fn read(&self, _path: &str) -> Result<String, WorkspaceError> {
+    fn read(&self, _path: &str) -> Result<dot_api::Opened, WorkspaceError> {
         panic!("the workspace fails to read");
     }
 
-    fn write(&self, _path: &str, _text: &str) -> Result<(), WorkspaceError> {
-        Ok(())
+    fn write(&self, _path: &str, _text: &str, _: &Stamp) -> Result<Stamp, WorkspaceError> {
+        panic!("the workspace fails to write");
     }
 
     fn list(&self, _folder: &str) -> Result<Vec<String>, WorkspaceError> {

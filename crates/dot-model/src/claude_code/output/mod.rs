@@ -75,6 +75,12 @@ struct ControlLine {
 }
 
 #[derive(Deserialize)]
+struct ControlId {
+    #[serde(default)]
+    request_id: Value,
+}
+
+#[derive(Deserialize)]
 struct RateLimitLine {
     rate_limit_info: RateLimitInfo,
 }
@@ -118,13 +124,17 @@ pub(crate) fn parse(line: &[u8]) -> serde_json::Result<Line> {
             let (agent, results) = tool_results(serde_json::from_slice(line)?);
             Line::ToolResults { agent, results }
         }
-        CONTROL_REQUEST => {
-            let ControlLine {
+        CONTROL_REQUEST => match serde_json::from_slice::<ControlLine>(line) {
+            Ok(ControlLine {
                 request_id,
                 request,
-            } = serde_json::from_slice(line)?;
-            control(request_id, request)
-        }
+            }) => control(request_id, request),
+            Err(error) => {
+                tracing::warn!(%error, "Dot could not read a request of Claude Code: it answers with an error");
+                let ControlId { request_id } = serde_json::from_slice(line)?;
+                control(request_id, Value::Null)
+            }
+        },
         RATE_LIMIT_EVENT => {
             let RateLimitLine { rate_limit_info } = serde_json::from_slice(line)?;
             Line::RateLimits(Limits {

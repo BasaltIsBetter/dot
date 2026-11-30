@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn declares_each_tool_once_in_valid_json() {
-    let tools: Value = serde_json::from_str(TOOLS).unwrap();
+    let tools: Value = serde_json::from_str(&format!("[{LOCAL_TOOLS},{WEB_TOOLS}]")).unwrap();
 
     let names: Vec<&str> = tools
         .as_array()
@@ -38,19 +38,27 @@ fn declares_each_tool_once_in_valid_json() {
 
 #[test]
 fn tells_claude_where_the_project_is() {
-    let prompt = system_prompt(Some(Path::new("/Users/me/Dot")));
+    let prompt = system_prompt(Some(Path::new("/Users/me/Dot")), true);
 
     assert!(prompt.starts_with(INTRODUCTION));
     assert!(
         prompt.contains("The user's project is the folder /Users/me/Dot. Commands start there.")
     );
-    assert!(prompt.ends_with(TOOL_GUIDE));
+    assert!(prompt.ends_with(&format!("{TOOL_GUIDE}{WEB_GUIDE}{APPROVAL_GUIDE}")));
     assert!(!prompt.contains(NO_FOLDER));
 }
 
 #[test]
+fn tells_claude_it_has_no_web_when_the_user_approves_each_action() {
+    let prompt = system_prompt(Some(Path::new("/Users/me/Dot")), false);
+
+    assert!(prompt.ends_with(&format!("{TOOL_GUIDE}{NO_WEB_GUIDE}{APPROVAL_GUIDE}")));
+    assert!(!prompt.contains(WEB_GUIDE));
+}
+
+#[test]
 fn asks_for_absolute_paths_without_a_project() {
-    let prompt = system_prompt(None);
+    let prompt = system_prompt(None, true);
 
     assert!(prompt.contains(NO_FOLDER));
     assert!(!prompt.contains("The user's project"));

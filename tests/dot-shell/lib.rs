@@ -151,3 +151,26 @@ fn ends_no_group_below_the_first_a_command_can_lead() {
     assert!(may_end(2));
     assert!(may_end(u32::MAX));
 }
+
+#[test]
+fn ends_the_group_of_a_command_only_when_its_output_was_lost() {
+    use std::io::{Error, ErrorKind};
+
+    assert!(leaves_the_command_running(&Error::from(
+        ErrorKind::BrokenPipe
+    )));
+    assert!(leaves_the_command_running(&Error::other("read failed")));
+    assert!(!leaves_the_command_running(&Error::from(
+        ErrorKind::NotFound
+    )));
+    assert!(!leaves_the_command_running(&Error::from(
+        ErrorKind::PermissionDenied
+    )));
+}
+
+#[test]
+fn ends_only_a_group_it_leads_itself() {
+    assert!(leads(4_242, 4_242));
+    assert!(!leads(4_242, 4_243));
+    assert!(!leads(1, 4_243));
+}

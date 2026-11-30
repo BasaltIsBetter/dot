@@ -94,8 +94,9 @@ fn siblings_of(folder: Option<&Path>, path: &str) -> Option<Siblings> {
             })
         })
         .collect();
-    entries.sort_by_key(|entry| entry.to_lowercase());
-    let at = entries.partition_point(|entry| entry.to_lowercase() < name.to_lowercase());
+    entries.sort_by_cached_key(|entry| entry.to_lowercase());
+    let wanted = name.to_lowercase();
+    let at = entries.partition_point(|entry| entry.to_lowercase() < wanted);
     let folder_name = parent
         .file_name()
         .map_or_else(String::new, |folder| folder.to_string_lossy().into_owned());

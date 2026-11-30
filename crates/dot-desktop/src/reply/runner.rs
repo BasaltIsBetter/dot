@@ -103,6 +103,7 @@ fn serve<K, S, H, M, J, W>(
     J: Journal,
     W: Wakefulness,
 {
+    recorder.recall_into(&mut chat);
     for job in jobs {
         match job {
             Job::Reset => {

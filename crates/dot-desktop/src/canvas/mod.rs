@@ -8,6 +8,8 @@ use winit::dpi::PhysicalSize;
 use crate::error::DesktopError;
 
 pub(crate) use self::gpu::GpuCanvas;
+#[cfg(feature = "bench")]
+pub(crate) use self::gpu::Typesetter;
 pub(crate) use self::layout::{Fit, Layout, TextSize};
 pub(crate) use self::mark::{
     Gauge, Icon, Paint, Rectangle, Reticle, Silhouette, Strip, Target, clip_span, corners,

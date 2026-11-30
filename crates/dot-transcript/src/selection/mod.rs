@@ -126,13 +126,42 @@ impl Selection {
         text
     }
 
-    /// Returns how many characters and how many rows the selection holds.
+    /// Returns how many characters and how many rows the selection holds: as many characters as
+    /// [`Selection::text`] has, counted without writing that text.
     #[must_use]
     pub fn size(&self, transcript: &Transcript) -> (usize, usize) {
         let (start, end) = self.ends();
-        let characters = self.text(transcript).chars().count();
+        let mut characters = 0;
+        for row in start.row..=end.row {
+            let Some((from, to)) = self.columns_on(row) else {
+                continue;
+            };
+            let Some(shown) = transcript.row_text(row) else {
+                characters += usize::from(row != end.row);
+                continue;
+            };
+            let piece = shown.text.chars().skip(from).take(to.saturating_sub(from));
+            characters += if row == end.row {
+                piece.count()
+            } else {
+                trimmed_count(piece) + 1
+            };
+        }
         (characters, end.row - start.row + 1)
     }
+}
+
+fn trimmed_count(piece: impl Iterator<Item = char>) -> usize {
+    let (mut count, mut trailing) = (0, 0);
+    for character in piece {
+        count += 1;
+        trailing = if character.is_whitespace() {
+            trailing + 1
+        } else {
+            0
+        };
+    }
+    count - trailing
 }
 
 /// Returns the word around `spot`, or the single character there when it is not part of a word.

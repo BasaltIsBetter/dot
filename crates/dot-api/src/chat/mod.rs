@@ -1,9 +1,10 @@
 mod event;
+mod memory;
 mod prompt;
 
 use std::error::Error;
 use std::fmt;
-use std::io::{self, Write};
+use std::io;
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,7 @@ use crate::text::Text;
 use crate::tool::Permissions;
 
 pub use self::event::{AgentEvent, LIVE_OUTPUT_LINES, ReplyEvent};
+pub use self::memory::{Memory, Recalled};
 pub use self::prompt::{Image, ImageError, ImageFormat, Prompt};
 
 /// What a reply has consumed, whether Claude finished it or not.
@@ -124,27 +126,26 @@ pub trait Chat: Send {
     /// [`Chat`] that leaves this method alone does.
     fn settle(&mut self, _cancellation: &Cancellation) {}
 
-    /// Writes into `memory` what the conversation needs to go on once Dot starts again: what
-    /// Claude was told and answered, or where Claude Code keeps it. Only [`Chat::recall`]
-    /// reads it back.
+    /// Returns what the conversation needs to go on once Dot starts again: what Claude was told
+    /// and answered, or where Claude Code keeps it. Only [`Chat::recall`] reads it back.
     ///
-    /// Called between two replies, off the interface thread. Writes nothing for a [`Chat`] that
-    /// leaves this method alone: its conversations start afresh at each launch.
+    /// Called between two replies, off the interface thread. Remembers nothing for a [`Chat`]
+    /// that leaves this method alone: its conversations start afresh at each launch.
     ///
     /// # Errors
     ///
-    /// Returns the error of `memory` when it cannot be written.
-    fn remember(&self, _memory: &mut dyn Write) -> io::Result<()> {
-        Ok(())
+    /// Returns an error when the state of the conversation cannot be written down.
+    fn remember(&self) -> io::Result<Memory<'_>> {
+        Ok(Memory::default())
     }
 
-    /// Goes on with the conversation that [`Chat::remember`] wrote into `memory`, in place of the
-    /// current one.
+    /// Goes on with the conversation that [`Chat::remember`] gave, in place of the current one.
     ///
-    /// A memory this [`Chat`] cannot read, from another version of Dot or damaged on the disk,
-    /// leaves the conversation empty: the next prompt starts a new one. Does nothing for a
-    /// [`Chat`] that leaves this method alone.
-    fn recall(&mut self, _memory: Vec<u8>) {}
+    /// Called off the interface thread, before the first reply. A memory this [`Chat`] cannot
+    /// read, from another version of Dot or damaged on the disk, leaves the conversation empty:
+    /// the next prompt starts a new one. Does nothing for a [`Chat`] that leaves this method
+    /// alone.
+    fn recall(&mut self, _memory: Recalled) {}
 }
 
 impl ReplyFailure {

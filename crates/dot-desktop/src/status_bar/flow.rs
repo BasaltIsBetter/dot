@@ -13,10 +13,17 @@ use dot_transcript::{Glide, Ink, Motion, Palette, SETTLE, opacity};
 const FULL_FROM_PER_MILLE: u64 = 800;
 const PER_MILLE: u64 = 1_000;
 const COOLING: Motion = Motion::landing(Duration::from_millis(1_200));
+const MOST_STATUSES: usize = 32;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StatusNews {
+    pub(crate) key: SessionKey,
+    pub(crate) status: SessionStatus,
+}
 
 pub(crate) struct StatusBar<M> {
     workers: Workers<M>,
-    status: Option<SessionStatus>,
+    statuses: Vec<StatusNews>,
     shown: Option<Shown>,
     gauge_of: Option<SessionKey>,
     context_seen: Option<u64>,
@@ -33,11 +40,11 @@ struct Shown {
     strip: Strip,
 }
 
-impl<M: Mailbox<SessionStatus>> StatusBar<M> {
+impl<M: Mailbox<StatusNews>> StatusBar<M> {
     pub(crate) fn new(mailbox: M) -> Self {
         Self {
             workers: Workers::new(mailbox),
-            status: None,
+            statuses: Vec::new(),
             shown: None,
             gauge_of: None,
             context_seen: None,
@@ -46,19 +53,38 @@ impl<M: Mailbox<SessionStatus>> StatusBar<M> {
         }
     }
 
-    pub(crate) fn refresh<S: Session + 'static>(&mut self, session: Arc<S>) {
-        self.workers.spawn(move |_| session.status(), || None);
+    pub(crate) fn refresh<S: Session + 'static>(&mut self, key: SessionKey, session: Arc<S>) {
+        self.workers.spawn(
+            move |_| StatusNews {
+                key,
+                status: session.status(),
+            },
+            || None,
+        );
     }
 
-    pub(crate) fn project(&self) -> Option<&str> {
-        self.status.as_ref()?.project.as_deref()
+    pub(crate) fn report(&mut self, news: StatusNews) {
+        let shown = self.gauge_of.is_none_or(|shown| shown == news.key);
+        self.statuses.retain(|kept| kept.key != news.key);
+        if self.statuses.len() >= MOST_STATUSES {
+            self.statuses.remove(0);
+        }
+        self.statuses.push(news);
+        if shown {
+            self.context_seen = None;
+            self.grew_at = None;
+            self.fill = None;
+        }
     }
 
-    pub(crate) fn report(&mut self, status: SessionStatus) {
-        self.status = Some(status);
-        self.context_seen = None;
-        self.grew_at = None;
-        self.fill = None;
+    fn status_shown(&self) -> Option<SessionStatus> {
+        self.statuses.last()?;
+        Some(
+            self.statuses
+                .iter()
+                .find(|news| Some(news.key) == self.gauge_of)
+                .map_or_else(SessionStatus::default, |news| news.status.clone()),
+        )
     }
 
     pub(crate) fn gauge_for(&mut self, session: SessionKey) {
@@ -117,7 +143,7 @@ impl<M: Mailbox<SessionStatus>> StatusBar<M> {
         if !layout.has_strip() {
             return None;
         }
-        let mut status = self.status.clone()?;
+        let mut status = self.status_shown()?;
         status.usage = usage;
         status.limits.five_hours = limits.five_hours.or(status.limits.five_hours);
         status.limits.seven_days = limits.seven_days.or(status.limits.seven_days);

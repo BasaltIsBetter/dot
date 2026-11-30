@@ -10,18 +10,18 @@ fn key() -> ApiKey {
 
 #[test]
 fn stores_the_claude_code_choice_without_secret() {
-    assert_eq!(encode(&Remembered::ClaudeCode), "claude-code");
+    assert_eq!(*encode(&Remembered::ClaudeCode), "claude-code");
 }
 
 #[test]
 fn stores_the_account_choice_without_secret() {
-    assert_eq!(encode(&Remembered::AnthropicAccount), "anthropic-account");
+    assert_eq!(*encode(&Remembered::AnthropicAccount), "anthropic-account");
 }
 
 #[test]
 fn stores_the_key_after_its_kind() {
     assert_eq!(
-        encode(&Remembered::ApiKey(key())),
+        *encode(&Remembered::ApiKey(key())),
         "api-key:sk-ant-api03-0123456789abcdef"
     );
 }

@@ -297,6 +297,86 @@ fn refuses_an_output_when_the_fallback_is_open_to_others_too() {
 }
 
 #[test]
+fn tries_each_fallback_in_turn() {
+    let open = open_to_others("open-of-three");
+    let also_open = open_to_others("open-fallback-of-three");
+    let last = folder("last-fallback-of-three");
+
+    let path = WholeOutputs::new(open.clone(), at(7), 1)
+        .or_else_in(also_open.clone())
+        .or_else_in(last.clone())
+        .keep(b"secret")
+        .unwrap();
+
+    assert_eq!(path, last.join("7-1"));
+    assert_eq!(fs::read_dir(&also_open).unwrap().count(), 0);
+    fs::remove_dir_all(&open).unwrap();
+    fs::remove_dir_all(&also_open).unwrap();
+    fs::remove_dir_all(&last).unwrap();
+}
+
+#[test]
+fn forgets_nothing_of_a_folder_where_it_could_not_start_a_file() {
+    let folder = folder("not-started");
+    fs::create_dir_all(&folder).unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    let old = folder.join("old");
+    fs::write(&old, b"two days old").unwrap();
+    File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(at(0))
+        .unwrap();
+    fs::write(folder.join("7-1"), b"taken").unwrap();
+
+    let refused = WholeOutputs::new(folder.clone(), at(7 * 24 * 60 * 60 + 7), 1).keep(b"x");
+
+    assert_eq!(refused.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+    assert!(old.exists());
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn never_forgets_the_file_it_has_just_started() {
+    let folder = folder("just-started");
+    fs::create_dir_all(&folder).unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(folder.join("other"), [b'x'; 100]).unwrap();
+    let now = SystemTime::now();
+    let mut keeper = WholeOutputs::new(folder.clone(), now, 9);
+    keeper.most_kept = 300;
+    keeper.most_in_all = 100;
+
+    let path = keeper.keep(b"new").unwrap();
+
+    assert_eq!(fs::read(&path).unwrap(), b"new");
+    assert_eq!(kept_files(&folder), [keeper_name(now, 9)]);
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn keeps_outputs_in_the_own_cache_folder_named_by_an_absolute_path() {
+    assert_eq!(
+        in_own_cache_folder(Some("/home/ann/.cache".into()), Some("/home/ann".into())),
+        Some(PathBuf::from("/home/ann/.cache/dot-whole"))
+    );
+    assert_eq!(
+        in_own_cache_folder(Some("cache".into()), Some("/home/ann".into())),
+        Some(PathBuf::from("/home/ann/.cache/dot-whole"))
+    );
+    assert_eq!(
+        in_own_cache_folder(None, Some("/Users/ann".into())),
+        Some(PathBuf::from("/Users/ann/.cache/dot-whole"))
+    );
+    assert_eq!(
+        in_own_cache_folder(Some("".into()), Some("ann".into())),
+        None
+    );
+    assert_eq!(in_own_cache_folder(None, None), None);
+}
+
+#[test]
 fn keeps_outputs_in_the_own_temporary_folder_only_when_it_is_named_by_an_absolute_path() {
     assert_eq!(
         in_own_temporary_folder(Some("/var/folders/ab/xyz/T/".into())),

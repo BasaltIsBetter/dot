@@ -14,6 +14,7 @@ use crate::conversation::Recall;
 use crate::event::Delivery;
 use crate::keeping::tests::MemoryArchive;
 use crate::reply::tests::{ScriptedChat, asked};
+use crate::sessions::Step;
 use crate::settings::tests::test_settings;
 use crate::sign_in::FakeConnector;
 use crate::status_bar::FixedSession;
@@ -125,7 +126,6 @@ fn kept(id: u64, name: &str, folder: Option<&str>) -> Restored {
             effort: None,
         },
         records: exchange(0, name),
-        memory: None,
     }
 }
 
@@ -322,14 +322,101 @@ fn a_fresh_start_or_a_crash_empties_the_context_again() {
 }
 
 #[test]
-fn hands_each_chat_its_memory() {
+fn hands_a_chat_its_memory_on_its_own_thread_before_its_first_reply() {
     let mut window = window_in(None);
-    let mut restored = kept(1, "a", None);
-    restored.memory = Some(b"remembered".to_vec());
+    window
+        .archive
+        .shelved()
+        .memories
+        .insert(KeptId::new(1), b"remembered".to_vec());
+    window.restore(shelf(vec![kept(1, "a", None), kept(2, "b", None)], 1));
+    let at_restore = window.recalled.lock().unwrap().clone();
 
-    window.restore(shelf(vec![restored, kept(2, "b", None)], 1));
+    window
+        .sessions
+        .active_mut()
+        .ask(asked("Encore"), &mut Recall::default());
+    crate::reply::tests::wait_until("the memory is recalled", || {
+        !window.recalled.lock().unwrap().is_empty()
+    });
 
+    assert_eq!(at_restore, Vec::<Vec<u8>>::new());
     assert_eq!(*window.recalled.lock().unwrap(), [b"remembered".to_vec()]);
+    window.sessions.stop_all();
+}
+
+#[test]
+fn shows_a_kept_conversation_only_once_its_session_is_shown() {
+    let mut window = window_in(None);
+    window.restore(shelf(vec![kept(1, "a", None), kept(2, "b", None)], 1));
+    let hidden = &window.sessions.opened[1];
+    let hidden_before = (hidden.conversation.has_exchanges(), hidden.has_exchanges());
+
+    window.sessions.switch_to(1, &IdTranslator);
+
+    assert!(window.sessions.opened[0].conversation.has_exchanges());
+    assert_eq!(hidden_before, (false, true));
+    assert!(window.sessions.active().conversation.has_exchanges());
+    assert!(window.sessions.active().unseen.is_none());
+}
+
+#[test]
+fn stepping_to_or_closing_onto_a_kept_session_shows_its_conversation() {
+    let mut stepped = window_in(None);
+    stepped.restore(shelf(vec![kept(1, "a", None), kept(2, "b", None)], 1));
+    let mut closed = window_in(None);
+    closed.restore(shelf(vec![kept(1, "a", None), kept(2, "b", None)], 1));
+
+    stepped.sessions.step(Step::Next, &IdTranslator);
+    closed.sessions.close(0, &IdTranslator);
+
+    for window in [&stepped, &closed] {
+        let shown = window.sessions.active();
+        assert_eq!(shown.kept, KeptId::new(2));
+        assert!(shown.conversation.has_exchanges());
+    }
+}
+
+#[test]
+fn a_kept_session_not_yet_shown_stays_kept() {
+    let mut window = window_in(None);
+    window.restore(shelf(vec![kept(1, "a", None), kept(2, "b", None)], 1));
+    window.sessions.opened[1].identity.name = None;
+
+    let arrangement = window.sessions.arrangement();
+
+    assert_eq!(arrangement.sessions.len(), 2);
+    assert_eq!(arrangement.sessions[1].id, KeptId::new(2));
+}
+
+#[test]
+fn a_session_not_yet_shown_has_exchanges_as_its_replay_would() {
+    let started_over = vec![record(0, Happened::StartedOver)];
+    let note = vec![record(
+        0,
+        Happened::Asked(Asked {
+            text: Cow::Owned("psst".to_owned()),
+            opening: Opening::Note,
+            images: Vec::new(),
+        }),
+    )];
+    for (records, expected) in [
+        (Vec::new(), false),
+        (started_over.clone(), false),
+        (exchange(0, "a"), true),
+        ([started_over, exchange(10, "b")].concat(), true),
+        (note, true),
+    ] {
+        let unseen = Unseen {
+            records: records.clone(),
+            start: Instant::now(),
+        };
+        let mut replayed = Conversation::default();
+        replayed.replay(records, Instant::now(), &IdTranslator);
+
+        assert_eq!(unseen.has_exchanges(), expected);
+        assert_eq!(replayed.has_exchanges(), expected);
+    }
 }
 
 #[test]
@@ -431,9 +518,9 @@ fn tells_whether_the_window_is_still_arranged_as_kept() {
     let arrangement = window.sessions.arrangement();
 
     assert!(window.sessions.is_arranged_as(&arrangement));
-    window.sessions.switch_to(1);
+    window.sessions.switch_to(1, &IdTranslator);
     assert!(!window.sessions.is_arranged_as(&arrangement));
-    window.sessions.switch_to(0);
+    window.sessions.switch_to(0, &IdTranslator);
     window.sessions.paint(Hue::Pink);
     assert!(!window.sessions.is_arranged_as(&arrangement));
     window.sessions.paint(Hue::Green);
@@ -484,4 +571,17 @@ fn shows_again_the_session_of_this_launch_that_was_shown() {
 
     assert_eq!(window.sessions.kept_ids(), [KeptId::new(1), first, second]);
     assert_eq!(window.sessions.active().kept, second);
+}
+
+#[test]
+fn an_arrangement_missing_one_of_the_kept_sessions_is_not_theirs() {
+    let mut window = window_in(None);
+    window.restore(shelf(vec![kept(1, "a", None), kept(2, "b", None)], 1));
+    let mut arrangement = window.sessions.arrangement();
+    let whole = window.sessions.has_the_sessions_of(&arrangement);
+
+    arrangement.sessions.pop();
+
+    assert!(whole);
+    assert!(!window.sessions.has_the_sessions_of(&arrangement));
 }

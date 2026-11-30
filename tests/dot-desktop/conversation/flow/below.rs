@@ -116,3 +116,25 @@ fn builds_only_the_queued_rows_in_sight_and_its_suffix_only_with_its_last_row() 
     assert!(start.len() <= 11, "{}", start.len());
     assert!(start.iter().all(|placed| placed.line.spans.len() <= 2));
 }
+
+#[test]
+fn cuts_a_queued_row_of_spaces_at_the_column() {
+    let queued = Queued {
+        text: format!("{}x", " ".repeat(500_000)),
+        ..Queued::default()
+    };
+    let width = TextWidth::new(40);
+    let top_of = |row: usize| f32::from(u16::try_from(row.min(60_000)).unwrap()) * 10.0;
+
+    let lines = queued_lines(&queued, width, (top_of, 0.0, 1_000.0), &IdTranslator);
+
+    assert_ne!(lines.len(), 0);
+    for placed in &lines {
+        let row = placed
+            .line
+            .spans
+            .iter()
+            .find(|span| span.ink == QUEUED_INK && span.text != MARKER);
+        assert!(row.is_none_or(|span| span.text.chars().count() <= 40));
+    }
+}

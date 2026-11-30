@@ -305,6 +305,8 @@ texts! {
     ReplyOversized = "reply-oversized",
     /// Notice: Dot itself failed during the reply; the conversation starts afresh.
     ReplyCrashed = "reply-crashed",
+    /// Conversation: the reply did not finish, for a reason this version of Dot no longer names.
+    ReplyFailed = "reply-failed",
     /// Notice: the user started a new conversation; Claude no longer sees the earlier one.
     ConversationRestarted = "conversation-restarted",
     /// Notice in the reply, in front of two token counts: the conversation was summarized, from
@@ -378,6 +380,8 @@ texts! {
     EditorTooLarge = "editor-too-large",
     /// Editor: the file is not text.
     EditorNotText = "editor-not-text",
+    /// Editor: the file changed on the disk since it was opened, so it is not written over.
+    EditorChanged = "editor-changed",
     /// Editor: the system would not open or save the file.
     EditorFailed = "editor-failed",
     /// Conversation: a touch-up of the file named in `$value` could not be saved.

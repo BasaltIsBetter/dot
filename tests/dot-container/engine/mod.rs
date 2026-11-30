@@ -34,9 +34,8 @@ impl Scratch {
         let program = self.0.join("engine");
         let log = self.0.join("log");
         let text = format!(
-            "#!/bin/sh\nHERE='{}'\nprintf '%s ' \"$@\" >> '{}'\necho >> '{}'\n{script}\n",
+            "#!/bin/sh\nHERE='{}'\nprintf '%s \\n' \"$*\" >> '{}'\n{script}\n",
             self.0.display(),
-            log.display(),
             log.display(),
         );
         self.write("script", &text);

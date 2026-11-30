@@ -11,6 +11,11 @@ the section is missing or empty.
 
 - While Claude works in a session, the Mac no longer falls asleep on its own, however long you
   stay away; the screen still turns off. It may sleep again while a question waits for your answer.
+- With a Claude plan, Claude sees your skills and agents only once you name them: `/name` for a
+  skill, `@name` for an agent of Claude Code or of a container, for the rest of the conversation.
+  The others no longer weigh on every request: about 15,000 tokens on a setup with 108 skills and
+  49 agents.
+  The Skills and Agents settings bring back Claude Code's way: all of them, always.
 
 ### Fixed
 

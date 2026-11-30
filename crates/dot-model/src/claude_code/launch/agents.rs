@@ -10,6 +10,8 @@ const SERVED_BY_DOT: &str = "sdk";
 const PROJECT_VARIABLE: &str = "DOT_AGENTS_PROJECT";
 const FOLDER_VARIABLE: &str = "DOT_AGENTS_FOLDER";
 const EXPANDED_BY_CLAUDE_CODE: &str = "${";
+const DESCRIPTION: &str = "json";
+const LONGEST_AGENT_NAME: usize = 32;
 
 /// The program that calls the agents of containers for Claude, and the folder that describes them.
 #[derive(Clone, Debug)]
@@ -32,6 +34,20 @@ impl AgentServer {
             FOLDER_VARIABLE: as_it_is(&self.described_in)?,
         });
         Some(json!({"type": "stdio", "command": program, "args": [SERVE], "env": variables}))
+    }
+
+    pub(crate) fn describes(&self, name: &str) -> bool {
+        let plain = !name.is_empty()
+            && name.len() <= LONGEST_AGENT_NAME
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+        plain
+            && self
+                .described_in
+                .join(name)
+                .with_extension(DESCRIPTION)
+                .is_file()
     }
 }
 

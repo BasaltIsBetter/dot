@@ -1,22 +1,38 @@
 mod budget;
+mod early;
 
 use std::io::{self, BufReader};
 use std::process::{ChildStdout, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
-use dot_api::Toolbox;
+use dot_api::{Prompt, Toolbox};
 use dot_process::{LiveOutputs, LivePiece, read_line};
 
 use self::budget::Budget;
 pub(crate) use self::budget::Kept;
+pub(crate) use self::early::Early;
 use crate::claude_code::EXIT_GRACE;
-use crate::claude_code::launch::{CANCEL_GRACE, Running};
+use crate::claude_code::launch::{CANCEL_GRACE, Running, hand_over};
+use crate::claude_code::listen::answer::Opened;
 use crate::claude_code::listen::{Heard, LONGEST_LINE, Listener};
+use crate::claude_code::listing::{self, Opening, rewritten};
 
 pub(crate) const QUEUED: usize = 64;
+
+pub(crate) struct Asking<'a> {
+    pub(crate) prompt: Prompt,
+    pub(crate) typed: usize,
+    pub(crate) opening: Opening<'a>,
+}
+
+pub(crate) struct Listened<'h> {
+    pub(crate) heard: io::Result<Heard<'h>>,
+    pub(crate) status: io::Result<ExitStatus>,
+    pub(crate) handed: io::Result<()>,
+}
 
 #[derive(Debug)]
 pub(crate) enum Incoming {
@@ -41,7 +57,8 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         stdout: Option<ChildStdout>,
         live: Option<&LiveOutputs>,
         running: &Running,
-    ) -> (io::Result<Heard<'h>>, io::Result<ExitStatus>) {
+        asking: Asking<'_>,
+    ) -> Listened<'h> {
         let cancellation = self.hands.cancellation;
         let finished = AtomicBool::new(false);
         thread::scope(|scope| {
@@ -76,7 +93,8 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
             scope.spawn(|| running.end_when_cancelled(cancellation, &finished, CANCEL_GRACE));
             drop(sender);
 
-            let heard = self.listen(&receiver);
+            let (kept, handed) = self.ask(asking, &receiver);
+            let heard = self.listen_after(kept, &receiver);
             drop(self.stdin.take());
             let grace = if cancellation.is_cancelled() {
                 CANCEL_GRACE
@@ -85,8 +103,36 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
             };
             let status = running.finish(grace);
             drop(ending);
-            (heard, status)
+            Listened {
+                heard,
+                status,
+                handed,
+            }
         })
+    }
+
+    fn ask(
+        &mut self,
+        asking: Asking<'_>,
+        incoming: &Receiver<Incoming>,
+    ) -> (Vec<Incoming>, io::Result<()>) {
+        let Asking {
+            mut prompt,
+            typed,
+            opening,
+        } = asking;
+        let mut early = Early::new(incoming);
+        let typed_text = prompt.text.get(..typed).unwrap_or_default();
+        let mut inbox = Opened {
+            listener: self,
+            early: &mut early,
+        };
+        let rewrites = listing::open(opening, typed_text, &mut inbox);
+        if !rewrites.is_empty() {
+            prompt.text = rewritten(&prompt.text, &rewrites);
+        }
+        let handed = hand_over(self.stdin.as_mut(), &prompt);
+        (early.kept, handed)
     }
 }
 

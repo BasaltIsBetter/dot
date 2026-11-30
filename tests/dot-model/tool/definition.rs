@@ -101,7 +101,7 @@ fn the_reader_is_one_agent_of_dot_s_own_on_a_cheaper_model() {
     let agents: serde_json::Value = serde_json::from_str(READER_AGENT).unwrap();
 
     let agents = agents.as_object().unwrap();
-    assert_eq!(agents.keys().collect::<Vec<_>>(), ["dot-reader"]);
+    assert_eq!(agents.keys().collect::<Vec<_>>(), [READER]);
     let reader = &agents["dot-reader"];
     assert_eq!(reader["model"], "haiku");
     assert!(reader["tools"].as_array().unwrap().contains(&"Read".into()));

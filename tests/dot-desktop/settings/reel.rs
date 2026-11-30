@@ -4,7 +4,7 @@ use std::time::Duration;
 use dot_api::{Language, Text};
 
 use super::*;
-use crate::settings::catalog::OutputPart;
+use crate::settings::catalog::{Listed, OutputPart};
 use crate::settings::tests::test_settings;
 
 struct Labels;
@@ -39,20 +39,20 @@ fn starts_on_the_model() {
 
     assert_eq!(reel.focus(), Setting::Model);
     assert_eq!(reel.focus_index(), 1);
-    assert_eq!(reel.rank(), (1, 23));
+    assert_eq!(reel.rank(), (1, 25));
 }
 
 #[test]
 fn steps_over_the_section_titles() {
     let now = Instant::now();
     let mut reel = Reel::new();
-    for _ in 0..5 {
+    for _ in 0..7 {
         reel.step(Step::Down, &Labels, now);
     }
 
     assert_eq!(reel.focus(), Setting::Color);
-    assert_eq!(reel.focus_index(), 7);
-    assert_eq!(reel.rank(), (6, 23));
+    assert_eq!(reel.focus_index(), 9);
+    assert_eq!(reel.rank(), (8, 25));
     reel.step(Step::Up, &Labels, now);
     assert_eq!(reel.focus(), Setting::Folder);
 }
@@ -68,7 +68,7 @@ fn stays_on_the_first_and_the_last_setting() {
         reel.step(Step::Down, &Labels, now);
     }
     assert_eq!(reel.focus(), Setting::SignOut);
-    assert_eq!(reel.rank(), (23, 23));
+    assert_eq!(reel.rank(), (25, 25));
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn steps_only_through_the_settings_found() {
     assert_eq!(reel.focus(), Setting::Model);
     let mut visited = vec![reel.focus()];
 
-    for _ in 0..23 {
+    for _ in 0..25 {
         reel.step(Step::Down, &Labels, now);
         visited.push(reel.focus());
     }
@@ -160,6 +160,8 @@ fn steps_only_through_the_settings_found() {
             Setting::Model,
             Setting::Effort,
             Setting::Summaries,
+            Setting::Listed(Listed::Skills),
+            Setting::Listed(Listed::Agents),
             Setting::Permissions,
             Setting::Folder,
             Setting::Color,
@@ -208,7 +210,7 @@ fn erases_the_search_one_character_at_a_time() {
     assert_eq!(reel.query(), "e");
     assert!(reel.erase_query(&Labels, now));
     assert!(!reel.erase_query(&Labels, now));
-    assert_eq!(reel.matching(&Labels), 23);
+    assert_eq!(reel.matching(&Labels), 25);
 }
 
 #[test]
@@ -232,7 +234,7 @@ fn steps_once_for_each_forty_points_of_wheel() {
     reel.wheel(2.0, &Labels, after(now, 300));
     assert_eq!(reel.focus(), Setting::Effort);
     reel.wheel(81.0, &Labels, after(now, 600));
-    assert_eq!(reel.focus(), Setting::Permissions);
+    assert_eq!(reel.focus(), Setting::Listed(Listed::Skills));
     reel.wheel(-160.0, &Labels, after(now, 900));
     assert_eq!(reel.focus(), Setting::Model);
 }
@@ -300,13 +302,15 @@ fn tells_a_setting_changed_from_its_default() {
 #[test]
 fn places_each_setting_in_the_list() {
     assert_eq!(place_of(Setting::Model), 1);
-    assert_eq!(place_of(Setting::Permissions), 4);
-    assert_eq!(place_of(Setting::Folder), 5);
-    assert_eq!(place_of(Setting::Color), 7);
-    assert_eq!(place_of(Setting::SessionsColumn), 15);
-    assert_eq!(place_of(Setting::Output(OutputPart::Cleaning)), 18);
-    assert_eq!(place_of(Setting::StatusBar), 16);
-    assert_eq!(place_of(Setting::SignOut), 26);
+    assert_eq!(place_of(Setting::Listed(Listed::Skills)), 4);
+    assert_eq!(place_of(Setting::Listed(Listed::Agents)), 5);
+    assert_eq!(place_of(Setting::Permissions), 6);
+    assert_eq!(place_of(Setting::Folder), 7);
+    assert_eq!(place_of(Setting::Color), 9);
+    assert_eq!(place_of(Setting::SessionsColumn), 17);
+    assert_eq!(place_of(Setting::Output(OutputPart::Cleaning)), 20);
+    assert_eq!(place_of(Setting::StatusBar), 18);
+    assert_eq!(place_of(Setting::SignOut), 28);
 }
 
 #[test]

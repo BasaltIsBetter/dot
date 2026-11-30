@@ -209,7 +209,7 @@ fn only_the_effort_glows_when_only_the_effort_changed() {
 
 #[test]
 fn the_status_bar_stays_quiet_when_the_model_did_not_change() {
-    let mut app = opened_on(5);
+    let mut app = opened_on(7);
     act(&mut app, named(NamedKey::ArrowRight));
     let now = Instant::now();
 
@@ -290,7 +290,7 @@ fn a_change_of_permissions_applies_to_the_next_reply() {
     let decisions = Arc::clone(&chat.decisions);
     let (mut app, receiver) = crate::app::tests::chatting(chat);
     act(&mut app, command(","));
-    for _ in 0..3 {
+    for _ in 0..5 {
         act(&mut app, named(NamedKey::ArrowDown));
     }
     act(&mut app, named(NamedKey::ArrowLeft));
@@ -306,7 +306,7 @@ fn a_change_of_permissions_applies_to_the_next_reply() {
 
 #[test]
 fn a_new_language_is_used_at_once() {
-    let mut app = opened_on(8);
+    let mut app = opened_on(10);
 
     act(&mut app, named(NamedKey::ArrowRight));
 
@@ -316,7 +316,7 @@ fn a_new_language_is_used_at_once() {
 
 #[test]
 fn the_reading_line_glides_to_a_third_of_the_window() {
-    let mut app = opened_on(11);
+    let mut app = opened_on(13);
     let now = Instant::now();
     assert!((app.layout(now).reading_line() - 900.0).abs() < 0.5);
 
@@ -363,7 +363,7 @@ fn a_new_colour_reaches_only_the_session_shown_and_is_kept() {
     app.sessions.paint(Hue::Cyan);
     act(&mut app, command(","));
     let shown = app.settings.color;
-    for _ in 0..5 {
+    for _ in 0..7 {
         act(&mut app, named(NamedKey::ArrowDown));
     }
 
@@ -644,7 +644,7 @@ fn fades_the_conversation_out_as_the_settings_fade_in() {
 
 #[test]
 fn draws_everything_larger_as_soon_as_the_size_grows() {
-    let mut app = opened_on(9);
+    let mut app = opened_on(11);
     let now = Instant::now();
     assert_eq!(app.settings_screen.focus(), Setting::Size);
     let before = app.layout(now);
@@ -665,7 +665,7 @@ fn hands_every_conversation_the_compaction_chosen_and_keeps_it() {
     let tunings = Arc::clone(&chat.tunings);
     let (mut app, _receiver) = keeping_in(preferences.clone(), chat);
     act(&mut app, command(","));
-    for _ in 0..18 {
+    for _ in 0..20 {
         act(&mut app, named(NamedKey::ArrowDown));
     }
     assert!(matches!(app.settings_screen.focus(), Setting::Output(_)));
@@ -691,6 +691,45 @@ fn hands_every_conversation_the_compaction_chosen_and_keeps_it() {
             .unwrap()
             .last()
             .is_some_and(|saved| saved.tuning.compaction.contents_cut == dot_api::CutLevel::Late)
+    });
+}
+
+#[test]
+fn hands_every_conversation_the_skills_and_agents_listed_and_keeps_them() {
+    let preferences = MemoryPreferences::default();
+    let first = ScriptedChat::default();
+    let first_tunings = Arc::clone(&first.tunings);
+    let (mut app, _receiver) = keeping_in(preferences.clone(), first);
+    let second = ScriptedChat::default();
+    let second_tunings = Arc::clone(&second.tunings);
+    app.open = opener(second);
+    app.open_session();
+    act(&mut app, command(","));
+    for _ in 0..3 {
+        act(&mut app, named(NamedKey::ArrowDown));
+    }
+    assert_eq!(app.settings_screen.focus().label(), Text::SettingSkills);
+
+    act(&mut app, named(NamedKey::ArrowRight));
+    act(&mut app, named(NamedKey::ArrowDown));
+    act(&mut app, named(NamedKey::ArrowRight));
+
+    let always = (dot_api::Listing::Always, dot_api::Listing::Always);
+    assert_eq!(
+        (app.settings.tuning.skills, app.settings.tuning.agents),
+        always
+    );
+    for tunings in [&first_tunings, &second_tunings] {
+        let last = *tunings.lock().unwrap().last().unwrap();
+        assert_eq!((last.skills, last.agents), always);
+    }
+    wait_until("both listings are kept", || {
+        preferences
+            .saved
+            .lock()
+            .unwrap()
+            .last()
+            .is_some_and(|saved| (saved.tuning.skills, saved.tuning.agents) == always)
     });
 }
 

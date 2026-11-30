@@ -49,6 +49,11 @@ Raccourcis : entrée envoie, maj+entrée va à la ligne, échap arrête la répo
 texte ou une image, cmd+N commence une nouvelle conversation, ↑ et ↓ rappellent les prompts déjà
 envoyés. Sous Linux, ctrl remplace cmd, et ctrl+Q quitte.
 
+Avec un abonnement Claude, Claude ne voit vos skills et vos agents qu'une fois nommés dans un
+prompt : `/nom` pour un skill, `@nom` pour un agent de Claude Code ou d'un conteneur (`@nom` trouve
+aussi un skill), de ce prompt à la fin de la conversation ; les autres ne coûtent aucun jeton. Les
+réglages Skills et Agents rendent la façon de faire de Claude Code : tous, à chaque requête.
+
 Le journal est écrit dans `~/Library/Logs/Dot/dot.log` sur Mac, dans `~/.local/state/dot/dot.log`
 sous Linux (1 Mio au plus, le précédent gardé dans `dot.log.1`) ; il ne contient jamais de clé ni
 de jeton.
@@ -91,8 +96,10 @@ entier, la racine du disque et un dossier qui contient les descriptions des agen
 Dedans, Claude Code ne demande pas de permission : c'est le conteneur qui borne l'agent. Un agent en
 `write` peut changer le projet, mais `.git`, `.claude`, `.cargo`, `.vscode` et `.envrc` à sa racine
 restent en lecture seule quand ils existent (il ne peut donc pas commiter) ; il peut encore les créer
-s'ils manquent, et changer le code du projet, qui tourne ensuite sur la machine. Claude peut appeler les agents dans Dot quand `dot-agents` est à côté de `dot` et que
-la connexion passe par Claude Code ; pas encore avec une clé API.
+s'ils manquent, et changer le code du projet, qui tourne ensuite sur la machine. Claude peut appeler
+les agents dans Dot quand `dot-agents` est à côté de `dot` et que la connexion passe par Claude
+Code ; pas encore avec une clé API. Sauf si le réglage Agents dit toujours, Claude ne les connaît
+qu'à partir du premier prompt qui en nomme un.
 
 ## Vérifier
 

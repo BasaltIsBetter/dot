@@ -70,3 +70,38 @@ fn hands_each_server_alone_or_nothing_at_all() {
     assert!(only_dot["mcpServers"].get("dot-agents").is_none());
     assert_eq!(servers(None, false), None);
 }
+
+#[test]
+fn describes_an_agent_whose_file_lies_in_the_folder_of_the_agents() {
+    let folder = std::env::temp_dir().join(format!("dot-agents-described-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("folder.json")).unwrap();
+    std::fs::write(folder.join("crane.json"), "{}").unwrap();
+    std::fs::write(folder.join("crane-2.json"), "{}").unwrap();
+    std::fs::write(folder.join("Upper.json"), "{}").unwrap();
+    std::fs::write(folder.join("notes.txt"), "").unwrap();
+    let server = AgentServer {
+        program: PathBuf::from("/opt/dot/bin/dot-agents"),
+        described_in: folder.clone(),
+    };
+
+    let described: Vec<bool> = [
+        "crane",
+        "crane-2",
+        "Upper",
+        "notes",
+        "folder",
+        "absent",
+        "",
+        "../crane",
+        "a".repeat(33).as_str(),
+    ]
+    .iter()
+    .map(|name| server.describes(name))
+    .collect();
+
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(
+        described,
+        [true, true, false, false, false, false, false, false, false]
+    );
+}

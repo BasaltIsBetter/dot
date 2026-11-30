@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use std::thread;
 
 use dot_api::{
-    CaretBlink, Column, Effort, Hue, Instructions, InterfaceSize, Language, Model,
+    CaretBlink, Column, Effort, Hue, Instructions, InterfaceSize, Language, Listing, Model,
     OutputCompaction, PermissionMode, Preferences, Reading, ReadingLine, SessionsColumn, Settings,
     Summaries, Toggle, Tuning,
 };
@@ -35,6 +35,8 @@ const TUNING: Tuning = Tuning {
     effort: Effort::High,
     summaries: Summaries::WhenTheyPay,
     compaction: OutputCompaction::FULL,
+    skills: Listing::WhenNamed,
+    agents: Listing::WhenNamed,
 };
 const PERMISSIONS: PermissionMode = PermissionMode::Bypass;
 const READING: Reading = Reading::ByClaude;

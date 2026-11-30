@@ -1,3 +1,4 @@
+mod listing;
 mod outputs;
 
 use dot_api::{
@@ -5,6 +6,7 @@ use dot_api::{
     SessionsColumn, Settings, Summaries, Text, Toggle, Translator,
 };
 
+pub(crate) use self::listing::Listed;
 pub(crate) use self::outputs::OutputPart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +20,7 @@ pub(crate) enum Setting {
     Model,
     Effort,
     Summaries,
+    Listed(Listed),
     Permissions,
     Folder,
     Color,
@@ -43,11 +46,13 @@ pub(crate) enum Kind {
     Action,
 }
 
-pub(crate) const ENTRIES: [Entry; 27] = [
+pub(crate) const ENTRIES: [Entry; 29] = [
     Entry::Section(Text::SettingsConversation),
     Entry::Setting(Setting::Model),
     Entry::Setting(Setting::Effort),
     Entry::Setting(Setting::Summaries),
+    Entry::Setting(Setting::Listed(Listed::Skills)),
+    Entry::Setting(Setting::Listed(Listed::Agents)),
     Entry::Setting(Setting::Permissions),
     Entry::Setting(Setting::Folder),
     Entry::Section(Text::SettingsDisplay),
@@ -86,6 +91,7 @@ impl Setting {
             Self::Model => Text::SettingModel,
             Self::Effort => Text::SettingEffort,
             Self::Summaries => Text::SettingSummaries,
+            Self::Listed(listed) => listed.label(),
             Self::Permissions => Text::SettingPermissions,
             Self::Color => Text::SettingColor,
             Self::StateColors => Text::SettingStateColors,
@@ -110,6 +116,7 @@ impl Setting {
             Self::Model => Text::SettingModelHint,
             Self::Effort => Text::SettingEffortHint,
             Self::Summaries => Text::SettingSummariesHint,
+            Self::Listed(listed) => listed.hint(),
             Self::Permissions => Text::SettingPermissionsHint,
             Self::Color => Text::SettingColorHint,
             Self::StateColors => Text::SettingStateColorsHint,
@@ -142,6 +149,7 @@ impl Setting {
             Self::Model => Model::ALL.len(),
             Self::Effort => Effort::ALL.len(),
             Self::Summaries => Summaries::ALL.len(),
+            Self::Listed(_) => Listed::options(),
             Self::Permissions => PERMISSIONS.len(),
             Self::Color => Hue::ALL.len(),
             Self::StateColors | Self::ToolColors | Self::StatusBar => TOGGLES.len(),
@@ -161,6 +169,7 @@ impl Setting {
             Self::Model => position(&Model::ALL, &settings.tuning.model),
             Self::Effort => position(&Effort::ALL, &settings.tuning.effort),
             Self::Summaries => position(&Summaries::ALL, &settings.tuning.summaries),
+            Self::Listed(listed) => listed.chosen(&settings.tuning),
             Self::Permissions => position(&PERMISSIONS, &settings.permissions),
             Self::Color => position(&Hue::ALL, &settings.color),
             Self::StateColors => position(&TOGGLES, &settings.state_colors),
@@ -185,6 +194,7 @@ impl Setting {
             Self::Model => settings.tuning.model = Model::ALL[option],
             Self::Effort => settings.tuning.effort = Effort::ALL[option],
             Self::Summaries => settings.tuning.summaries = Summaries::ALL[option],
+            Self::Listed(listed) => listed.choose(option, &mut settings.tuning),
             Self::Permissions => settings.permissions = PERMISSIONS[option],
             Self::Color => settings.color = Hue::ALL[option],
             Self::StateColors => settings.state_colors = TOGGLES[option],
@@ -230,6 +240,7 @@ impl Setting {
                 });
             }
             Self::Output(part) => return part.option_name(option, translator),
+            Self::Listed(_) => return Listed::option_name(option, translator),
             Self::Effort => Effort::ALL.get(option).map(|effort| effort.text()),
             Self::Summaries => Summaries::ALL.get(option).map(|summaries| match summaries {
                 Summaries::WhenTheyPay => Text::SummariesWhenTheyPay,

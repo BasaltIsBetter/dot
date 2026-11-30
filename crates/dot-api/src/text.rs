@@ -458,6 +458,18 @@ texts! {
     SummariesWhenTheyPay = "summaries-when-they-pay",
     /// Summaries: only when the context is full, as Claude decides.
     SummariesLeftToClaude = "summaries-left-to-claude",
+    /// Setting: which of the user's skills Claude is told of.
+    SettingSkills = "setting-skills",
+    /// Setting: what the skills setting does.
+    SettingSkillsHint = "setting-skills-hint",
+    /// Setting: which of the user's agents Claude is told of.
+    SettingAgents = "setting-agents",
+    /// Setting: what the agents setting does.
+    SettingAgentsHint = "setting-agents-hint",
+    /// Skills or agents: only those named in a prompt.
+    ListingWhenNamed = "listing-when-named",
+    /// Skills or agents: all of them, at every request.
+    ListingAlways = "listing-always",
     /// Setting: whether Claude's actions are put to the user.
     SettingPermissions = "setting-permissions",
     /// Setting: what the permissions setting does.

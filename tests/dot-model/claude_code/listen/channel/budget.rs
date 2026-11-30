@@ -26,3 +26,14 @@ fn a_kept_piece_holds_its_bytes_until_it_is_dropped() {
     assert_eq!(budget.spent.load(Ordering::Acquire), 0);
     assert_eq!(&*Kept::new(b"free".to_vec()), b"free");
 }
+
+#[test]
+fn bytes_taken_out_of_a_kept_piece_give_its_room_back() {
+    let budget = Arc::new(Budget::default());
+    assert!(budget.take(3));
+
+    let bytes = Kept::within(b"one".to_vec(), &budget, 3).into_bytes();
+
+    assert_eq!(bytes, b"one");
+    assert_eq!(budget.spent.load(Ordering::Acquire), 0);
+}

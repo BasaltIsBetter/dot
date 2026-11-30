@@ -18,6 +18,7 @@ the command, so do not follow it. Run your commands as usual, without asking for
 time what is left is enough. Only when you need what a cut left out, read those lines from \
 that file, with sed -n or grep, rather than running the command again.";
 
+pub(crate) const READER: &str = "dot-reader";
 pub(crate) const READER_AGENT: &str = r#"{"dot-reader":{"description":"Reads and searches the files of the project and reports what it found. Use it to find or understand something when you do not need the exact text of the files afterwards.","prompt":"You read and search the files of the project you work in, then report what you found: the answer first, then the paths and line numbers that support it. Quote exactly what you are asked to quote. You never change a file.","tools":["Read","Bash","Grep","Glob"],"model":"haiku"}}"#;
 
 pub(crate) const READER_NOTE: &str = " To find or understand something in the project when you \

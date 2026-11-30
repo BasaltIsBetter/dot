@@ -3,9 +3,6 @@ mod answer;
 mod channel;
 mod live;
 
-#[cfg(feature = "bench")]
-pub(crate) use self::channel::{QUEUED, read_lines};
-
 use std::io;
 use std::path::Path;
 use std::process::ChildStdin;
@@ -24,7 +21,7 @@ use crate::stream::{Event, Turn};
 
 use self::agents::{Agents, end_tools};
 use self::answer::answer;
-pub(crate) use self::channel::Incoming;
+pub(crate) use self::channel::{Asking, Early, Incoming, Kept, Listened, QUEUED, read_lines};
 use self::live::{LiveCommands, SHOW_EVERY};
 
 pub(crate) use self::live::live_outputs;
@@ -76,19 +73,27 @@ impl<'a> Heard<'a> {
 }
 
 impl<'h, T: Toolbox> Listener<'_, 'h, T> {
-    pub(crate) fn listen(&mut self, incoming: &Receiver<Incoming>) -> io::Result<Heard<'h>> {
+    fn listen_after(
+        &mut self,
+        kept: Vec<Incoming>,
+        incoming: &Receiver<Incoming>,
+    ) -> io::Result<Heard<'h>> {
         let folder = self.hands.toolbox.folder();
         let mut heard = Heard::nothing(folder);
         let mut refused = Vec::new();
         let mut agents = Agents::default();
         let mut commands = LiveCommands::new(self.hands.compactor);
         let starts_a_conversation = self.session.is_none();
+        let mut kept = kept.into_iter();
 
         loop {
             for event in commands.due(Instant::now()) {
                 (self.on_event)(event);
             }
-            let arrived = match incoming.recv_timeout(SHOW_EVERY) {
+            let arrived = match kept
+                .next()
+                .map_or_else(|| incoming.recv_timeout(SHOW_EVERY), Ok)
+            {
                 Ok(arrived) => arrived,
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => break,

@@ -53,7 +53,7 @@ impl FakeClaude {
         Self { folder }
     }
 
-    fn chat(&self) -> ClaudeCodeChat {
+    pub(crate) fn chat(&self) -> ClaudeCodeChat {
         ClaudeCodeChat::new(
             Model::OPUS_5_5,
             Effort::High,
@@ -111,6 +111,10 @@ fn text(prompt: &str) -> Prompt {
     }
 }
 
+fn typed(prompt: &str) -> (Prompt, usize) {
+    (text(prompt), prompt.len())
+}
+
 fn reply_to(
     chat: &mut ClaudeCodeChat,
     prompt: &str,
@@ -131,7 +135,7 @@ fn reply_with(
         compactor: &Untouched,
         neighbours: None,
     };
-    let result = chat.reply(text(prompt), &hands, &mut |event| {
+    let result = chat.reply(typed(prompt), &hands, &mut |event| {
         heard.push(event);
     });
     (result, heard)
@@ -337,7 +341,7 @@ fn stops_at_once_when_cancelled_mid_reply() {
                 compactor: &Untouched,
                 neighbours: None,
             };
-            chat.reply(text("Salut"), &hands, &mut |event| {
+            chat.reply(typed("Salut"), &hands, &mut |event| {
                 heard_sender.send(event).unwrap();
             })
         });
@@ -393,7 +397,11 @@ fn hands_the_images_over_with_the_text() {
         compactor: &Untouched,
         neighbours: None,
     };
-    claude.chat().reply(prompt, &hands, &mut |_| {}).unwrap();
+    let typed = prompt.text.len();
+    claude
+        .chat()
+        .reply((prompt, typed), &hands, &mut |_| {})
+        .unwrap();
 
     let handed: serde_json::Value = serde_json::from_str(&claude.read("prompt.txt")).unwrap();
     let content = &handed["message"]["content"];
@@ -544,7 +552,7 @@ fn runs_claude_code_in_the_project_folder() {
 
     claude
         .chat()
-        .reply(text("Salut"), &hands, &mut |_| {})
+        .reply(typed("Salut"), &hands, &mut |_| {})
         .unwrap();
 
     let ran_in = fs::read_to_string(project.join("where.txt")).unwrap();
@@ -956,6 +964,8 @@ fn hands_the_stand_in_the_compaction_tuned_last() {
         effort: Effort::High,
         summaries: Summaries::LeftToClaude,
         compaction: OutputCompaction::FULL,
+        skills: dot_api::Listing::Always,
+        agents: dot_api::Listing::Always,
     });
 
     assert_eq!(
@@ -998,7 +1008,7 @@ fn among_other_sessions_claude_code_is_handed_dot_s_own_server() {
 
     claude
         .chat()
-        .reply(text("go"), &hands, &mut |_| {})
+        .reply(typed("go"), &hands, &mut |_| {})
         .unwrap();
 
     let arguments = claude.read("arguments.txt");
@@ -1018,4 +1028,184 @@ fn alone_claude_code_is_handed_no_server() {
     reply_to(&mut claude.chat(), "go").0.unwrap();
 
     assert!(!claude.read("arguments.txt").contains("--mcp-config"));
+}
+
+const EARLY_REQUEST: &str = r#"{"type":"control_request","request_id":"req-early","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"true"},"tool_use_id":"toolu_0"}}"#;
+const OFFERED: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"dot-listing-offered","response":{"commands":[{"name":"simplify"},{"name":"compact","builtin":true}],"agents":[{"name":"reviewer"},{"name":"planner"},{"name":"Explore"},{"name":"dot-reader"}]}}}"#;
+const MENU: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"dot-listing-skills","response":{"skills":[{"name":"simplify","advertised":true},{"name":"m01-ownership","advertised":false}]}}}"#;
+const APPLIED: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"dot-listing-hidden","response":{}}}"#;
+
+pub(crate) fn speaking_the_protocol(name: &str) -> FakeClaude {
+    let reply = [START, TEXT, OK, ASSISTANT, END, LIMITS, RESULT].join("\n");
+    let script = format!(
+        r#"#!/bin/sh
+printf '%s\n' "$@" >> arguments.txt
+while IFS= read -r line; do
+  printf '%s\n' "$line" >> received.txt
+  case "$line" in
+  *'"subtype":"initialize"'*)
+    printf '%s\n' '{INIT}' '{EARLY_REQUEST}' '{OFFERED}' ;;
+  *'"subtype":"get_skills_dialog"'*)
+    printf '%s\n' '{MENU}' ;;
+  *'"subtype":"apply_flag_settings"'*)
+    printf '%s\n' '{APPLIED}' ;;
+  *'"type":"user"'*'"/compact"'*)
+    printf '%s\n' '{COMPACTED}' '{RESULT}'
+    exit 0 ;;
+  *'"type":"user"'*)
+    cat <<'END'
+{reply}
+END
+    exit 0 ;;
+  esac
+done
+"#
+    );
+    FakeClaude::running(name, &script)
+}
+
+pub(crate) fn when_named(chat: ClaudeCodeChat) -> ClaudeCodeChat {
+    chat.listing(Listings {
+        skills: Listing::WhenNamed,
+        agents: Listing::WhenNamed,
+    })
+}
+
+pub(crate) fn received(claude: &FakeClaude) -> Vec<serde_json::Value> {
+    claude
+        .read("received.txt")
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[test]
+fn hides_what_the_user_did_not_name_before_handing_over_the_prompt() {
+    let claude = speaking_the_protocol("hidden");
+    let mut chat = when_named(claude.chat());
+
+    let (result, heard) = reply_to(&mut chat, "@reviewer, look at /simplify");
+
+    result.unwrap();
+    assert_eq!(heard, [ReplyEvent::Text("ok".into())]);
+    let received = received(&claude);
+    let kinds: Vec<String> = received
+        .iter()
+        .map(|line| {
+            let subtype = line["request"]["subtype"].as_str().unwrap_or_default();
+            format!("{} {subtype}", line["type"].as_str().unwrap())
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "control_request initialize",
+            "control_response ",
+            "control_request get_skills_dialog",
+            "control_request apply_flag_settings",
+            "user ",
+        ]
+    );
+    assert_eq!(received[1]["response"]["request_id"], "req-early");
+    assert_eq!(
+        received[3]["request"]["settings"],
+        serde_json::json!({
+            "skillOverrides": {"compact": "off", "m01-ownership": "off"},
+            "skillListingBudgetFraction": 1e-9,
+            "permissions": {"deny": ["Agent(planner)"]},
+        })
+    );
+    assert_eq!(
+        received[4]["message"]["content"],
+        "@agent-reviewer, look at /simplify"
+    );
+}
+
+#[test]
+fn hears_what_claude_code_wrote_before_the_prompt() {
+    let claude = speaking_the_protocol("before-the-prompt");
+    let mut chat = when_named(claude.chat());
+
+    reply_to(&mut chat, "Salut").0.unwrap();
+
+    assert_eq!(chat.session.as_ref().map(SessionId::as_str), Some(SESSION));
+}
+
+#[test]
+fn keeps_listing_what_the_conversation_named_until_it_starts_over() {
+    let claude = speaking_the_protocol("named-kept");
+    let mut chat = when_named(claude.chat());
+    reply_to(&mut chat, "@reviewer, look").0.unwrap();
+    let denied_after = |claude: &FakeClaude| {
+        received(claude)
+            .iter()
+            .rev()
+            .find(|line| line["request"]["subtype"] == "apply_flag_settings")
+            .map(|line| line["request"]["settings"]["permissions"]["deny"].clone())
+            .unwrap()
+    };
+
+    fs::remove_file(claude.workspace().join("received.txt")).unwrap();
+    reply_to(&mut chat, "and now?").0.unwrap();
+    let still_named = denied_after(&claude);
+    chat.reset();
+    reply_to(&mut chat, "and now?").0.unwrap();
+    let afresh = denied_after(&claude);
+
+    assert_eq!(still_named, serde_json::json!(["Agent(planner)"]));
+    assert_eq!(
+        afresh,
+        serde_json::json!(["Agent(planner)", "Agent(reviewer)"])
+    );
+}
+
+#[test]
+fn hands_over_the_prompt_untouched_when_everything_is_listed() {
+    let claude = speaking_the_protocol("listed");
+    let mut chat = claude.chat();
+
+    reply_to(&mut chat, "Salut /tmp/x").0.unwrap();
+
+    let received = received(&claude);
+    assert_eq!(received.len(), 1);
+    assert_eq!(received[0]["message"]["content"], "Salut /tmp/x");
+}
+
+#[test]
+fn brings_the_agents_of_containers_along_once_the_user_names_one() {
+    let claude = speaking_the_protocol("containers");
+    let described_in = claude.workspace().join("agents");
+    fs::create_dir_all(&described_in).unwrap();
+    fs::write(described_in.join("crane.json"), "{}").unwrap();
+    let mut chat =
+        when_named(claude.chat()).agents(PathBuf::from("/opt/dot/dot-agents"), described_in);
+    let project = claude.workspace().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let reply_in_project = |chat: &mut ClaudeCodeChat, prompt: &str| {
+        let hands = Hands {
+            toolbox: &mut FakeToolbox::in_folder(project.to_str().unwrap()),
+            permissions: &Answering::with(Decision::Deny),
+            cancellation: &Cancellation::new(),
+            compactor: &Untouched,
+            neighbours: None,
+        };
+        chat.reply(typed(prompt), &hands, &mut |_| {}).unwrap();
+        let launched = project.join("arguments.txt");
+        let declared = fs::read_to_string(&launched)
+            .unwrap()
+            .lines()
+            .filter(|line| *line == "--mcp-config")
+            .count();
+        fs::remove_file(launched).unwrap();
+        declared
+    };
+
+    let before = reply_in_project(&mut chat, "hello");
+    let named = reply_in_project(&mut chat, "@crane, build it");
+    let after = reply_in_project(&mut chat, "and now?");
+    chat.reset();
+    let afresh = reply_in_project(&mut chat, "and now?");
+
+    assert_eq!((before, named, after, afresh), (0, 1, 1, 0));
+    assert!(chat.named.is_empty());
 }

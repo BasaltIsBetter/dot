@@ -12,6 +12,8 @@ const fn tuned(model: Model, effort: Effort) -> Tuning {
         effort,
         summaries: Summaries::LeftToClaude,
         compaction: dot_api::OutputCompaction::FULL,
+        skills: dot_api::Listing::Always,
+        agents: dot_api::Listing::Always,
     }
 }
 use crate::messages::tests::{REPLY, read_request, serve, streamed};
@@ -394,6 +396,8 @@ fn claude_code_summarizes_a_long_conversation_between_two_prompts_once_its_surpl
         effort: Effort::Low,
         summaries: Summaries::WhenTheyPay,
         compaction: dot_api::OutputCompaction::FULL,
+        skills: dot_api::Listing::Always,
+        agents: dot_api::Listing::Always,
     };
     let mut chat = ClaudeChat::new(
         tuning,

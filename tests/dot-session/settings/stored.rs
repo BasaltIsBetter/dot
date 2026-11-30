@@ -10,6 +10,8 @@ pub(crate) fn defaults() -> Settings {
             effort: Effort::High,
             summaries: Summaries::WhenTheyPay,
             compaction: dot_api::OutputCompaction::FULL,
+            skills: dot_api::Listing::WhenNamed,
+            agents: dot_api::Listing::WhenNamed,
         },
         permissions: PermissionMode::Bypass,
         color: Hue::Violet,
@@ -38,6 +40,8 @@ fn everything_changed() -> Settings {
                 contents_cut: CutLevel::Never,
                 outputs_cut: CutLevel::Early,
             },
+            skills: dot_api::Listing::Always,
+            agents: dot_api::Listing::Always,
         },
         permissions: PermissionMode::Ask,
         color: Hue::Pink,
@@ -82,6 +86,8 @@ fn names_every_value_it_writes() {
         "\"model\":\"claude-fable-5-2\"",
         "\"effort\":\"max\"",
         "\"summaries\":\"left-to-claude\"",
+        "\"skills\":\"always\"",
+        "\"agents\":\"always\"",
         "\"actions\":\"ask\"",
         "\"color\":\"pink\"",
         "\"state-colors\":\"off\"",
@@ -107,6 +113,25 @@ fn reads_back_every_setting_it_wrote() {
     let changed = everything_changed();
 
     assert_eq!(read(&written(&changed, &defaults()), &defaults()), changed);
+}
+
+#[test]
+fn reads_each_listing_by_its_name_for_skills_and_agents() {
+    for (listing, name) in LISTINGS {
+        let text = format!("{{\"skills\":\"{name}\",\"agents\":\"{name}\"}}");
+        let read_back = read(text.as_bytes(), &everything_changed());
+
+        assert_eq!(read_back.tuning.skills, listing, "{name}");
+        assert_eq!(read_back.tuning.agents, listing, "{name}");
+    }
+}
+
+#[test]
+fn an_unknown_listing_takes_its_default() {
+    let read_back = read(br#"{"skills":"never","agents":"sometimes"}"#, &defaults());
+
+    assert_eq!(read_back.tuning.skills, Listing::WhenNamed);
+    assert_eq!(read_back.tuning.agents, Listing::WhenNamed);
 }
 
 #[test]
@@ -251,6 +276,8 @@ fn any_settings() -> impl Strategy<Value = Settings> {
             prop::sample::select(Summaries::ALL.to_vec()),
             prop::sample::select(PERMISSIONS.map(|(value, _)| value).to_vec()),
             prop::sample::select(Hue::ALL.to_vec()),
+            prop::sample::select(Listing::ALL.to_vec()),
+            prop::sample::select(Listing::ALL.to_vec()),
         ),
         (
             prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
@@ -273,7 +300,7 @@ fn any_settings() -> impl Strategy<Value = Settings> {
     )
         .prop_map(
             |(
-                (model, effort, summaries, permissions, color),
+                (model, effort, summaries, permissions, color, skills, agents),
                 (states, tools, language, column, reading_line, caret, sessions_column),
                 (cleaning, rewriting, progress, contents_cut, outputs_cut, size, status_bar),
             )| Settings {
@@ -288,6 +315,8 @@ fn any_settings() -> impl Strategy<Value = Settings> {
                         contents_cut,
                         outputs_cut,
                     },
+                    skills,
+                    agents,
                 },
                 permissions,
                 color,

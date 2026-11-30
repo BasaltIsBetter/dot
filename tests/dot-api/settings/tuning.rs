@@ -118,3 +118,14 @@ fn leaves_summaries_to_claude_when_the_user_set_them_in_claude_code() {
         );
     }
 }
+
+#[test]
+fn offers_listing_when_named_first() {
+    assert_eq!(Listing::ALL, [Listing::WhenNamed, Listing::Always]);
+}
+
+#[test]
+fn names_each_listing_with_its_own_text() {
+    assert_eq!(Listing::WhenNamed.text(), Text::ListingWhenNamed);
+    assert_eq!(Listing::Always.text(), Text::ListingAlways);
+}

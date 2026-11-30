@@ -60,13 +60,13 @@ fn opens_a_gap_before_each_section_but_the_first() {
     assert_eq!(offsets.len(), ENTRIES.len());
     assert!(close(offsets[0], 0.0));
     assert!(close(offsets[1], row));
-    assert!(close(offsets[5], 5.0 * row));
-    assert!(close(offsets[6], 6.0 * row + gap));
-    assert!(close(offsets[16], 16.0 * row + gap));
-    assert!(close(offsets[17], 17.0 * row + 2.0 * gap));
-    assert!(close(offsets[22], 22.0 * row + 2.0 * gap));
-    assert!(close(offsets[23], 23.0 * row + 3.0 * gap));
-    assert!(close(offsets[26], 26.0 * row + 3.0 * gap));
+    assert!(close(offsets[7], 7.0 * row));
+    assert!(close(offsets[8], 8.0 * row + gap));
+    assert!(close(offsets[18], 18.0 * row + gap));
+    assert!(close(offsets[19], 19.0 * row + 2.0 * gap));
+    assert!(close(offsets[24], 24.0 * row + 2.0 * gap));
+    assert!(close(offsets[25], 25.0 * row + 3.0 * gap));
+    assert!(close(offsets[28], 28.0 * row + 3.0 * gap));
 }
 
 #[test]

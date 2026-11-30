@@ -49,6 +49,12 @@ Atajos: intro envía, mayús+intro salta de línea, esc detiene la respuesta, cm
 imagen, cmd+N empieza una conversación nueva, ↑ y ↓ recuperan los prompts ya enviados. En Linux,
 ctrl sustituye a cmd, y ctrl+Q sale.
 
+Con una suscripción de Claude, Claude solo ve tus skills y tus agentes cuando los nombras en un
+prompt: `/nombre` para un skill, `@nombre` para un agente de Claude Code o de un contenedor
+(`@nombre` también encuentra un skill), desde ese prompt hasta el final de la conversación; los
+demás no cuestan ningún token. Los ajustes Skills y Agentes devuelven la forma de Claude Code:
+todos, en cada petición.
+
 El registro se escribe en `~/Library/Logs/Dot/dot.log` en Mac y en `~/.local/state/dot/dot.log` en
 Linux (1 MiB como máximo, el anterior se guarda en `dot.log.1`); nunca contiene una clave ni un
 token.
@@ -92,8 +98,10 @@ entera, la raíz del disco y una carpeta que contiene las descripciones de los a
 Dentro, Claude Code no pide permiso: es el contenedor el que limita al agente. Un agente en `write`
 puede cambiar el proyecto, pero `.git`, `.claude`, `.cargo`, `.vscode` y `.envrc` en su raíz se
 quedan en solo lectura cuando existen (así que no puede hacer commits); todavía puede crearlos si
-faltan, y cambiar el código del proyecto, que luego se ejecuta en la máquina. Claude puede llamar a los agentes en Dot cuando `dot-agents` está junto a
-`dot` y la conexión pasa por Claude Code; todavía no con una clave de API.
+faltan, y cambiar el código del proyecto, que luego se ejecuta en la máquina. Claude puede llamar a
+los agentes en Dot cuando `dot-agents` está junto a `dot` y la conexión pasa por Claude Code;
+todavía no con una clave de API. Salvo que el ajuste Agentes diga siempre, Claude solo los conoce a
+partir del primer prompt que nombra uno.
 
 ## Comprobar
 

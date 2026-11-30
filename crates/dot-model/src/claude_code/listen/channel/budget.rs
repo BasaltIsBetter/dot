@@ -72,6 +72,10 @@ impl Kept {
             budget: Some((Arc::clone(budget), held)),
         }
     }
+
+    pub(crate) fn into_bytes(mut self) -> Vec<u8> {
+        std::mem::take(&mut self.bytes)
+    }
 }
 
 impl Deref for Kept {

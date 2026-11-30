@@ -3,11 +3,13 @@ use serde_json::Value;
 
 use crate::claude_code::ClaudeCodeChat;
 use crate::claude_code::launch::SessionId;
+use crate::claude_code::listing::Named;
 use crate::context::Ledger;
 
 const SESSION: &str = "session";
 const BILLED: &str = "billed";
 const LEDGER: &str = "ledger";
+const NAMED: &str = "named";
 
 #[derive(Debug, Serialize)]
 pub(crate) struct Kept<'a> {
@@ -15,6 +17,8 @@ pub(crate) struct Kept<'a> {
     session: Option<&'a str>,
     billed: u64,
     ledger: &'a Ledger,
+    #[serde(skip_serializing_if = "Named::is_empty")]
+    named: &'a Named,
 }
 
 impl ClaudeCodeChat {
@@ -23,6 +27,7 @@ impl ClaudeCodeChat {
             session: self.session.as_ref().map(SessionId::as_str),
             billed: self.billed,
             ledger: &self.ledger,
+            named: &self.named,
         }
     }
 
@@ -40,6 +45,10 @@ impl ClaudeCodeChat {
             .get(LEDGER)
             .and_then(|ledger| Ledger::deserialize(ledger).ok())
             .unwrap_or(Ledger::NOTHING_YET);
+        self.named = kept
+            .get(NAMED)
+            .and_then(|named| Named::deserialize(named).ok())
+            .map_or_default(Named::bounded);
     }
 }
 

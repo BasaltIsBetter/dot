@@ -1,6 +1,6 @@
 use dot_api::{
-    CaretBlink, Column, CutLevel, Effort, Hue, InterfaceSize, Language, Model, PermissionMode,
-    ReadingLine, SessionsColumn, Settings, Summaries, Toggle,
+    CaretBlink, Column, CutLevel, Effort, Hue, InterfaceSize, Language, Listing, Model,
+    PermissionMode, ReadingLine, SessionsColumn, Settings, Summaries, Toggle,
 };
 use serde_json::{Map, Value};
 
@@ -8,6 +8,10 @@ const ACTIONS: &str = "actions";
 const SUMMARIES: [(Summaries, &str); 2] = [
     (Summaries::WhenTheyPay, "when-they-pay"),
     (Summaries::LeftToClaude, "left-to-claude"),
+];
+const LISTINGS: [(Listing, &str); 2] = [
+    (Listing::WhenNamed, "when-named"),
+    (Listing::Always, "always"),
 ];
 const PERMISSIONS: [(PermissionMode, &str); 2] = [
     (PermissionMode::Bypass, "bypass"),
@@ -63,7 +67,7 @@ struct Field {
     set: fn(&mut Settings, &str) -> Option<()>,
 }
 
-const FIELDS: [Field; 19] = [
+const FIELDS: [Field; 21] = [
     Field {
         key: "model",
         name: |settings| settings.tuning.model.id,
@@ -85,6 +89,22 @@ const FIELDS: [Field; 19] = [
         name: |settings| named(&SUMMARIES, settings.tuning.summaries),
         set: |settings, name| {
             settings.tuning.summaries = by_name(&SUMMARIES, name)?;
+            Some(())
+        },
+    },
+    Field {
+        key: "skills",
+        name: |settings| named(&LISTINGS, settings.tuning.skills),
+        set: |settings, name| {
+            settings.tuning.skills = by_name(&LISTINGS, name)?;
+            Some(())
+        },
+    },
+    Field {
+        key: "agents",
+        name: |settings| named(&LISTINGS, settings.tuning.agents),
+        set: |settings, name| {
+            settings.tuning.agents = by_name(&LISTINGS, name)?;
             Some(())
         },
     },

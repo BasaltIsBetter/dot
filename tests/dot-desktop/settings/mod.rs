@@ -43,6 +43,8 @@ pub(crate) const fn test_settings() -> Settings {
             effort: Effort::High,
             summaries: Summaries::WhenTheyPay,
             compaction: dot_api::OutputCompaction::FULL,
+            skills: dot_api::Listing::WhenNamed,
+            agents: dot_api::Listing::WhenNamed,
         },
         permissions: PermissionMode::Ask,
         color: Hue::Violet,
@@ -499,7 +501,7 @@ fn counts_every_setting_found_by_a_search() {
     let mut screen = opened(now);
     let mut settings = test_settings();
 
-    assert_eq!(screen.matching(&IdTranslator), 23);
+    assert_eq!(screen.matching(&IdTranslator), 25);
     press(
         &mut screen,
         Gesture::Type("zzz".to_owned()),

@@ -27,6 +27,7 @@ pub(crate) struct TextLayer {
     viewport: Viewport,
     atlas: TextAtlas,
     renderer: TextRenderer,
+    overlay: TextRenderer,
 }
 
 pub(crate) struct Typesetter {
@@ -44,6 +45,8 @@ impl TextLayer {
         let mut atlas = TextAtlas::new(device, queue, &cache, format);
         let renderer =
             TextRenderer::new(&mut atlas, device, wgpu::MultisampleState::default(), None);
+        let overlay =
+            TextRenderer::new(&mut atlas, device, wgpu::MultisampleState::default(), None);
 
         Self {
             typesetter: Typesetter::new(),
@@ -51,6 +54,7 @@ impl TextLayer {
             viewport: Viewport::new(device, &cache),
             atlas,
             renderer,
+            overlay,
         }
     }
 
@@ -58,29 +62,39 @@ impl TextLayer {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        runs: &[Run<'_>],
+        (runs, overlay): (&[Run<'_>], &[Run<'_>]),
         (layout, palette): (&Layout, Palette),
         resolution: Resolution,
     ) -> Result<(), DesktopError> {
-        self.typesetter.keep_shaped(runs, layout);
+        self.typesetter.keep_shaped(&[runs, overlay], layout);
         self.viewport.update(queue, resolution);
 
         let right = i32::try_from(resolution.width).unwrap_or(i32::MAX);
-        let (font_system, areas) = self.typesetter.areas(runs, palette, right);
-        self.renderer.prepare(
-            device,
-            queue,
-            font_system,
-            &mut self.atlas,
-            &self.viewport,
-            areas,
-            &mut self.swash_cache,
-        )?;
+        for (renderer, runs) in [(&mut self.renderer, runs), (&mut self.overlay, overlay)] {
+            let (font_system, areas) = self.typesetter.areas(runs, palette, right);
+            renderer.prepare(
+                device,
+                queue,
+                font_system,
+                &mut self.atlas,
+                &self.viewport,
+                areas,
+                &mut self.swash_cache,
+            )?;
+        }
         Ok(())
     }
 
     pub(crate) fn render(&self, pass: &mut wgpu::RenderPass<'_>) -> Result<(), DesktopError> {
         self.renderer.render(&self.atlas, &self.viewport, pass)?;
+        Ok(())
+    }
+
+    pub(crate) fn render_overlay(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> Result<(), DesktopError> {
+        self.overlay.render(&self.atlas, &self.viewport, pass)?;
         Ok(())
     }
 
@@ -101,10 +115,14 @@ impl Typesetter {
         }
     }
 
-    pub(crate) fn keep_shaped(&mut self, runs: &[Run<'_>], layout: &Layout) {
+    pub(crate) fn keep_shaped(&mut self, layers: &[&[Run<'_>]], layout: &Layout) {
         for size in SIZES {
             let metrics = Metrics::new(layout.font_size_of(size), layout.line_height_of(size));
-            self.shelves[shelf_of(size)].keep_shaped(&mut self.font_system, runs, (size, metrics));
+            self.shelves[shelf_of(size)].keep_shaped(
+                &mut self.font_system,
+                layers,
+                (size, metrics),
+            );
         }
     }
 

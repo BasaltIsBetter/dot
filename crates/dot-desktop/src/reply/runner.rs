@@ -31,6 +31,7 @@ pub(crate) enum Job {
         settling: Cancellation,
     },
     Reset,
+    Clear,
     Tune(Tuning),
 }
 
@@ -109,6 +110,11 @@ fn serve<K, S, H, M, J, W>(
             Job::Reset => {
                 start_over(&mut chat, crew);
                 recorder.started_over(Instant::now());
+                recorder.remember(&chat);
+            }
+            Job::Clear => {
+                start_over(&mut chat, crew);
+                recorder.cleared(Instant::now());
                 recorder.remember(&chat);
             }
             Job::Tune(tuning) => chat.tune(tuning),

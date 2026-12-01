@@ -139,16 +139,16 @@ fn command_c_without_a_selection_copies_nothing() {
 }
 
 #[test]
-fn hides_the_reticle_over_text_for_the_beam() {
+fn hides_the_ring_over_text_for_the_beam() {
     let mut app = with_a_reply();
     let on_text = spot_of(&app, "alpha");
     let now = Instant::now();
     let layout = app.layout(now);
 
     point(&mut app, on_text);
-    assert_eq!(app.reticle(&layout, now), None);
+    assert_eq!(app.pointer_mark(&layout, now), None);
     point(&mut app, [5.0, 5.0]);
-    assert!(app.reticle(&layout, now).is_some());
+    assert!(app.pointer_mark(&layout, now).is_some());
 }
 
 #[test]

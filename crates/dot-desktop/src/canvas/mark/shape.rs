@@ -44,10 +44,15 @@ impl Paint {
     }
 
     pub(crate) fn dimmed(self, alpha: u8) -> Self {
-        let dimmed =
-            (u16::from(self.dim) * u16::from(alpha) + u16::from(u8::MAX) / 2) / u16::from(u8::MAX);
         Self {
-            dim: u8::try_from(dimmed).unwrap_or(u8::MAX),
+            dim: share_of(self.dim, alpha),
+            ..self
+        }
+    }
+
+    pub(crate) fn faded(self, alpha: u8) -> Self {
+        Self {
+            alpha: share_of(self.alpha, alpha),
             ..self
         }
     }
@@ -67,6 +72,12 @@ impl Paint {
     pub(crate) fn rgb(self) -> [u8; 3] {
         self.rgb_in(Palette::default())
     }
+}
+
+fn share_of(value: u8, alpha: u8) -> u8 {
+    let shared =
+        (u16::from(value) * u16::from(alpha) + u16::from(u8::MAX) / 2) / u16::from(u8::MAX);
+    u8::try_from(shared).unwrap_or(u8::MAX)
 }
 
 pub(crate) fn clip_span([top, height]: [&mut f32; 2], [low, high]: [f32; 2]) -> bool {

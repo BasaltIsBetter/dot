@@ -17,7 +17,7 @@ impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn compose(&mut self, now: Instant) {
         self.flow_replies(now);
         let layout = self.layout(now);
-        let reticle = self.reticle(&layout, now);
+        let pointer = self.pointer_mark(&layout, now);
         let (mut scene, caret) = match self.screen {
             Screen::SignIn => {
                 self.wake_at = self.pacing_wake(now);
@@ -33,8 +33,9 @@ impl<P: Parts> DesktopApp<'_, P> {
                 (scene, Some(caret))
             }
         };
-        if let (Some(strip), Some(pointer)) = (scene.strip.as_mut(), self.pointer()) {
-            strip.light_under(&layout, pointer);
+        let hovered = self.pointer().filter(|_| self.fan.is_none());
+        if let (Some(strip), Some(at)) = (scene.strip.as_mut(), hovered) {
+            strip.light_under(&layout, at);
         }
         scene.layout = layout;
         scene.palette = self.palette();
@@ -42,7 +43,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         scene.draw_pictograms();
         if let Some(canvas) = self.canvas.as_mut() {
             canvas.show(scene);
-            canvas.point(reticle);
+            canvas.point(pointer);
             canvas.allow_composition(caret);
         }
     }
@@ -121,7 +122,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
         let focused = self.window.focused;
         let translator = self.translator;
-        let pointer = self.pointer();
+        let pointer = self.pointer().filter(|_| self.fan.is_none());
         let steady = self.settings.caret == CaretBlink::Steady;
         let colours = self.colours();
         let active = self.sessions.active_mut();
@@ -150,6 +151,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
         self.wake_at = wake_at.into_iter().chain(self.pacing_wake(now)).min();
         self.settings_over(&mut scene, layout, now);
+        self.fan_over(&mut scene, layout, now);
         [activity.model_heat, activity.effort_heat] = self.tuned_heats(now);
         scene.strip = if self.settings_screen.is_open() {
             Some(StatusBar::<P::Mailbox>::searching(

@@ -237,7 +237,7 @@ fn spend_again(session: &impl Session, records: &[Record<'_>]) {
                     session.count_changes(added, removed);
                 }
             }
-            Happened::StartedOver => session.clear_context(),
+            Happened::StartedOver | Happened::Cleared => session.clear_context(),
             Happened::Carried(carried) => {
                 session.record(&Reply {
                     cost: carried.cost,

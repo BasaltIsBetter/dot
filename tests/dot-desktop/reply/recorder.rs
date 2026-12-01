@@ -186,6 +186,20 @@ fn keeps_a_fresh_start_after_what_was_waiting() {
 }
 
 #[test]
+fn keeps_a_cleared_conversation_after_what_was_waiting() {
+    let (mut recorder, archive) = recorder();
+    let start = Instant::now();
+
+    recorder.heard(&ReplyEvent::Text("Bon".to_owned()), start);
+    recorder.cleared(after(start, 5));
+
+    assert_eq!(
+        written(&archive),
+        [record(0, text("Bon")), record(5, Happened::Cleared)]
+    );
+}
+
+#[test]
 fn goes_on_from_where_the_session_stopped() {
     let (mut recorder, archive) = recorder_resuming_at(Duration::from_secs(60));
     let start = Instant::now();

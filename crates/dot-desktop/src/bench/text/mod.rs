@@ -76,7 +76,9 @@ impl TextBench {
         let scene = &self.frames[self.turn % self.frames.len()];
         self.turn += 1;
         let runs = scene.runs();
-        self.typesetter.keep_shaped(&runs, &scene.layout);
+        let overlay = scene.overlay_runs();
+        self.typesetter
+            .keep_shaped(&[&runs, &overlay], &scene.layout);
         let (_, areas) = self.typesetter.areas(&runs, scene.palette, RIGHT);
         place(areas)
     }

@@ -11,6 +11,7 @@ use crate::app::tests::{
     connected_with_status, deliver, flow_texts, named, settled, shown_row, signing_in, typed,
     until_replied,
 };
+use crate::canvas::Pointer;
 use crate::event::{Delivery, Wheel};
 use crate::reply::tests::ScriptedChat;
 
@@ -269,31 +270,37 @@ fn clicking_in_the_prompt_moves_the_caret() {
 }
 
 #[test]
-fn draws_the_reticle_where_the_pointer_is() {
+fn draws_the_ring_where_the_pointer_is() {
     let app = pointed();
 
-    assert_eq!(canvas_of(&app).reticle, Some(Reticle::at(POINTER, RETINA)));
+    assert_eq!(
+        canvas_of(&app).pointer,
+        Some(Pointer::at(POINTER, 2.0 * app.size(), false))
+    );
 }
 
 #[test]
-fn hides_the_reticle_when_the_pointer_leaves_the_window() {
+fn hides_the_ring_when_the_pointer_leaves_the_window() {
     let mut app = pointed();
 
     act(&mut app, WindowAction::Leave);
 
-    assert_eq!(canvas_of(&app).reticle, None);
+    assert_eq!(canvas_of(&app).pointer, None);
 }
 
 #[test]
-fn hides_the_reticle_while_the_window_is_in_the_background() {
+fn hides_the_ring_while_the_window_is_in_the_background() {
     let mut app = pointed();
 
     act(&mut app, WindowAction::Blur);
-    let blurred = canvas_of(&app).reticle;
+    let blurred = canvas_of(&app).pointer;
     act(&mut app, WindowAction::Focus);
 
     assert_eq!(blurred, None);
-    assert_eq!(canvas_of(&app).reticle, Some(Reticle::at(POINTER, RETINA)));
+    assert_eq!(
+        canvas_of(&app).pointer,
+        Some(Pointer::at(POINTER, 2.0 * app.size(), false))
+    );
 }
 
 #[test]
@@ -302,7 +309,10 @@ fn resizes_the_ring_with_the_screen_scale() {
 
     act(&mut app, WindowAction::Rescale(1.0));
 
-    assert_eq!(canvas_of(&app).reticle, Some(Reticle::at(POINTER, 1.0)));
+    assert_eq!(
+        canvas_of(&app).pointer,
+        Some(Pointer::at(POINTER, app.size(), false))
+    );
 }
 
 struct DroppedFile(std::path::PathBuf);

@@ -18,7 +18,7 @@ const FLOATS_PER_VERTEX: usize = 6;
 const VERTEX_SIZE: usize = FLOATS_PER_VERTEX * size_of::<f32>();
 const VERTEX_STRIDE: wgpu::BufferAddress = VERTEX_SIZE as wgpu::BufferAddress;
 const FIRST_RECTANGLES: wgpu::BufferAddress = 16;
-const FIRST_CAPACITY: wgpu::BufferAddress =
+pub(super) const FIRST_CAPACITY: wgpu::BufferAddress =
     FIRST_RECTANGLES * CORNERS.len() as wgpu::BufferAddress * VERTEX_STRIDE;
 const SHRINK_WHEN_USING_LESS_THAN_ONE_IN: wgpu::BufferAddress = 4;
 const CHANNEL_MAX: f32 = 255.0;
@@ -40,7 +40,7 @@ pub(crate) struct ShapeLayer {
 impl ShapeLayer {
     pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         Self {
-            pipeline: pipeline(device, format),
+            pipeline: pipeline(device, format, SHADER, shape_vertices()),
             vertices: vertex_buffer(device, FIRST_CAPACITY),
             under_count: 0,
             vertex_count: 0,
@@ -67,17 +67,7 @@ impl ShapeLayer {
             self.push_all(over, frame, palette);
         }
 
-        let needed = wgpu::BufferAddress::try_from(self.bytes.len()).unwrap_or(u64::MAX);
-        if let Some(size) = resized(self.vertices.size(), needed) {
-            self.vertices = vertex_buffer(device, size);
-        }
-        if !self.bytes.is_empty() {
-            queue.write_buffer(&self.vertices, 0, &self.bytes);
-        }
-        let kept = wgpu::BufferAddress::try_from(self.bytes.capacity()).unwrap_or(u64::MAX);
-        if far_too_large(kept, needed) {
-            self.bytes.shrink_to(self.bytes.len());
-        }
+        upload((device, queue), &mut self.vertices, &mut self.bytes);
         self.vertex_count = self.count();
     }
 
@@ -115,17 +105,25 @@ impl ShapeLayer {
     }
 }
 
-fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: None,
-        source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-    });
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor::default());
-    let vertices = wgpu::VertexBufferLayout {
+const fn shape_vertices() -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
         array_stride: VERTEX_STRIDE,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &ATTRIBUTES,
-    };
+    }
+}
+
+pub(super) fn pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    shader: &str,
+    vertices: wgpu::VertexBufferLayout<'_>,
+) -> wgpu::RenderPipeline {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(shader.into()),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor::default());
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: None,
@@ -154,6 +152,24 @@ fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderP
     })
 }
 
+pub(super) fn upload(
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    vertices: &mut wgpu::Buffer,
+    bytes: &mut Vec<u8>,
+) {
+    let needed = wgpu::BufferAddress::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if let Some(size) = resized(vertices.size(), needed) {
+        *vertices = vertex_buffer(device, size);
+    }
+    if !bytes.is_empty() {
+        queue.write_buffer(vertices, 0, bytes);
+    }
+    let kept = wgpu::BufferAddress::try_from(bytes.capacity()).unwrap_or(u64::MAX);
+    if far_too_large(kept, needed) {
+        bytes.shrink_to(bytes.len());
+    }
+}
+
 fn resized(size: wgpu::BufferAddress, needed: wgpu::BufferAddress) -> Option<wgpu::BufferAddress> {
     let fitting = needed.max(FIRST_CAPACITY).checked_next_power_of_two()?;
     let too_small = needed > size;
@@ -164,7 +180,7 @@ fn far_too_large(size: wgpu::BufferAddress, needed: wgpu::BufferAddress) -> bool
     size > FIRST_CAPACITY && needed < size / SHRINK_WHEN_USING_LESS_THAN_ONE_IN
 }
 
-fn vertex_buffer(device: &wgpu::Device, size: wgpu::BufferAddress) -> wgpu::Buffer {
+pub(super) fn vertex_buffer(device: &wgpu::Device, size: wgpu::BufferAddress) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size,
@@ -187,7 +203,7 @@ fn push_rectangle(bytes: &mut Vec<u8>, rectangle: &Rectangle, frame: [f32; 2], c
     }
 }
 
-fn color(color: Paint, palette: Palette, linear: bool) -> [f32; 4] {
+pub(super) fn color(color: Paint, palette: Palette, linear: bool) -> [f32; 4] {
     let [red, green, blue] = color.rgb_in(palette).map(|channel| {
         let encoded = f32::from(channel) / CHANNEL_MAX;
         if linear {

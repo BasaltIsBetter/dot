@@ -1,5 +1,6 @@
 use wgpu::CurrentSurfaceTexture;
 
+use crate::canvas::gpu::figure::FigureLayer;
 use crate::canvas::gpu::shape::ShapeLayer;
 use crate::canvas::gpu::text::TextLayer;
 use crate::error::DesktopError;
@@ -19,6 +20,7 @@ pub(crate) fn encode_frame(
     target: &wgpu::TextureView,
     shapes: Option<&ShapeLayer>,
     text: Option<&TextLayer>,
+    figures: Option<&FigureLayer>,
 ) -> Result<wgpu::CommandBuffer, DesktopError> {
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -41,6 +43,15 @@ pub(crate) fn encode_frame(
     }
     if let Some(shapes) = shapes {
         shapes.render_over(&mut pass);
+    }
+    if let Some(figures) = figures {
+        figures.render_below(&mut pass);
+    }
+    if let Some(text) = text {
+        text.render_overlay(&mut pass)?;
+    }
+    if let Some(figures) = figures {
+        figures.render_above(&mut pass);
     }
     drop(pass);
     Ok(encoder.finish())

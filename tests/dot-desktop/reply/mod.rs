@@ -457,6 +457,29 @@ fn a_new_conversation_stops_what_dot_was_doing_between_two_prompts() {
 }
 
 #[test]
+fn clearing_the_conversation_makes_the_chat_forget_it() {
+    let chat = settling_chat();
+    let (settles, stopped, resets) = (
+        Arc::clone(&chat.settles),
+        Arc::clone(&chat.settle_stopped),
+        Arc::clone(&chat.resets),
+    );
+    let (mut replies, receiver) = replies(connected(), chat);
+    replies.ask(asked("Salut"), Opened::default());
+    heard_until_the_end(&mut replies, &receiver);
+    wait_until("nothing was settled", || {
+        settles.load(Ordering::Relaxed) == 1
+    });
+
+    replies.clear();
+
+    wait_until("the conversation was never forgotten", || {
+        resets.load(Ordering::Relaxed) == 1
+    });
+    assert!(stopped.load(Ordering::Relaxed));
+}
+
+#[test]
 fn a_new_prompt_waits_for_what_dot_is_doing_between_two_prompts() {
     let chat = settling_chat();
     let (settles, stopped, released, prompts) = (

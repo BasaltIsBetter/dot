@@ -368,3 +368,20 @@ selection-characters = { $value } car.
 selection-lines = { $value } líneas
 selection-copy = copiar
 selection-copied = copiado
+
+## Wheel (right click): its sectors and what it says beside the pointer
+
+fan-clear = borrar
+fan-effort = esfuerzo
+fan-model = modelo
+fan-pull-further = tira más lejos
+fan-pass-the-circle = pasa el círculo
+fan-right-click-closes = clic derecho cierra
+fan-nothing-to-clear = nada que borrar
+fan-wait-for-reply = espera el final de la respuesta
+fan-exchanges = { $count ->
+    [one] −1 intercambio
+   *[other] −{ $count } intercambios
+}
+fan-all = todo
+fan-current = actual

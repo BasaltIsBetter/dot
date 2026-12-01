@@ -368,3 +368,20 @@ selection-characters = { $value } chars
 selection-lines = { $value } lines
 selection-copy = copy
 selection-copied = copied
+
+## Wheel (right click): its sectors and what it says beside the pointer
+
+fan-clear = clear
+fan-effort = effort
+fan-model = model
+fan-pull-further = pull further
+fan-pass-the-circle = past the circle
+fan-right-click-closes = right-click closes
+fan-nothing-to-clear = nothing to clear
+fan-wait-for-reply = waits for the reply to end
+fan-exchanges = { $count ->
+    [one] −1 exchange
+   *[other] −{ $count } exchanges
+}
+fan-all = all
+fan-current = current

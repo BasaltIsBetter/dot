@@ -130,6 +130,13 @@ where
         }
     }
 
+    pub(crate) fn clear(&mut self) {
+        self.stop_settling();
+        if let Some(runner) = self.runner() {
+            runner.send(Job::Clear);
+        }
+    }
+
     pub(crate) fn stop(&mut self) -> bool {
         self.asked = None;
         let Some(live) = self.live.take() else {

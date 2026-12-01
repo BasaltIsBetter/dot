@@ -39,7 +39,7 @@ fn run(line: &Line) -> Run<'_> {
 
 fn keep(shelf: &mut Shelf, font_system: &mut FontSystem, lines: &[Line]) {
     let runs: Vec<Run<'_>> = lines.iter().map(run).collect();
-    shelf.keep_shaped(font_system, &runs, (TextSize::Regular, METRICS));
+    shelf.keep_shaped(font_system, &[&runs], (TextSize::Regular, METRICS));
 }
 
 fn mark_what_is_shaped(shelf: &mut Shelf) {
@@ -183,7 +183,7 @@ fn shapes_everything_again_when_the_text_size_changes() {
 
     keep(&mut shelf, &mut font_system, &lines);
     mark_what_is_shaped(&mut shelf);
-    shelf.keep_shaped(&mut font_system, &runs, (TextSize::Regular, larger));
+    shelf.keep_shaped(&mut font_system, &[&runs], (TextSize::Regular, larger));
 
     assert!(!was_marked(&shelf, "Claude"));
     assert_eq!(shelf.shaped[REGULAR]["Claude"].buffer.metrics(), larger);
@@ -232,7 +232,7 @@ fn shapes_only_the_runs_of_its_size() {
         },
     ];
 
-    shelf.keep_shaped(&mut font_system, &runs, (TextSize::Regular, METRICS));
+    shelf.keep_shaped(&mut font_system, &[&runs], (TextSize::Regular, METRICS));
 
     assert_eq!(kept_texts(&shelf), ["Dot"]);
 }

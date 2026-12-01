@@ -36,6 +36,9 @@ pub enum Happened<'a> {
     Ended(Ending),
     /// The user started the conversation afresh: Claude forgot what was said before.
     StartedOver,
+    /// The user cleared the conversation: Claude forgot what was said before, and the screen no
+    /// longer shows it.
+    Cleared,
     /// What the session had spent in the part of its journal that Dot no longer keeps.
     Carried(Carried),
 }
@@ -124,15 +127,16 @@ impl Happened<'_> {
             Self::Heard(event) => Happened::Heard(Cow::Owned(event.into_owned())),
             Self::Ended(ending) => Happened::Ended(ending),
             Self::StartedOver => Happened::StartedOver,
+            Self::Cleared => Happened::Cleared,
             Self::Carried(carried) => Happened::Carried(carried),
         }
     }
 
     /// Returns whether a conversation shown from here on reads as a whole: what the user sent,
-    /// or a fresh start. A journal cut short starts at one of these.
+    /// a fresh start or a cleared conversation. A journal cut short starts at one of these.
     #[must_use]
     pub const fn opens_an_exchange(&self) -> bool {
-        matches!(self, Self::Asked(_) | Self::StartedOver)
+        matches!(self, Self::Asked(_) | Self::StartedOver | Self::Cleared)
     }
 }
 
@@ -163,7 +167,7 @@ impl Carried {
                 self.lines_added = self.lines_added.saturating_add(carried.lines_added);
                 self.lines_removed = self.lines_removed.saturating_add(carried.lines_removed);
             }
-            Happened::Asked(_) | Happened::StartedOver => {}
+            Happened::Asked(_) | Happened::StartedOver | Happened::Cleared => {}
         }
     }
 }

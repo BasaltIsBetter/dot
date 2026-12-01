@@ -1,7 +1,9 @@
+use std::mem;
 use std::time::Instant;
 
 use dot_api::{Happened, ImageLabel, Opening, Record, ReplyFailure, Text, Translator};
 
+use crate::conversation::flow::reply::Pacer;
 use crate::conversation::flow::{Conversation, size};
 use crate::conversation::prompter::label;
 use crate::error::Problem;
@@ -66,6 +68,7 @@ impl Conversation {
                     let restarted = translator.translate(Text::ConversationRestarted);
                     self.notice(&restarted, now);
                 }
+                Happened::Cleared => self.clear(now),
                 Happened::Carried(_) => {}
             }
         }
@@ -76,8 +79,26 @@ impl Conversation {
         self.reader.come_back();
     }
 
+    pub(crate) fn clear(&mut self, now: Instant) {
+        let width = self.prompter.width();
+        *self = Self {
+            prompter: mem::take(&mut self.prompter),
+            silhouette: mem::take(&mut self.silhouette),
+            touched: mem::take(&mut self.touched),
+            colours: self.colours,
+            pointer: self.pointer,
+            pacer: self.pacer.is_some().then(Pacer::default),
+            ..Self::default()
+        };
+        self.transcript.rewrap(width, 0.0, now);
+    }
+
     pub(crate) fn has_exchanges(&self) -> bool {
         self.transcript.exchanges() > 0
+    }
+
+    pub(crate) fn exchanges(&self) -> u64 {
+        u64::try_from(self.transcript.exchanges()).unwrap_or(u64::MAX)
     }
 
     pub(crate) fn is_untouched(&self) -> bool {

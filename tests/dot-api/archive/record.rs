@@ -99,6 +99,7 @@ fn keeps_endings_under_stable_names() {
 #[test]
 fn keeps_fresh_starts_and_carried_spending_under_stable_names() {
     written_as(&Happened::StartedOver, r#""started-over""#);
+    written_as(&Happened::Cleared, r#""cleared""#);
     written_as(
         &Happened::Carried(Carried {
             cost: Cost::from_micro_dollars(5),
@@ -197,6 +198,7 @@ fn owns_what_it_borrowed() {
     for other in [
         ending(1),
         Happened::StartedOver,
+        Happened::Cleared,
         Happened::Carried(Carried::default()),
     ] {
         assert_eq!(other.clone().into_owned(), other);
@@ -213,6 +215,7 @@ fn an_exchange_opens_with_what_was_asked_or_a_fresh_start() {
 
     assert!(asked.opens_an_exchange());
     assert!(Happened::StartedOver.opens_an_exchange());
+    assert!(Happened::Cleared.opens_an_exchange());
     assert!(!ending(0).opens_an_exchange());
     assert!(!Happened::Heard(Cow::Owned(ReplyEvent::Text("a".to_owned()))).opens_an_exchange());
     assert!(!Happened::Carried(Carried::default()).opens_an_exchange());
@@ -229,6 +232,7 @@ fn carries_costs_and_changed_lines() {
         "a".to_owned(),
     ))));
     carried.add(&Happened::StartedOver);
+    carried.add(&Happened::Cleared);
     carried.add(&Happened::Carried(Carried {
         cost: Cost::from_micro_dollars(100),
         lines_added: 1,

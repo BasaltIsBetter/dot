@@ -1,3 +1,4 @@
+mod figure;
 mod frame;
 mod shape;
 mod text;
@@ -8,13 +9,14 @@ use glyphon::Resolution;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::window::Window;
 
+use self::figure::FigureLayer;
 use self::frame::{AcquiredFrame, acquire, encode_frame};
 use self::shape::ShapeLayer;
 use self::text::TextLayer;
 #[cfg(feature = "bench")]
 pub(crate) use self::text::Typesetter;
 use crate::canvas::Canvas;
-use crate::canvas::mark::Reticle;
+use crate::canvas::mark::Pointer;
 use crate::canvas::scene::{Bounds, Scene};
 use crate::error::DesktopError;
 
@@ -31,10 +33,11 @@ pub(crate) struct GpuCanvas {
     queue: wgpu::Queue,
     configuration: wgpu::SurfaceConfiguration,
     scene: Scene,
-    reticle: Option<Reticle>,
+    pointer: Option<Pointer>,
     composition: Option<Bounds>,
     text: Option<TextLayer>,
     shapes: Option<ShapeLayer>,
+    figures: Option<FigureLayer>,
     text_ready: bool,
     prepared_for: Option<(u32, u32)>,
 }
@@ -82,10 +85,11 @@ impl GpuCanvas {
             queue,
             configuration,
             scene: Scene::default(),
-            reticle: None,
+            pointer: None,
             composition: None,
             text: None,
             shapes: None,
+            figures: None,
             text_ready: false,
             prepared_for: None,
         };
@@ -117,7 +121,8 @@ impl GpuCanvas {
     fn prepare_text(&mut self) -> Result<bool, DesktopError> {
         let layout = &self.scene.layout;
         let runs = self.scene.runs();
-        if runs.is_empty() {
+        let overlay = self.scene.overlay_runs();
+        if runs.is_empty() && overlay.is_empty() {
             self.text_ready = false;
             return Ok(false);
         }
@@ -138,7 +143,7 @@ impl GpuCanvas {
         text.prepare(
             &self.device,
             &self.queue,
-            &runs,
+            (&runs, &overlay),
             (layout, palette),
             resolution,
         )?;
@@ -153,25 +158,17 @@ impl GpuCanvas {
         let strip = scene.strip.as_ref();
         let drawn_by_the_scene =
             !(scene.grounds.is_empty() && scene.marks.is_empty() && scene.veils.is_empty());
-        if strip.is_none() && self.reticle.is_none() && !drawn_by_the_scene {
+        if strip.is_none() && !drawn_by_the_scene {
             return false;
         }
 
-        let bottom = strip.map_or(layout.height(), |_| layout.strip_top());
-        let hairlines = self
-            .reticle
-            .iter()
-            .flat_map(|reticle| reticle.hairlines(layout.width(), bottom));
         let strip_marks = strip.into_iter().flat_map(|strip| strip.rectangles(layout));
-        let frames = self.reticle.iter().flat_map(Reticle::frame);
         let under = scene
             .grounds
             .iter()
             .copied()
-            .chain(hairlines)
             .chain(scene.marks.iter().copied())
-            .chain(strip_marks)
-            .chain(frames);
+            .chain(strip_marks);
         let shapes = self
             .shapes
             .get_or_insert_with(|| ShapeLayer::new(&self.device, self.configuration.format));
@@ -180,6 +177,24 @@ impl GpuCanvas {
             &self.queue,
             under,
             scene.veils.iter().copied(),
+            ([layout.width(), layout.height()], scene.palette),
+        );
+        true
+    }
+
+    fn prepare_figures(&mut self) -> bool {
+        let scene = &self.scene;
+        if scene.figures.is_empty() && self.pointer.is_none() {
+            return false;
+        }
+        let layout = &scene.layout;
+        let figures = self
+            .figures
+            .get_or_insert_with(|| FigureLayer::new(&self.device, self.configuration.format));
+        figures.prepare(
+            (&self.device, &self.queue),
+            scene.figures.iter().copied(),
+            self.pointer.as_ref().map(Pointer::figure),
             ([layout.width(), layout.height()], scene.palette),
         );
         true
@@ -203,8 +218,8 @@ impl Canvas for GpuCanvas {
         self.scene = scene;
     }
 
-    fn point(&mut self, reticle: Option<Reticle>) {
-        self.reticle = reticle;
+    fn point(&mut self, pointer: Option<Pointer>) {
+        self.pointer = pointer;
     }
 
     fn allow_composition(&mut self, caret: Option<Bounds>) {
@@ -249,9 +264,11 @@ impl Canvas for GpuCanvas {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let has_text = self.prepare_text()?;
         let has_shapes = self.prepare_shapes();
+        let has_figures = self.prepare_figures();
         let text = self.text.as_ref().filter(|_| has_text);
         let shapes = self.shapes.as_ref().filter(|_| has_shapes);
-        let commands = encode_frame(&self.device, &target, shapes, text)?;
+        let figures = self.figures.as_ref().filter(|_| has_figures);
+        let commands = encode_frame(&self.device, &target, shapes, text, figures)?;
         self.queue.submit([commands]);
         self.window.pre_present_notify();
         self.queue.present(frame);

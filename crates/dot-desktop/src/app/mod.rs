@@ -1,4 +1,5 @@
 mod answer;
+mod fan;
 mod frame;
 mod handler;
 mod input;
@@ -23,6 +24,7 @@ use crate::conversation::Recall;
 use crate::editor::DiskNews;
 use crate::error::DesktopError;
 use crate::event::{Delivery, Flow, WindowAction};
+use crate::fan::Fan;
 use crate::keeping::{Keeping, KeptNews};
 use crate::reply::{ReplyNews, SystemWakefulness, Wakefulness};
 use crate::sessions::{NameField, SessionKey, Sessions};
@@ -83,6 +85,7 @@ pub(crate) struct DesktopApp<'a, P: Parts> {
     keeping: Keeping<P::Archive, P::Prompts, P::Mailbox>,
     recall: Recall,
     settings_screen: SettingsScreen,
+    fan: Option<Fan>,
     model_tuned: Option<(SessionKey, Instant)>,
     effort_tuned: Option<(SessionKey, Instant)>,
     reading: Glide,
@@ -181,6 +184,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             keeping: Keeping::new(archive, keep.prompts, mailbox.clone()),
             recall: Recall::default(),
             settings_screen: SettingsScreen::new(),
+            fan: None,
             model_tuned: None,
             effort_tuned: None,
             reading: settings::reading_glide(&settings),

@@ -32,6 +32,8 @@ pub(crate) enum WindowAction {
     Point(PhysicalPosition<f64>),
     Press,
     Release,
+    PressRight,
+    ReleaseRight,
     Scroll(Wheel),
     Drop(PathBuf),
     Ignore,
@@ -140,6 +142,16 @@ pub(crate) fn window_action(event: &WindowEvent, modifiers: ModifiersState) -> W
             button: MouseButton::Left,
             ..
         } => WindowAction::Release,
+        WindowEvent::MouseInput {
+            state: ElementState::Pressed,
+            button: MouseButton::Right,
+            ..
+        } => WindowAction::PressRight,
+        WindowEvent::MouseInput {
+            state: ElementState::Released,
+            button: MouseButton::Right,
+            ..
+        } => WindowAction::ReleaseRight,
         WindowEvent::MouseWheel { delta, .. } => WindowAction::Scroll(wheel(*delta)),
         WindowEvent::DroppedFile(path) => WindowAction::Drop(path.clone()),
         _ => WindowAction::Ignore,

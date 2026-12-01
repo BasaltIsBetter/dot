@@ -3,7 +3,7 @@ use std::time::Instant;
 use dot_api::{Connection, Image, ImageError, Secret, Text, Translator};
 
 use crate::app::{DesktopApp, Parts, Screen};
-use crate::canvas::{Layout, Reticle};
+use crate::canvas::Layout;
 use crate::conversation::{self, Edit, Intent, LONGEST_PROMPT, Stage};
 use crate::event::{Keystroke, Wheel, WindowAction};
 use crate::sessions::Hit;
@@ -40,6 +40,8 @@ impl<P: Parts> DesktopApp<'_, P> {
             WindowAction::Leave => self.window.cursor = None,
             WindowAction::Modifiers(modifiers) => self.window.modifiers = modifiers,
             WindowAction::Key(keystroke) => self.type_key(&keystroke, now),
+            WindowAction::Commit(_) | WindowAction::Compose(_) | WindowAction::Scroll(_)
+                if self.fan.is_some() => {}
             WindowAction::Commit(text) if self.rename_text(&text) => {}
             WindowAction::Commit(text) if self.settings_screen.is_open() => {
                 let typed = Keystroke {
@@ -60,6 +62,10 @@ impl<P: Parts> DesktopApp<'_, P> {
             }
             WindowAction::Point(position) => {
                 self.window.cursor = Some(position);
+                if self.move_fan([to_f32(position.x), to_f32(position.y)], now) {
+                    self.request_frame();
+                    return;
+                }
                 self.input_under_cursor(Input::Point);
                 if self.window.pressing && self.screen == Screen::Chat {
                     let at = [to_f32(position.x), to_f32(position.y)];
@@ -67,6 +73,7 @@ impl<P: Parts> DesktopApp<'_, P> {
                     conversation.select_drag(at, &layout, now);
                 }
             }
+            WindowAction::Press if self.press_fan(now) => {}
             WindowAction::Press => {
                 self.window.pressing = true;
                 self.press(&layout, now);
@@ -75,6 +82,8 @@ impl<P: Parts> DesktopApp<'_, P> {
                 self.window.pressing = false;
                 self.sessions.active_mut().conversation.select_release(now);
             }
+            WindowAction::PressRight => self.press_right(&layout, now),
+            WindowAction::ReleaseRight => self.release_right(now),
             WindowAction::Drop(path) => {
                 if self.screen == Screen::Chat {
                     self.editing.read_image(path);
@@ -103,7 +112,7 @@ impl<P: Parts> DesktopApp<'_, P> {
     }
 
     fn type_key(&mut self, keystroke: &Keystroke, now: Instant) {
-        if self.rename_key(keystroke, now) {
+        if self.fan_key(keystroke) || self.rename_key(keystroke, now) {
             return;
         }
         if self.screen == Screen::Chat && self.settings_screen.is_open() {
@@ -251,25 +260,6 @@ impl<P: Parts> DesktopApp<'_, P> {
         if let Some(method) = method {
             self.sign_in.input(input(method));
         }
-    }
-
-    pub(super) fn reticle(&self, layout: &Layout, now: Instant) -> Option<Reticle> {
-        if !self.window.focused {
-            return None;
-        }
-        let cursor = self.window.cursor?;
-        let over_text = self.screen == Screen::Chat
-            && !self.editing.is_open()
-            && !self.settings_screen.is_open()
-            && self.sessions.active().conversation.is_over_text(
-                [to_f32(cursor.x), to_f32(cursor.y)],
-                layout,
-                now,
-            );
-        if over_text {
-            return None;
-        }
-        Some(Reticle::at(cursor, self.window.scale_factor))
     }
 }
 

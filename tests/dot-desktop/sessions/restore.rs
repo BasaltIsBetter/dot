@@ -301,6 +301,7 @@ fn a_fresh_start_or_a_crash_empties_the_context_again() {
     });
     for (last, emptied) in [
         (Happened::StartedOver, true),
+        (Happened::Cleared, true),
         (crashed, true),
         (failed, false),
         (

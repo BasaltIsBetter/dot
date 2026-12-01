@@ -28,7 +28,7 @@ impl Shelf {
     pub(super) fn keep_shaped(
         &mut self,
         font_system: &mut FontSystem,
-        runs: &[Run<'_>],
+        layers: &[&[Run<'_>]],
         (size, metrics): (TextSize, Metrics),
     ) {
         mem::swap(&mut self.shaped, &mut self.unused);
@@ -37,8 +37,10 @@ impl Shelf {
             self.metrics = Some(metrics);
         }
 
-        let spans = runs
+        let spans = layers
             .iter()
+            .copied()
+            .flatten()
             .filter(|run| run.size == size)
             .flat_map(|run| &run.line.spans)
             .filter(|span| !span.text.is_empty());

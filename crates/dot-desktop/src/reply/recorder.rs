@@ -120,6 +120,12 @@ impl<J: Journal> Recorder<J> {
         self.flush();
     }
 
+    pub(crate) fn cleared(&mut self, now: Instant) {
+        self.write_the_piece();
+        self.write(Happened::Cleared, now);
+        self.flush();
+    }
+
     pub(crate) fn remember(&mut self, chat: &impl Chat) {
         let kept = chat
             .remember()

@@ -7,7 +7,7 @@ use dot_api::{Connection, Language, Text, Translator};
 use winit::keyboard::{Key, NamedKey, SmolStr};
 
 use super::*;
-use crate::canvas::{Bounds, Reticle, Scene};
+use crate::canvas::{Bounds, Pointer, Scene};
 use crate::editor::tests::MemoryWorkspace;
 use crate::event::Keystroke;
 use crate::keeping::tests::{MemoryArchive, MemoryPrompts};
@@ -52,7 +52,7 @@ pub(crate) fn language_used() -> Option<Language> {
 pub(crate) struct RecordingCanvas {
     pub(crate) resized_to: Option<PhysicalSize<u32>>,
     pub(crate) shown: Scene,
-    pub(crate) reticle: Option<Reticle>,
+    pub(crate) pointer: Option<Pointer>,
     pub(crate) composition: Option<Bounds>,
     pub(crate) paint_count: u32,
     pub(crate) frames_requested: u32,
@@ -68,8 +68,8 @@ impl Canvas for RecordingCanvas {
         self.shown = scene;
     }
 
-    fn point(&mut self, reticle: Option<Reticle>) {
-        self.reticle = reticle;
+    fn point(&mut self, pointer: Option<Pointer>) {
+        self.pointer = pointer;
     }
 
     fn allow_composition(&mut self, caret: Option<Bounds>) {

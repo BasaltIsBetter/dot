@@ -11,6 +11,10 @@ use crate::status_bar::Activity;
 use dot_transcript::Placed;
 
 impl Conversation {
+    pub(crate) const fn is_viewing_agent(&self) -> bool {
+        self.agent_view.is_some()
+    }
+
     pub(crate) fn open_agent(&mut self, id: &str, now: Instant) {
         if self.agents.get(id).is_some() {
             self.agent_view = Some(AgentView::open(id.to_owned(), now));

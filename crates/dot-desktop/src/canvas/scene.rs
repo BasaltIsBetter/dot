@@ -1,5 +1,5 @@
 use crate::canvas::layout::{Layout, TextSize};
-use crate::canvas::mark::{Rectangle, Strip};
+use crate::canvas::mark::{Figure, Rectangle, Strip};
 use dot_transcript::{Line, Palette, Placed, to_f32};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -11,6 +11,8 @@ pub(crate) struct Scene {
     pub(crate) grounds: Vec<Rectangle>,
     pub(crate) marks: Vec<Rectangle>,
     pub(crate) veils: Vec<Rectangle>,
+    pub(crate) figures: Vec<Figure>,
+    pub(crate) overlay: Vec<Pane>,
     pub(crate) palette: Palette,
     pub(crate) animating: bool,
 }
@@ -49,6 +51,7 @@ impl Scene {
             && self.strip.as_ref().map(|strip| &strip.text)
                 == other.strip.as_ref().map(|strip| &strip.text)
             && self.panes == other.panes
+            && self.overlay == other.overlay
     }
 
     pub(crate) fn fade_around(&mut self, [x, y]: [f32; 2], alpha: u8, scale: f64) {
@@ -79,20 +82,7 @@ impl Scene {
             clip: whole,
             size: TextSize::Regular,
         });
-        let panes = self.panes.iter().flat_map(|pane| {
-            let advance = layout.advance_of(pane.size);
-            pane.lines.iter().map(move |placed| Run {
-                line: &placed.line,
-                left: pane.left + f32::from(placed.line.indent) * advance,
-                top: placed.top,
-                clip: placed
-                    .clip
-                    .map_or([pane.top, pane.bottom], |[top, bottom]| {
-                        [top.max(pane.top), bottom.min(pane.bottom)]
-                    }),
-                size: pane.size,
-            })
-        });
+        let panes = runs_of(&self.panes, layout);
         let strip = self.strip.iter().map(|strip| Run {
             line: &strip.text,
             left: layout.strip_x(strip.text.indent),
@@ -101,17 +91,41 @@ impl Scene {
             size: TextSize::Small,
         });
 
-        let height = layout.height();
         grid.chain(panes)
             .chain(strip)
-            .filter(|run| {
-                run.line.has_text() && run.is_in_sight(layout.line_height_of(run.size), height)
-            })
+            .filter(|run| run.is_shown(layout))
+            .collect()
+    }
+
+    pub(crate) fn overlay_runs(&self) -> Vec<Run<'_>> {
+        runs_of(&self.overlay, &self.layout)
+            .filter(|run| run.is_shown(&self.layout))
             .collect()
     }
 }
 
+fn runs_of<'a>(panes: &'a [Pane], layout: &Layout) -> impl Iterator<Item = Run<'a>> {
+    panes.iter().flat_map(|pane| {
+        let advance = layout.advance_of(pane.size);
+        pane.lines.iter().map(move |placed| Run {
+            line: &placed.line,
+            left: pane.left + f32::from(placed.line.indent) * advance,
+            top: placed.top,
+            clip: placed
+                .clip
+                .map_or([pane.top, pane.bottom], |[top, bottom]| {
+                    [top.max(pane.top), bottom.min(pane.bottom)]
+                }),
+            size: pane.size,
+        })
+    })
+}
+
 impl Run<'_> {
+    fn is_shown(&self, layout: &Layout) -> bool {
+        self.line.has_text() && self.is_in_sight(layout.line_height_of(self.size), layout.height())
+    }
+
     fn is_in_sight(&self, line_height: f32, height: f32) -> bool {
         let top = self.clip[0].max(0.0);
         let bottom = self.clip[1].min(height);

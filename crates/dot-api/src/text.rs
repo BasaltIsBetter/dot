@@ -623,6 +623,28 @@ texts! {
     SelectionCopy = "selection-copy",
     /// Selection: the text was copied.
     SelectionCopied = "selection-copied",
+    /// Wheel: the sector that clears the conversation.
+    FanClear = "fan-clear",
+    /// Wheel: the sector that changes how much Claude thinks.
+    FanEffort = "fan-effort",
+    /// Wheel: the sector that changes the model.
+    FanModel = "fan-model",
+    /// Wheel, after a sector's name: the pointer must go further before the sector acts.
+    FanPullFurther = "fan-pull-further",
+    /// Wheel, after a sector's name: passing the circle opens the sector's choices.
+    FanPassTheCircle = "fan-pass-the-circle",
+    /// Wheel, while it stays open with nothing chosen: how to close it.
+    FanRightClickCloses = "fan-right-click-closes",
+    /// Wheel: why the conversation cannot be cleared: it is empty.
+    FanNothingToClear = "fan-nothing-to-clear",
+    /// Wheel: why the conversation cannot be cleared: Claude is answering.
+    FanWaitForReply = "fan-wait-for-reply",
+    /// Wheel, counted: the exchanges that clearing the conversation forgets.
+    FanExchanges = "fan-exchanges",
+    /// Wheel: clearing forgets the whole conversation.
+    FanAll = "fan-all",
+    /// Wheel, after a model or an effort: the one the session has now.
+    FanCurrent = "fan-current",
 }
 
 /// Translates [`Text`]s into the user's language.

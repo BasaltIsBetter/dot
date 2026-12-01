@@ -211,7 +211,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
     }
 
-    fn apply(&mut self, before: &Settings, now: Instant) {
+    pub(super) fn apply(&mut self, before: &Settings, now: Instant) {
         let settings = self.settings;
         if settings.tuning != before.tuning {
             self.sessions.tune(settings.tuning);

@@ -2,8 +2,9 @@ use glyphon::Resolution;
 use winit::dpi::PhysicalSize;
 
 use super::*;
+use crate::canvas::gpu::figure::FigureLayer;
 use crate::canvas::layout::{Layout, TextSize};
-use crate::canvas::mark::{Gauge, Paint, Rectangle, Reticle, Strip};
+use crate::canvas::mark::{Arc, Figure, Gauge, Outline, Paint, Pointer, Rectangle, Ring, Strip};
 use crate::canvas::scene::Run;
 use dot_transcript::{Ink, Line, Palette, Span};
 use winit::dpi::PhysicalPosition;
@@ -131,7 +132,7 @@ fn draw_line_in(
     text.prepare(
         &device,
         &queue,
-        &runs,
+        (&runs, &[]),
         (
             &Layout::reflowed(TEXT_FRAME, STANDARD_SCREEN),
             Palette::default(),
@@ -139,7 +140,7 @@ fn draw_line_in(
         resolution,
     )
     .unwrap();
-    queue.submit([encode_frame(&device, &target, Some(&shapes), Some(&text)).unwrap()]);
+    queue.submit([encode_frame(&device, &target, Some(&shapes), Some(&text), None).unwrap()]);
 
     read_pixels(&device, &queue, &frame)
 }
@@ -154,7 +155,7 @@ fn paints_the_whole_frame_opaque_black() {
     let frame = offscreen_frame(&device, NARROW_FRAME);
     let target = frame.create_view(&wgpu::TextureViewDescriptor::default());
 
-    queue.submit([encode_frame(&device, &target, None, None).unwrap()]);
+    queue.submit([encode_frame(&device, &target, None, None, None).unwrap()]);
 
     let pixels = read_pixels(&device, &queue, &frame);
     assert!(pixels.iter().all(|pixel| *pixel == OPAQUE_BLACK));
@@ -294,7 +295,7 @@ fn draws_the_strip_rules_and_gauge_in_their_inks() {
         [],
         ([layout.width(), layout.height()], Palette::default()),
     );
-    queue.submit([encode_frame(&device, &target, Some(&shapes), None).unwrap()]);
+    queue.submit([encode_frame(&device, &target, Some(&shapes), None, None).unwrap()]);
 
     let pixels = read_pixels(&device, &queue, &frame);
     for rectangle in &rectangles {
@@ -314,35 +315,169 @@ fn draws_the_strip_rules_and_gauge_in_their_inks() {
     );
 }
 
-#[test]
-fn draws_a_hollow_square_and_its_crossing_hairlines() {
+fn draw_figures(
+    (text, overlay): (Option<&Line>, Option<&Line>),
+    below: &[Figure],
+    above: &[Figure],
+) -> Vec<[u8; 4]> {
     let (device, queue) = headless_gpu();
     let frame = offscreen_frame(&device, STRIP_FRAME);
     let target = frame.create_view(&wgpu::TextureViewDescriptor::default());
-    let reticle = Reticle::at(PhysicalPosition::new(100.0, 30.0), 1.0);
-    let [width, height] = [256.0, 64.0];
-    let mut shapes = ShapeLayer::new(&device, FORMAT);
-
-    shapes.prepare(
-        &device,
-        &queue,
-        reticle.hairlines(width, height).chain(reticle.frame()),
-        [],
-        ([width, height], Palette::default()),
+    let run_of = |line| Run {
+        line,
+        left: 0.0,
+        top: 0.0,
+        clip: [0.0, 64.0],
+        size: TextSize::Regular,
+    };
+    let runs: Vec<Run<'_>> = text.into_iter().map(run_of).collect();
+    let overlay: Vec<Run<'_>> = overlay.into_iter().map(run_of).collect();
+    let mut layer = TextLayer::new(&device, &queue, FORMAT);
+    let resolution = Resolution {
+        width: STRIP_FRAME.width,
+        height: STRIP_FRAME.height,
+    };
+    let layout = Layout::reflowed(STRIP_FRAME, STANDARD_SCREEN);
+    layer
+        .prepare(
+            &device,
+            &queue,
+            (&runs, &overlay),
+            (&layout, Palette::default()),
+            resolution,
+        )
+        .unwrap();
+    let mut figures = FigureLayer::new(&device, FORMAT);
+    figures.prepare(
+        (&device, &queue),
+        below.iter().copied(),
+        above.iter().copied(),
+        ([256.0, 64.0], Palette::default()),
     );
-    queue.submit([encode_frame(&device, &target, Some(&shapes), None).unwrap()]);
+    let text = (!runs.is_empty() || !overlay.is_empty()).then_some(&layer);
+    queue.submit([encode_frame(&device, &target, None, text, Some(&figures)).unwrap()]);
+    read_pixels(&device, &queue, &frame)
+}
 
-    let pixels = read_pixels(&device, &queue, &frame);
+fn ring_pixels(pixels: &[[u8; 4]], centre: [f32; 2], radius: f32) -> Vec<u8> {
+    (0..64)
+        .map(|step| {
+            let angle = std::f32::consts::TAU * f32::from(u8::try_from(step).unwrap()) / 64.0;
+            let x = angle.cos().mul_add(radius, centre[0]);
+            let y = angle.sin().mul_add(radius, centre[1]);
+            pixel_at(pixels, x, y)[2]
+        })
+        .collect()
+}
+
+#[test]
+fn draws_the_pointer_as_a_hollow_ring() {
+    let pointer = Pointer::at(PhysicalPosition::new(100.0, 30.0), 1.0, false);
+
+    let pixels = draw_figures((None, None), &[], &[pointer.figure()]);
+
+    assert!(pixel_at(&pixels, 107.0, 30.0)[2] > 120);
+    assert!(pixel_at(&pixels, 100.0, 22.0)[2] > 120);
     assert_eq!(pixel_at(&pixels, 100.0, 30.0), OPAQUE_BLACK);
     assert_eq!(pixel_at(&pixels, 104.0, 30.0), OPAQUE_BLACK);
-    assert_eq!(pixel_at(&pixels, 100.0, 22.0), opaque(Ink::Full));
-    assert_eq!(pixel_at(&pixels, 108.0, 30.0), opaque(Ink::Full));
-    assert_eq!(pixel_at(&pixels, 92.0, 22.0), opaque(Ink::Full));
-    assert_eq!(pixel_at(&pixels, 108.0, 38.0), opaque(Ink::Full));
-    assert_eq!(pixel_at(&pixels, 107.0, 37.0), OPAQUE_BLACK);
-    assert_eq!(pixel_at(&pixels, 100.0, 5.0), opaque(Ink::Ground));
-    assert_eq!(pixel_at(&pixels, 200.0, 30.0), opaque(Ink::Ground));
-    assert_eq!(pixel_at(&pixels, 150.0, 5.0), OPAQUE_BLACK);
+    assert_eq!(pixel_at(&pixels, 112.0, 30.0), OPAQUE_BLACK);
+}
+
+#[test]
+fn draws_a_live_pointer_in_violet() {
+    let pointer = Pointer::at(PhysicalPosition::new(100.0, 30.0), 1.0, true);
+
+    let pixels = draw_figures((None, None), &[], &[pointer.figure()]);
+
+    let [blue, _, red, _] = pixel_at(&pixels, 107.0, 30.0);
+    assert!(blue > red && blue > 120, "blue {blue}, red {red}");
+}
+
+#[test]
+fn a_dashed_ring_leaves_gaps_where_a_whole_ring_has_none() {
+    let whole = Ring::whole([128.0, 32.0], 20.0, 1.0);
+    let dashed = Ring {
+        dash: Some(3.0),
+        ..whole
+    };
+    let figure = |ring| Figure::new(Outline::Ring(ring), Paint::ink(Ink::Full));
+
+    let whole = draw_figures((None, None), &[figure(whole)], &[]);
+    let dashed = draw_figures((None, None), &[figure(dashed)], &[]);
+
+    let lit = |pixels: &[[u8; 4]]| {
+        let around = ring_pixels(pixels, [128.0, 32.0], 20.0);
+        around.iter().filter(|&&red| red > 60).count()
+    };
+    assert_eq!(lit(&whole), 64);
+    assert!((16..48).contains(&lit(&dashed)), "{}", lit(&dashed));
+}
+
+#[test]
+fn an_arc_lights_only_around_its_middle() {
+    let arc = Ring {
+        arc: Some(Arc {
+            middle: 0.0,
+            half: 0.5,
+        }),
+        ..Ring::whole([128.0, 32.0], 20.0, 2.0)
+    };
+
+    let pixels = draw_figures(
+        (None, None),
+        &[Figure::new(Outline::Ring(arc), Paint::ink(Ink::Full))],
+        &[],
+    );
+
+    assert!(pixel_at(&pixels, 148.0, 32.0)[2] > 200);
+    assert_eq!(pixel_at(&pixels, 108.0, 32.0), OPAQUE_BLACK);
+    assert_eq!(pixel_at(&pixels, 128.0, 12.0), OPAQUE_BLACK);
+}
+
+#[test]
+fn draws_a_segment_and_a_disc_where_they_are() {
+    let segment = Outline::Segment {
+        from: [10.0, 10.0],
+        to: [60.0, 10.0],
+        width: 2.0,
+    };
+    let disc = Outline::Disc {
+        centre: [200.0, 30.0],
+        radius: 5.0,
+    };
+    let full = Paint::ink(Ink::Full);
+
+    let pixels = draw_figures(
+        (None, None),
+        &[Figure::new(segment, full), Figure::new(disc, full)],
+        &[],
+    );
+
+    assert!(pixel_at(&pixels, 30.0, 10.0)[2] > 200);
+    assert_eq!(pixel_at(&pixels, 30.0, 14.0), OPAQUE_BLACK);
+    assert_eq!(pixel_at(&pixels, 70.0, 10.0), OPAQUE_BLACK);
+    assert!(pixel_at(&pixels, 200.0, 30.0)[2] > 200);
+    assert_eq!(pixel_at(&pixels, 207.0, 30.0), OPAQUE_BLACK);
+}
+
+#[test]
+fn a_plate_hides_the_text_but_not_the_overlay_drawn_on_it() {
+    let line = Line::new(0, vec![Span::new("Dot", Ink::Full)]);
+    let plate = Figure::new(
+        Outline::Plate {
+            left: 0.0,
+            top: 0.0,
+            right: 128.0,
+            bottom: 64.0,
+        },
+        Paint::veil(255),
+    );
+
+    let hidden = draw_figures((Some(&line), None), &[plate], &[]);
+    let shown = draw_figures((None, Some(&line)), &[plate], &[]);
+
+    assert!(hidden.iter().all(|pixel| *pixel == OPAQUE_BLACK));
+    assert!(brightest_red(&shown) > 200);
 }
 
 #[test]

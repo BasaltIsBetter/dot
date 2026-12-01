@@ -209,6 +209,53 @@ fn a_fresh_start_shows_its_notice() {
 }
 
 #[test]
+fn a_cleared_conversation_shows_only_what_came_after() {
+    let start = Instant::now();
+    let mut conversation = Conversation::default();
+
+    conversation.replay(
+        vec![
+            asked(0, "Salut", Opening::Prompt),
+            heard(10, ReplyEvent::Text("Bonjour".to_owned())),
+            ended(20, None),
+            at(30, Happened::Cleared),
+            asked(40, "Encore", Opening::Prompt),
+            ended(50, None),
+        ],
+        start,
+        &IdTranslator,
+    );
+
+    let texts = flow_texts(&scene_at(&mut conversation, after(start, SETTLED)));
+    assert!(
+        !shows(&texts, "Salut") && !shows(&texts, "Bonjour"),
+        "{texts:?}"
+    );
+    assert!(shows(&texts, "Encore"), "{texts:?}");
+    assert_eq!(conversation.exchanges(), 1);
+}
+
+#[test]
+fn clearing_keeps_the_draft_and_forgets_every_exchange() {
+    let start = Instant::now();
+    let mut conversation = Conversation::default();
+    conversation.replay(
+        vec![asked(0, "Salut", Opening::Prompt), ended(20, None)],
+        start,
+        &IdTranslator,
+    );
+    scene_at(&mut conversation, after(start, SETTLED));
+    type_text(&mut conversation, "brouillon", after(start, SETTLED));
+
+    conversation.clear(after(start, SETTLED));
+
+    let texts = flow_texts(&scene_at(&mut conversation, after(start, 2 * SETTLED)));
+    assert!(!conversation.has_exchanges());
+    assert!(!shows(&texts, "Salut"), "{texts:?}");
+    assert!(shows(&texts, "brouillon"), "{texts:?}");
+}
+
+#[test]
 fn names_the_images_sent_without_keeping_them() {
     let texts = texts_of(vec![
         at(

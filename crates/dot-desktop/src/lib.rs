@@ -15,6 +15,7 @@ mod conversation;
 mod editor;
 mod error;
 mod event;
+mod fan;
 mod keeping;
 mod reply;
 mod sessions;

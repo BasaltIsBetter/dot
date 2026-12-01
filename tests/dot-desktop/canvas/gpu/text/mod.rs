@@ -124,7 +124,7 @@ fn drawn_by_spans(
     runs: &[Run<'_>],
     layout: &Layout,
 ) -> Vec<(Drawn, Pixel)> {
-    typesetter.keep_shaped(runs, layout);
+    typesetter.keep_shaped(&[runs], layout);
     let (_, areas) = typesetter.areas(runs, Palette::default(), RIGHT);
     areas
         .flat_map(|area| drawn(area.buffer, area.left, area.top))
@@ -266,7 +266,7 @@ fn shapes_a_line_of_each_size_at_that_size() {
     let scene = scene_of(&[Line::new(0, vec![Span::new("Dot", Ink::Full)])], layout);
     let runs = scene.runs();
 
-    typesetter.keep_shaped(&runs, &layout);
+    typesetter.keep_shaped(&[&runs], &layout);
     let (_, areas) = typesetter.areas(&runs, Palette::default(), RIGHT);
     let metrics: Vec<Metrics> = areas.map(|area| area.buffer.metrics()).collect();
 
@@ -306,7 +306,7 @@ fn prepares_every_span_it_shows_for_the_gpu() {
     text.prepare(
         &device,
         &queue,
-        &runs,
+        (&runs, &[]),
         (&layout, Palette::default()),
         RESOLUTION,
     )

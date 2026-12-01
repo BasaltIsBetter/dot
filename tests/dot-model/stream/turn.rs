@@ -95,6 +95,36 @@ fn knows_when_the_message_is_finished_and_what_it_used() {
 }
 
 #[test]
+fn knows_while_a_block_is_being_written() {
+    let mut turn = Turn::listening(None);
+    let mut writing = Vec::new();
+
+    for event in whole_reply() {
+        play(&mut turn, &[event]);
+        writing.push(turn.is_writing());
+    }
+
+    assert_eq!(
+        writing,
+        [
+            false, true, true, true, false, true, true, true, false, false, false
+        ]
+    );
+}
+
+#[test]
+fn a_block_left_open_by_a_finished_message_is_no_longer_written() {
+    let mut turn = Turn::listening(None);
+    play(&mut turn, &[START, TEXT_START, HELLO]);
+
+    let before_the_end = turn.is_writing();
+    play(&mut turn, &[STOP]);
+
+    assert!(before_the_end);
+    assert!(!turn.is_writing());
+}
+
+#[test]
 fn knows_a_declined_reply() {
     let mut turn = Turn::replayable(None);
 

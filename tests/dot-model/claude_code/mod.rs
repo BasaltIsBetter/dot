@@ -6,7 +6,10 @@ use std::time::Instant;
 use dot_api::{Cancellation, Cost, Decision, Detail, ToolEnd, ToolKind, ToolUse};
 
 use super::*;
-use crate::claude_code::listen::tests::arrivals;
+use crate::claude_code::listen::tests::{
+    BACKGROUND_REPORTED, BACKGROUND_STARTED, FIRST_RESULT, LAST_RESULT, LAUNCHED, REQUESTING,
+    arrivals,
+};
 use crate::tool::tests::{Answering, FakeToolbox, Untouched};
 
 const SESSION: &str = "3898f4c9-b1b3-480e-b180-b139f7eb2054";
@@ -323,6 +326,38 @@ fn ends_at_the_result_without_waiting_for_a_lingering_child() {
 
     assert!(result.is_ok());
     assert!(started.elapsed() < Duration::from_secs(3));
+}
+
+#[test]
+fn waits_for_an_agent_in_the_background_and_the_turn_that_reads_its_report() {
+    let first_turn = [INIT, BACKGROUND_STARTED, LAUNCHED, FIRST_RESULT].join("\n");
+    let reading_turn = [
+        BACKGROUND_REPORTED,
+        INIT,
+        REQUESTING,
+        START,
+        TEXT,
+        OK,
+        ASSISTANT,
+        END,
+        LAST_RESULT,
+    ]
+    .join("\n");
+    let script = format!(
+        "#!/bin/sh\nIFS= read -r prompt\ncat <<'EOF'\n{first_turn}\n{reading_turn}\nEOF\ncat > /dev/null\n"
+    );
+    let claude = FakeClaude::running("background", &script);
+
+    let (result, heard) = reply_to(&mut claude.chat(), "Salut");
+
+    let reply = result.unwrap();
+    let agent_ended = ReplyEvent::ToolEnded {
+        id: "toolu_01Wa".to_owned(),
+        end: ToolEnd::Done(Detail::Nothing),
+    };
+    assert_eq!(heard.last(), Some(&ReplyEvent::Text("ok".into())));
+    assert!(heard.contains(&agent_ended), "{heard:?}");
+    assert_eq!(reply.cost, Cost::from_micro_dollars(26_730));
 }
 
 #[test]

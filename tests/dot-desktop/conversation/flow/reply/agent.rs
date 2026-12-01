@@ -147,6 +147,47 @@ fn sums_a_finished_agent_up_in_the_reply() {
 }
 
 #[test]
+fn an_agent_in_the_background_is_timed_to_its_end_and_summed_up_below_what_came_meanwhile() {
+    let now = Instant::now();
+    let mut conversation = working(now);
+    conversation.hear(
+        ReplyEvent::Text("Launched.".to_owned()),
+        after(now, 100),
+        &IdTranslator,
+    );
+
+    let while_it_works = conversation.agents.working().count();
+    conversation.hear(
+        agent_event(AgentEvent::Reported {
+            text: "Two files.".to_owned(),
+            tokens: 0,
+        }),
+        after(now, 12_300),
+        &IdTranslator,
+    );
+    conversation.hear(
+        ReplyEvent::ToolEnded {
+            id: "toolu_1".to_owned(),
+            end: ToolEnd::Done(Detail::Nothing),
+        },
+        after(now, 12_300),
+        &IdTranslator,
+    );
+
+    let texts = flow_texts(&scene_at(&mut conversation, after(now, 13_000)));
+    let at = |wanted: &str| {
+        texts
+            .iter()
+            .position(|text| text.trim_end_matches('_') == wanted)
+    };
+    let launched = at("Launched.");
+    let summed = at("⧉ Explore · 12decimal-separator3 unit-seconds");
+    assert_eq!(while_it_works, 1);
+    assert!(launched.is_some() && summed > launched, "{texts:?}");
+    assert_eq!(conversation.agents.working().count(), 0);
+}
+
+#[test]
 fn names_an_agent_by_its_task_until_it_says_its_kind() {
     let now = Instant::now();
     let mut conversation = sent("hello", now);

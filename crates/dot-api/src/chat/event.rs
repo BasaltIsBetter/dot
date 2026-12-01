@@ -44,6 +44,11 @@ pub enum ReplyEvent {
         change: Box<FileChange>,
     },
     /// A tool call ended.
+    ///
+    /// The call that hands a task to an agent, a [`ToolKind::Delegate`] tool, ends when the agent
+    /// ends, even when Claude went on meanwhile with the agent working in the background.
+    ///
+    /// [`ToolKind::Delegate`]: crate::ToolKind::Delegate
     ToolEnded {
         /// Identifier of the call, as when it started.
         id: String,
@@ -104,7 +109,9 @@ pub enum AgentEvent {
     Reported {
         /// The report Claude reads.
         text: String,
-        /// Tokens the agent wrote over its whole task.
+        /// Tokens the agent wrote over its whole task, or 0 when Claude Code does not tell them,
+        /// for an agent that worked in the background: what its messages wrote was told by
+        /// [`AgentEvent::Wrote`] along the way.
         tokens: u64,
     },
 }

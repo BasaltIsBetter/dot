@@ -32,6 +32,7 @@ pub(crate) enum Line {
         session_id: Option<String>,
         compaction: Option<Compaction>,
     },
+    Requesting,
     Stream(Event),
     RateLimits(Limits),
     ToolResults {

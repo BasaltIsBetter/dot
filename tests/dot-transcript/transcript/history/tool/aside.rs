@@ -184,6 +184,91 @@ fn a_command_never_takes_the_line_of_an_agent_nor_an_agent_that_of_a_command() {
     );
 }
 
+fn owned(rows: Vec<Option<&str>>) -> Vec<Option<String>> {
+    rows.into_iter().map(|row| row.map(str::to_owned)).collect()
+}
+
+#[test]
+fn an_agent_that_ends_after_more_was_written_sums_itself_up_at_the_end() {
+    let start = Instant::now();
+    let mut transcript = replying("look around", start);
+    transcript.hear(Kind::Answer, "One agent looks.", start);
+    transcript.start_tool("t1".into(), agents("explore"), start);
+    transcript.hear(Kind::Answer, "Launched.", after(start, 10));
+    let shown = owned(rows_of(&transcript));
+
+    transcript.end_tool("t1", Some(whole("⧉ explore · 12 s")), after(start, 12_000));
+
+    let rows = owned(rows_of(&transcript));
+    assert_eq!(rows[..shown.len()], shown[..]);
+    assert_eq!(rows.last(), Some(&Some("⧉ explore · 12 s".to_owned())));
+    let lines = rows
+        .iter()
+        .filter(|row| row.as_deref() == Some("⧉ explore · 12 s"))
+        .count();
+    assert_eq!(lines, 1);
+}
+
+#[test]
+fn what_claude_writes_next_follows_the_line_of_an_agent_that_ended_late() {
+    let start = Instant::now();
+    let mut transcript = replying("look around", start);
+    transcript.start_tool("t1".into(), agents("explore"), start);
+    transcript.hear(Kind::Answer, "Launched.", after(start, 10));
+    transcript.end_tool("t1", Some(whole("⧉ explore · 12 s")), after(start, 12_000));
+
+    transcript.hear(Kind::Answer, "It found two files.", after(start, 12_100));
+
+    assert_eq!(
+        last_rows(&transcript, 3),
+        [
+            Some("⧉ explore · 12 s"),
+            Some("<gap>"),
+            Some("It found two files.")
+        ]
+    );
+}
+
+#[test]
+fn agents_that_end_in_another_order_than_they_started_keep_the_order_they_ended_in() {
+    let start = Instant::now();
+    let mut transcript = replying("look around", start);
+    transcript.hear(Kind::Answer, "Two agents.", start);
+    transcript.start_tool("t1".into(), agents("explore"), start);
+    transcript.start_tool("t2".into(), agents("test"), start);
+    transcript.end_tool("t2", Some(whole("⧉ test · 3 s")), after(start, 3_000));
+    let shown = owned(rows_of(&transcript));
+
+    transcript.end_tool("t1", Some(whole("⧉ explore · 9 s")), after(start, 9_000));
+
+    let rows = owned(rows_of(&transcript));
+    assert_eq!(rows[..shown.len()], shown[..]);
+    assert_eq!(
+        last_rows(&transcript, 2),
+        [Some("⧉ test · 3 s"), Some("⧉ explore · 9 s")]
+    );
+}
+
+#[test]
+fn agents_that_end_in_the_order_they_started_sum_themselves_up_where_they_started() {
+    let start = Instant::now();
+    let mut transcript = replying("look around", start);
+    transcript.hear(Kind::Answer, "Two agents.", start);
+    transcript.start_tool("t1".into(), agents("explore"), start);
+    transcript.start_tool("t2".into(), agents("test"), start);
+
+    transcript.end_tool("t1", Some(whole("⧉ explore · 3 s")), after(start, 3_000));
+    transcript.end_tool("t2", Some(whole("⧉ test · 9 s")), after(start, 9_000));
+
+    let summed: Vec<&str> = transcript
+        .entries
+        .iter()
+        .filter(|entry| entry.kind == Kind::Tool)
+        .map(|entry| entry.text.as_str())
+        .collect();
+    assert_eq!(summed, ["⧉ explore · 3 s", "⧉ test · 9 s"]);
+}
+
 #[test]
 fn a_command_that_ends_before_one_started_earlier_shares_its_row() {
     let start = Instant::now();

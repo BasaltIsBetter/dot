@@ -2,6 +2,8 @@
 //!
 //! Compiled with the `bench` feature, never in the app.
 
+mod listen;
+
 use std::io::{BufReader, Cursor};
 use std::sync::mpsc;
 use std::thread;
@@ -16,6 +18,8 @@ use dot_api::{
 use crate::claude_code::{Incoming, QUEUED, parse, read_lines};
 use crate::messages::{self, BenchTurn as Turn};
 use crate::neighbours::Sightings;
+
+pub use self::listen::{claude_code_reply, listen_to_claude_code};
 
 struct Quiet;
 

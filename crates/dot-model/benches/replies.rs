@@ -5,8 +5,9 @@ use std::hint::black_box;
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use dot_api::{Detail, ReplyEvent, ToolEnd, ToolKind, ToolUse};
 use dot_model::bench::{
-    claude_code_output, existing_file, hand_over, kept_conversation, prepare_request,
-    read_claude_code, read_claude_code_directly, read_reply, reply_stream, take_up,
+    claude_code_output, claude_code_reply, existing_file, hand_over, kept_conversation,
+    listen_to_claude_code, prepare_request, read_claude_code, read_claude_code_directly,
+    read_reply, reply_stream, take_up,
 };
 
 const LONG_REPLY: usize = 100 * 1_024;
@@ -28,6 +29,10 @@ fn reading_claude_code(criterion: &mut Criterion) {
     });
     criterion.bench_function("stream/claude_code_100k_directly", |bench| {
         bench.iter(|| black_box(read_claude_code_directly(black_box(output))));
+    });
+    let reply: &'static [u8] = Box::leak(claude_code_reply(LONG_REPLY).into_boxed_slice());
+    criterion.bench_function("stream/claude_code_100k_listened", |bench| {
+        bench.iter(|| black_box(listen_to_claude_code(black_box(reply))));
     });
 }
 

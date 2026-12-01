@@ -43,4 +43,6 @@ the section is missing or empty.
   OpenSSL 3 (`libssl.so.3`) and no longer waits forever for a locked keyring.
 - macOS asks with a reason, in your language, before Claude's commands control another app or open
   your Desktop, Documents or Downloads folders.
-
+- Agents that Claude starts in the background finish their work: Dot no longer stops them when
+  Claude's turn ends, shows them working with the time they really take, and shows what Claude says
+  of their reports in the same reply.

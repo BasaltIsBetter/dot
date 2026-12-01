@@ -1,6 +1,6 @@
 use std::sync::mpsc;
 
-use dot_api::{AgentEvent, Cancellation, Decision, Detail, ToolEnd};
+use dot_api::{AgentEvent, Cancellation, Decision, Detail, Reply, ToolEnd};
 
 use super::*;
 use crate::claude_code::listen::channel::{Kept, read_lines};
@@ -31,6 +31,14 @@ pub(crate) fn arrivals(bytes: &[u8]) -> Receiver<Incoming> {
 }
 
 fn heard(lines: &[&str], decision: Decision) -> (Vec<ReplyEvent>, Vec<dot_api::Permission>) {
+    let (events, asked, _) = heard_and_spent(lines, decision);
+    (events, asked)
+}
+
+fn heard_and_spent(
+    lines: &[&str],
+    decision: Decision,
+) -> (Vec<ReplyEvent>, Vec<dot_api::Permission>, Reply) {
     let permissions = Answering::with(decision);
     let mut session = None;
     let mut reader = std::process::Command::new("/bin/cat")
@@ -47,7 +55,7 @@ fn heard(lines: &[&str], decision: Decision) -> (Vec<ReplyEvent>, Vec<dot_api::P
         compactor: &Untouched,
         neighbours: None,
     };
-    Listener {
+    let spent = Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
         stdin: &mut stdin,
@@ -55,10 +63,11 @@ fn heard(lines: &[&str], decision: Decision) -> (Vec<ReplyEvent>, Vec<dot_api::P
         on_event: &mut |event| heard.push(event),
     }
     .listen(&arrivals(lines.join("\n").as_bytes()))
-    .unwrap();
+    .unwrap()
+    .spent();
     drop(stdin);
     reader.wait().unwrap();
-    (heard, permissions.asked())
+    (heard, permissions.asked(), spent)
 }
 
 #[test]
@@ -272,6 +281,220 @@ fn follows_an_agent_from_its_start_to_its_report() {
             }),
             ReplyEvent::ToolEnded {
                 id: "toolu_01Ue".to_owned(),
+                end: ToolEnd::Done(Detail::Nothing),
+            },
+        ]
+    );
+}
+
+pub(crate) const BACKGROUND_STARTED: &str = r#"{"type":"system","subtype":"task_started","task_id":"abe3","tool_use_id":"toolu_01Wa","description":"agent A","subagent_type":"general-purpose","is_backgrounded":true,"spawn_depth":1,"task_type":"local_agent"}"#;
+pub(crate) const LAUNCHED: &str = r#"{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01Wa","type":"tool_result","content":[{"type":"text","text":"Async agent launched successfully."}]}]},"parent_tool_use_id":null,"tool_use_result":{"isAsync":true,"status":"async_launched","agentId":"abe3","description":"agent A"}}"#;
+pub(crate) const BACKGROUND_REPORTED: &str = r#"{"type":"system","subtype":"task_notification","task_id":"abe3","tool_use_id":"toolu_01Wa","status":"completed","output_file":"/tmp/abe3.output","summary":"A-done","summary_is_report":true,"usage":{"total_tokens":44214,"tool_uses":1,"duration_ms":10331}}"#;
+pub(crate) const REQUESTING: &str = r#"{"type":"system","subtype":"status","status":"requesting"}"#;
+pub(crate) const FIRST_RESULT: &str =
+    r#"{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.019535}"#;
+pub(crate) const LAST_RESULT: &str =
+    r#"{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.026730}"#;
+const OVERLOADED: &str = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"api_error_status":529,"total_cost_usd":0.019535}"#;
+const MESSAGE_START: &str = r#"{"type":"stream_event","event":{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{}}}}"#;
+const TEXT_START: &str = r#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}}"#;
+const TEXT_STOP: &str =
+    r#"{"type":"stream_event","event":{"type":"content_block_stop","index":0}}"#;
+const LS_STARTED_AS_A_TASK: &str = r#"{"type":"system","subtype":"task_started","task_id":"bk4w","tool_use_id":"toolu_1","description":"List files","is_backgrounded":false,"task_type":"local_bash"}"#;
+const LS_ENDED_AS_A_TASK: &str = r#"{"type":"system","subtype":"task_notification","task_id":"bk4w","tool_use_id":"toolu_1","status":"completed","output_file":"","summary":"List files"}"#;
+const LS_ENDED: &str = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1"}]},"tool_use_result":{"stdout":"a.txt"}}"#;
+
+fn text_piece(text: &str) -> String {
+    format!(
+        r#"{{"type":"stream_event","event":{{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":"{text}"}}}}}}"#
+    )
+}
+
+fn agent_a(event: AgentEvent) -> ReplyEvent {
+    ReplyEvent::Agent {
+        id: "toolu_01Wa".to_owned(),
+        event,
+    }
+}
+
+fn agent_a_ended() -> [ReplyEvent; 2] {
+    [
+        agent_a(AgentEvent::Reported {
+            text: "A-done".to_owned(),
+            tokens: 0,
+        }),
+        ReplyEvent::ToolEnded {
+            id: "toolu_01Wa".to_owned(),
+            end: ToolEnd::Done(Detail::Nothing),
+        },
+    ]
+}
+
+fn agent_a_started() -> ReplyEvent {
+    agent_a(AgentEvent::Started {
+        kind: "general-purpose".to_owned(),
+    })
+}
+
+fn cost_of(result: &str) -> dot_api::Cost {
+    let Ok(Line::Result(outcome)) = parse(result.as_bytes()) else {
+        panic!("not a result: {result}");
+    };
+    outcome.cost()
+}
+
+#[test]
+fn listens_past_the_end_of_a_turn_while_an_agent_works_in_the_background() {
+    let piece = text_piece("Read.");
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        FIRST_RESULT,
+        BACKGROUND_REPORTED,
+        REQUESTING,
+        MESSAGE_START,
+        TEXT_START,
+        &piece,
+        TEXT_STOP,
+        LAST_RESULT,
+        ASKED,
+        DONE,
+    ];
+
+    let (events, asked, spent) = heard_and_spent(&lines, Decision::Allow);
+
+    let [reported, ended] = agent_a_ended();
+    assert_eq!(
+        events,
+        [
+            agent_a_started(),
+            reported,
+            ended,
+            ReplyEvent::Text("Read.".to_owned()),
+        ]
+    );
+    assert_eq!(asked, []);
+    assert_eq!(spent.cost, cost_of(LAST_RESULT));
+}
+
+#[test]
+fn stops_at_a_failed_turn_even_while_an_agent_works() {
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        OVERLOADED,
+        BACKGROUND_REPORTED,
+        ASKED,
+    ];
+
+    let (events, asked) = heard(&lines, Decision::Allow);
+
+    assert_eq!(events, [agent_a_started()]);
+    assert_eq!(asked, []);
+}
+
+#[test]
+fn stops_at_a_turn_that_read_the_last_report() {
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        BACKGROUND_REPORTED,
+        REQUESTING,
+        FIRST_RESULT,
+        ASKED,
+        LAST_RESULT,
+    ];
+
+    let (_, asked, spent) = heard_and_spent(&lines, Decision::Allow);
+
+    assert_eq!(asked, []);
+    assert_eq!(spent.cost, cost_of(FIRST_RESULT));
+}
+
+#[test]
+fn listens_for_the_turn_that_reads_a_report_come_after_the_last_request() {
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        REQUESTING,
+        BACKGROUND_REPORTED,
+        FIRST_RESULT,
+        REQUESTING,
+        LAST_RESULT,
+        ASKED,
+    ];
+
+    let (_, asked, spent) = heard_and_spent(&lines, Decision::Allow);
+
+    assert_eq!(asked, []);
+    assert_eq!(spent.cost, cost_of(LAST_RESULT));
+}
+
+#[test]
+fn ends_an_agent_only_once_claude_finished_the_block_it_was_writing() {
+    let (before, after) = (text_piece("Hel"), text_piece("lo"));
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        MESSAGE_START,
+        TEXT_START,
+        &before,
+        BACKGROUND_REPORTED,
+        &after,
+        TEXT_STOP,
+        LAST_RESULT,
+    ];
+
+    let (events, _) = heard(&lines, Decision::Allow);
+
+    let [reported, ended] = agent_a_ended();
+    assert_eq!(
+        events,
+        [
+            agent_a_started(),
+            ReplyEvent::Text("Hel".to_owned()),
+            ReplyEvent::Text("lo".to_owned()),
+            reported,
+            ended,
+        ]
+    );
+}
+
+#[test]
+fn hands_over_the_end_of_an_agent_even_when_the_stream_stops_mid_block() {
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        MESSAGE_START,
+        TEXT_START,
+        BACKGROUND_REPORTED,
+    ];
+
+    let (events, _) = heard(&lines, Decision::Allow);
+
+    let [reported, ended] = agent_a_ended();
+    assert_eq!(events, [agent_a_started(), reported, ended]);
+}
+
+#[test]
+fn a_command_claude_code_follows_as_a_task_ends_once_and_as_no_agent() {
+    let mut lines = RUN_LS.to_vec();
+    lines.extend([LS_STARTED_AS_A_TASK, LS_ENDED_AS_A_TASK, LS_ENDED]);
+
+    let (events, _) = heard(&lines, Decision::Allow);
+
+    assert_eq!(
+        events,
+        [
+            ReplyEvent::ToolStarted {
+                id: "toolu_1".to_owned(),
+                tool: dot_api::ToolUse {
+                    kind: dot_api::ToolKind::Run,
+                    subject: "ls".to_owned(),
+                },
+            },
+            ReplyEvent::ToolEnded {
+                id: "toolu_1".to_owned(),
                 end: ToolEnd::Done(Detail::Nothing),
             },
         ]

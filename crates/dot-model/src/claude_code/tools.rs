@@ -7,6 +7,7 @@ use crate::change::of_claude_code;
 use crate::claude_code::output::tokens_handed_back;
 
 const TOOL_RESULT: &str = "tool_result";
+const IS_ASYNC: &str = "isAsync";
 const ADDED: char = '+';
 const REMOVED: char = '-';
 
@@ -16,6 +17,7 @@ pub(crate) struct ToolResult {
     pub(crate) is_error: bool,
     pub(crate) detail: Detail,
     pub(crate) agent_tokens: Option<u64>,
+    pub(crate) in_background: bool,
     pub(crate) change: Option<FileChange>,
 }
 
@@ -50,6 +52,7 @@ pub(crate) fn tool_results(line: UserLine) -> (Option<String>, Vec<ToolResult>) 
     };
     let detail = detail_of(&line.tool_use_result);
     let agent_tokens = tokens_handed_back(&line.tool_use_result);
+    let in_background = line.tool_use_result.get(IS_ASYNC) == Some(&Value::Bool(true));
     let blocks: Vec<ResultBlock> = blocks
         .into_iter()
         .filter_map(|block| ResultBlock::deserialize(block).ok())
@@ -66,6 +69,7 @@ pub(crate) fn tool_results(line: UserLine) -> (Option<String>, Vec<ToolResult>) 
             is_error: block.is_error,
             detail,
             agent_tokens,
+            in_background,
             change: change.take(),
         })
         .collect();

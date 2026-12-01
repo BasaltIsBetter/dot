@@ -6,7 +6,7 @@ mod listing;
 mod memory;
 
 #[cfg(feature = "bench")]
-pub(crate) use self::listen::{Incoming, QUEUED, read_lines};
+pub(crate) use self::listen::{Incoming, Listener as BenchListener, QUEUED, read_lines};
 #[cfg(feature = "bench")]
 pub(crate) use self::output::parse;
 mod output;

@@ -22,6 +22,7 @@ fn reads_each_tool_result_of_a_line() {
                 is_error: false,
                 detail: Detail::Nothing,
                 agent_tokens: None,
+                in_background: false,
                 change: None,
             },
             ToolResult {
@@ -29,6 +30,7 @@ fn reads_each_tool_result_of_a_line() {
                 is_error: true,
                 detail: Detail::Nothing,
                 agent_tokens: None,
+                in_background: false,
                 change: None,
             },
         ]
@@ -63,6 +65,23 @@ fn reads_what_an_agent_wrote_from_its_hand_back() {
 
     assert_eq!(results(handed_back)[0].agent_tokens, Some(243));
     assert_eq!(results(ordinary)[0].agent_tokens, None);
+}
+
+#[test]
+fn tells_an_agent_launched_in_the_background_from_one_that_finished() {
+    let launched = json!({"message": {"content": [
+        {"type": "tool_result", "tool_use_id": "toolu_1", "content": []}]},
+        "parent_tool_use_id": null,
+        "tool_use_result": {"isAsync": true, "status": "async_launched", "agentId": "a930"}});
+    let finished = json!({"message": {"content": [
+        {"type": "tool_result", "tool_use_id": "toolu_2", "content": []}]},
+        "tool_use_result": {"isAsync": false, "status": "completed", "agentType": "Explore"}});
+    let ordinary = json!({"message": {"content": [
+        {"type": "tool_result", "tool_use_id": "toolu_3"}]}, "tool_use_result": "isAsync"});
+
+    assert!(results(launched)[0].in_background);
+    assert!(!results(finished)[0].in_background);
+    assert!(!results(ordinary)[0].in_background);
 }
 
 #[test]

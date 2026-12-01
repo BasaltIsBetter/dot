@@ -1,41 +1,33 @@
 mod agents;
 mod answer;
 mod channel;
+mod heard;
 mod live;
 
 use std::io;
-use std::path::Path;
 use std::process::ChildStdin;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Instant;
 
-use dot_api::{Limits, Reply, ReplyEvent, Toolbox};
+use dot_api::{ReplyEvent, Toolbox};
 
 use crate::claude_code::control::ControlRequest;
 use crate::claude_code::launch::SessionId;
-use crate::claude_code::output::{Compaction, Line, Outcome, parse};
+use crate::claude_code::output::{Compaction, Line, parse};
 use crate::context::{Ledger, Request};
 use crate::messages::Hands;
-use crate::pricing;
-use crate::stream::{Event, Turn};
+use crate::stream::Event;
 
 use self::agents::{Agents, end_tools};
 use self::answer::answer;
 pub(crate) use self::channel::{Asking, Early, Incoming, Kept, Listened, QUEUED, read_lines};
+pub(crate) use self::heard::Heard;
 use self::live::{LiveCommands, SHOW_EVERY};
 
 pub(crate) use self::live::live_outputs;
 
 pub(crate) const LONGEST_LINE: usize = 16 * 1_024 * 1_024;
 const NO_LONGER_ANSWERED: &str = "Claude Code no longer reads what Dot answers";
-
-pub(crate) struct Heard<'a> {
-    pub(crate) turn: Turn<'a>,
-    pub(crate) base_tokens: Option<u64>,
-    pub(crate) limits: Limits,
-    pub(crate) outcome: Option<Outcome>,
-    pub(crate) understood_a_line: bool,
-}
 
 pub(crate) struct Listener<'l, 'h, T> {
     pub(crate) session: &'l mut Option<SessionId>,
@@ -45,35 +37,8 @@ pub(crate) struct Listener<'l, 'h, T> {
     pub(crate) on_event: &'l mut dyn FnMut(ReplyEvent),
 }
 
-impl<'a> Heard<'a> {
-    pub(crate) fn nothing(folder: Option<&'a Path>) -> Self {
-        Self {
-            turn: Turn::listening(folder),
-            base_tokens: None,
-            limits: Limits::default(),
-            outcome: None,
-            understood_a_line: false,
-        }
-    }
-
-    pub(crate) fn spent(&self) -> Reply {
-        let usage = self.turn.usage();
-        let cost = self
-            .outcome
-            .as_ref()
-            .map_or_else(|| pricing::cost(self.turn.model(), usage), Outcome::cost);
-        Reply {
-            context_tokens: usage.context_tokens(),
-            base_tokens: self.base_tokens,
-            output_tokens: self.turn.output_tokens(),
-            cost,
-            limits: self.limits,
-        }
-    }
-}
-
 impl<'h, T: Toolbox> Listener<'_, 'h, T> {
-    fn listen_after(
+    pub(crate) fn listen_after(
         &mut self,
         kept: Vec<Incoming>,
         incoming: &Receiver<Incoming>,
@@ -87,8 +52,15 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         let mut kept = kept.into_iter();
 
         loop {
-            for event in commands.due(Instant::now()) {
+            let now = Instant::now();
+            for event in commands.due(now) {
                 (self.on_event)(event);
+            }
+            if !heard.turn.is_writing() {
+                agents.hand_over_held(&mut *self.on_event);
+            }
+            if !agents.waiting.keeps_listening(now) {
+                break;
             }
             let arrived = match kept
                 .next()
@@ -137,20 +109,12 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                         emit(ReplyEvent::Compacted { before, after });
                     }
                 }
+                Ok(Line::Requesting) => agents.waiting.requested(),
                 Ok(Line::Stream(event)) => {
                     let opens_a_request = matches!(event, Event::MessageStart { .. });
                     heard.turn.apply(event, &mut emit);
-                    if !opens_a_request {
-                        continue;
-                    }
-                    let usage = heard.turn.usage();
-                    self.ledger.request(Request {
-                        read: usage.prompt_tokens(),
-                        written: usage.cache_written(),
-                        written_for_an_hour: usage.cache_written_for_an_hour(),
-                    });
-                    if starts_a_conversation && heard.base_tokens.is_none() {
-                        heard.base_tokens = read_tokens(usage.prompt_tokens());
+                    if opens_a_request {
+                        self.count_request(&mut heard, starts_a_conversation);
                     }
                 }
                 Ok(Line::RateLimits(limits)) => heard.limits = limits,
@@ -159,18 +123,35 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                     results,
                 }) => {
                     let ended = (of_agent, refused.as_slice(), folder);
-                    end_tools(results, ended, &mut agents, &mut emit);
+                    end_tools(results, ended, &mut agents, Instant::now(), &mut emit);
                 }
-                Ok(Line::Agent(line)) => agents.hear(line, folder, &mut emit),
+                Ok(Line::Agent(line)) => agents.hear(line, folder, Instant::now(), &mut emit),
                 Ok(Line::Control(request)) => self.answer(&request, &mut refused)?,
                 Ok(Line::Result(outcome)) => {
+                    let failed = outcome.failure().is_some();
                     heard.outcome = Some(outcome);
-                    break;
+                    if failed {
+                        break;
+                    }
+                    agents.waiting.idle(Instant::now());
                 }
                 Ok(Line::Other) | Err(_) => {}
             }
         }
+        agents.hand_over_held(&mut *self.on_event);
         Ok(heard)
+    }
+
+    fn count_request(&mut self, heard: &mut Heard<'_>, starts_a_conversation: bool) {
+        let usage = heard.turn.usage();
+        self.ledger.request(Request {
+            read: usage.prompt_tokens(),
+            written: usage.cache_written(),
+            written_for_an_hour: usage.cache_written_for_an_hour(),
+        });
+        if starts_a_conversation && heard.base_tokens.is_none() {
+            heard.base_tokens = read_tokens(usage.prompt_tokens());
+        }
     }
 
     fn answer(&mut self, request: &ControlRequest, refused: &mut Vec<String>) -> io::Result<()> {

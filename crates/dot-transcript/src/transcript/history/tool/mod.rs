@@ -27,6 +27,10 @@ impl Transcript {
     /// Ends the running tool `id` with the [`Aside`] that sums it up in the reply, if it has
     /// one; an unknown or ended tool changes nothing.
     ///
+    /// The aside sits where the tool started, unless rows were shown below that place in the
+    /// meantime, as when Claude goes on writing while an agent works in the background: it then
+    /// goes at the end of the reply, so that nothing already shown moves down.
+    ///
     /// A command's aside takes the place of the aside of another command right before or after
     /// it in the reply, with nothing shown between them: commands run one after the other keep
     /// a single row, the last one to end on it, its words that changed rising over 300 ms.

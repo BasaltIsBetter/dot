@@ -88,6 +88,10 @@ impl<'a> Turn<'a> {
         self.finished
     }
 
+    pub(crate) fn is_writing(&self) -> bool {
+        !self.finished && self.blocks.last().is_some_and(|block| !block.complete)
+    }
+
     pub(crate) fn is_declined(&self) -> bool {
         self.stop_reason.as_deref() == Some(REFUSAL)
     }

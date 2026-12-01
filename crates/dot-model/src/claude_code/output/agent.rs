@@ -1,10 +1,20 @@
+use dot_api::ToolEnd;
 use serde::Deserialize;
 use serde_json::Value;
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum AgentLine {
-    Started { tool: String, kind: String },
-    Reported { tool: String, text: String },
+    Started {
+        tool: String,
+        task: String,
+        kind: String,
+    },
+    Reported {
+        tool: String,
+        task: String,
+        text: String,
+        end: ToolEnd,
+    },
     Message(AgentMessage),
 }
 

@@ -8,6 +8,7 @@ impl Transcript {
     pub(super) fn sum_up(&mut self, position: usize, aside: Aside<'_>, now: Instant) {
         let width = self.width;
         let Some(sum) = self.command_sum_beside(position) else {
+            let position = self.below_what_followed(position, now);
             let extended = self
                 .entries
                 .get_mut(position)
@@ -46,6 +47,23 @@ impl Transcript {
                         .get(beside)
                         .is_some_and(Entry::sums_up_a_command)
             })
+    }
+
+    fn below_what_followed(&mut self, position: usize, now: Instant) -> usize {
+        if self.visible_after(position).is_none() {
+            return position;
+        }
+        let Some(mark) = self
+            .entries
+            .get(position)
+            .and_then(|entry| entry.mark.as_deref())
+        else {
+            return position;
+        };
+        let mut moved = Entry::tool(mark.tool.clone(), mark.started);
+        moved.end(now);
+        self.push(moved, now);
+        self.entries.len() - 1
     }
 }
 

@@ -141,6 +141,7 @@ fn tells_each_failed_result_apart() {
             is_error: Some(true),
             total_cost_usd: Some(0.0),
             api_error_status: status,
+            ..Outcome::default()
         }
         .failure()
     };
@@ -256,4 +257,115 @@ fn reads_a_result_whose_fields_are_null_as_one_that_went_well_at_no_cost() {
 
     assert_eq!(outcome.failure(), None);
     assert_eq!(outcome.cost(), Cost::default());
+}
+
+const ASKED_BITS: u128 = 0x5eed;
+
+fn ends_another_turn(json: &str) -> bool {
+    let Line::Result(outcome) = line(json) else {
+        panic!("not a result: {json}");
+    };
+    outcome.ends_another_turn(&PromptId::from_bits(ASKED_BITS))
+}
+
+#[test]
+fn tells_a_turn_claude_code_began_itself_from_the_one_that_answers_the_prompt() {
+    let asked = PromptId::from_bits(ASKED_BITS);
+    let other = PromptId::from_bits(ASKED_BITS + 1);
+    let began_itself = r#"{"type":"result","subtype":"success","num_turns":0,"result":"","origin":{"kind":"task-notification"}}"#;
+    let answering = format!(
+        r#"{{"type":"result","subtype":"success","user_message_uuid":"{asked}","user_message_uuids":["{asked}"]}}"#,
+        asked = asked.as_str()
+    );
+    let answering_another = format!(
+        r#"{{"type":"result","origin":{{"kind":"task-notification"}},"user_message_uuid":"{other}","user_message_uuids":["{other}"]}}"#,
+        other = other.as_str()
+    );
+
+    assert!(ends_another_turn(began_itself));
+    assert!(ends_another_turn(&answering_another));
+    assert!(!ends_another_turn(&answering));
+}
+
+#[test]
+fn takes_a_turn_claude_code_began_as_the_answer_once_it_took_the_prompt_in() {
+    let asked = PromptId::from_bits(ASKED_BITS);
+    let other = PromptId::from_bits(ASKED_BITS + 1);
+    let among_others = format!(
+        r#"{{"type":"result","origin":{{"kind":"task-notification"}},"user_message_uuid":"{other}","user_message_uuids":["{asked}","{other}"]}}"#,
+        asked = asked.as_str(),
+        other = other.as_str()
+    );
+    let named_alone = format!(
+        r#"{{"type":"result","origin":{{"kind":"task-notification"}},"user_message_uuid":"{asked}"}}"#,
+        asked = asked.as_str()
+    );
+
+    assert!(!ends_another_turn(&among_others));
+    assert!(!ends_another_turn(&named_alone));
+}
+
+#[test]
+fn takes_a_result_without_origin_as_the_answer_even_when_it_names_no_prompt() {
+    assert!(!ends_another_turn(
+        r#"{"type":"result","subtype":"success","total_cost_usd":0.01}"#
+    ));
+    assert!(!ends_another_turn(
+        r#"{"type":"result","origin":null,"user_message_uuids":null}"#
+    ));
+}
+
+#[test]
+fn reads_a_result_whose_new_fields_have_an_unexpected_shape() {
+    assert!(ends_another_turn(
+        r#"{"type":"result","origin":"cron","user_message_uuid":7,"user_message_uuids":"nope"}"#
+    ));
+    assert!(ends_another_turn(
+        r#"{"type":"result","origin":1,"user_message_uuids":[1,null,{"a":2}]}"#
+    ));
+}
+
+fn shape() -> impl Strategy<Value = Value> {
+    prop_oneof![
+        Just(Value::Null),
+        any::<bool>().prop_map(Value::Bool),
+        any::<i64>().prop_map(Value::from),
+        "[a-z0-9-]{0,40}".prop_map(Value::String),
+        proptest::collection::vec("[a-z0-9-]{0,40}".prop_map(Value::String), 0..4)
+            .prop_map(Value::Array),
+    ]
+}
+
+proptest! {
+    #[test]
+    fn reads_any_origin_and_uuids_and_ends_another_turn_only_for_one_claude_code_began(
+        origin in shape(),
+        uuid in shape(),
+        uuids in shape(),
+        names_the_prompt in any::<bool>(),
+    ) {
+        let asked = PromptId::from_bits(ASKED_BITS);
+        let prompt = Value::from(asked.as_str());
+        let uuids = match (names_the_prompt, uuids) {
+            (true, Value::Array(mut uuids)) => {
+                uuids.push(prompt.clone());
+                Value::Array(uuids)
+            }
+            (_, uuids) => uuids,
+        };
+        let named = uuid == prompt || uuids.as_array().is_some_and(|all| all.contains(&prompt));
+        let began_itself = !origin.is_null();
+        let json = serde_json::json!({
+            "type": "result",
+            "origin": origin,
+            "user_message_uuid": uuid,
+            "user_message_uuids": uuids,
+        })
+        .to_string();
+
+        let Ok(Line::Result(outcome)) = parse(json.as_bytes()) else {
+            panic!("not read as a result: {json}");
+        };
+        prop_assert_eq!(outcome.ends_another_turn(&asked), began_itself && !named);
+    }
 }

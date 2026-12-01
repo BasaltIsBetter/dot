@@ -14,6 +14,7 @@ use dot_api::{ReplyEvent, Toolbox};
 use crate::claude_code::control::ControlRequest;
 use crate::claude_code::launch::SessionId;
 use crate::claude_code::output::{Compaction, Line, parse};
+use crate::claude_code::prompt_id::PromptId;
 use crate::context::{Ledger, Request};
 use crate::messages::Hands;
 use crate::stream::Event;
@@ -42,6 +43,7 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         &mut self,
         kept: Vec<Incoming>,
         incoming: &Receiver<Incoming>,
+        asked: &PromptId,
     ) -> io::Result<Heard<'h>> {
         let folder = self.hands.toolbox.folder();
         let mut heard = Heard::nothing(folder);
@@ -49,6 +51,7 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         let mut agents = Agents::default();
         let mut commands = LiveCommands::new(self.hands.compactor);
         let starts_a_conversation = self.session.is_none();
+        let mut answered = false;
         let mut kept = kept.into_iter();
 
         loop {
@@ -127,7 +130,9 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                 }
                 Ok(Line::Agent(line)) => agents.hear(line, folder, Instant::now(), &mut emit),
                 Ok(Line::Control(request)) => self.answer(&request, &mut refused)?,
+                Ok(Line::Result(outcome)) if !answered && outcome.ends_another_turn(asked) => {}
                 Ok(Line::Result(outcome)) => {
+                    answered = true;
                     let failed = outcome.failure().is_some();
                     heard.outcome = Some(outcome);
                     if failed {

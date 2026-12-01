@@ -19,12 +19,14 @@ use crate::claude_code::launch::{CANCEL_GRACE, Running, hand_over};
 use crate::claude_code::listen::answer::Opened;
 use crate::claude_code::listen::{Heard, LONGEST_LINE, Listener};
 use crate::claude_code::listing::{self, Opening, rewritten};
+use crate::claude_code::prompt_id::PromptId;
 
 pub(crate) const QUEUED: usize = 64;
 
 pub(crate) struct Asking<'a> {
     pub(crate) prompt: Prompt,
     pub(crate) typed: usize,
+    pub(crate) id: &'a PromptId,
     pub(crate) opening: Opening<'a>,
 }
 
@@ -93,8 +95,9 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
             scope.spawn(|| running.end_when_cancelled(cancellation, &finished, CANCEL_GRACE));
             drop(sender);
 
+            let asked = asking.id;
             let (kept, handed) = self.ask(asking, &receiver);
-            let heard = self.listen_after(kept, &receiver);
+            let heard = self.listen_after(kept, &receiver, asked);
             drop(self.stdin.take());
             let grace = if cancellation.is_cancelled() {
                 CANCEL_GRACE
@@ -119,6 +122,7 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         let Asking {
             mut prompt,
             typed,
+            id,
             opening,
         } = asking;
         let mut early = Early::new(incoming);
@@ -131,7 +135,7 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         if !rewrites.is_empty() {
             prompt.text = rewritten(&prompt.text, &rewrites);
         }
-        let handed = hand_over(self.stdin.as_mut(), &prompt);
+        let handed = hand_over(self.stdin.as_mut(), &prompt, id);
         (early.kept, handed)
     }
 }

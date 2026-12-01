@@ -9,7 +9,10 @@ mod memory;
 pub(crate) use self::listen::{Incoming, Listener as BenchListener, QUEUED, read_lines};
 #[cfg(feature = "bench")]
 pub(crate) use self::output::parse;
+#[cfg(feature = "bench")]
+pub(crate) use self::prompt_id::PromptId as BenchPromptId;
 mod output;
+mod prompt_id;
 mod summary;
 mod tools;
 
@@ -30,6 +33,7 @@ use crate::claude_code::launch::{
 use crate::claude_code::listen::{Asking, Heard, Listened, Listener, live_outputs};
 use crate::claude_code::listing::{Named, Opening, names_a_container};
 use crate::claude_code::output::Compaction;
+use crate::claude_code::prompt_id::PromptId;
 use crate::context::Ledger;
 use crate::messages::Hands;
 use crate::pricing;
@@ -177,9 +181,11 @@ impl ClaudeCodeChat {
         let mut stdin = pipes.stdin;
         let containers = self.agents.as_ref();
         let describes = |name: &str| containers.is_some_and(|server| server.describes(name));
+        let prompt_id = PromptId::fresh();
         let asking = Asking {
             prompt,
             typed,
+            id: &prompt_id,
             opening: Opening {
                 listings: self.listings,
                 named: &mut self.named,

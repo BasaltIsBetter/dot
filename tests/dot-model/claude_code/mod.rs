@@ -7,8 +7,8 @@ use dot_api::{Cancellation, Cost, Decision, Detail, ToolEnd, ToolKind, ToolUse};
 
 use super::*;
 use crate::claude_code::listen::tests::{
-    BACKGROUND_REPORTED, BACKGROUND_STARTED, FIRST_RESULT, LAST_RESULT, LAUNCHED, REQUESTING,
-    arrivals,
+    BACKGROUND_REPORTED, BACKGROUND_STARTED, BEGAN_ITSELF, FIRST_RESULT, LAST_RESULT, LAUNCHED,
+    REQUESTING, STOPPED_BEFORE, arrivals,
 };
 use crate::tool::tests::{Answering, FakeToolbox, Untouched};
 
@@ -184,15 +184,47 @@ fn hands_the_prompt_over_on_its_input_in_dot_s_folder() {
         .unwrap();
 
     let handed: serde_json::Value = serde_json::from_str(&claude.read("prompt.txt")).unwrap();
+    assert_eq!(handed["type"], "user");
     assert_eq!(
-        handed,
-        serde_json::json!({"type": "user", "message": {"role": "user", "content": "--help\nmais pas comme option"}})
+        handed["message"],
+        serde_json::json!({"role": "user", "content": "--help\nmais pas comme option"})
     );
+    let uuid = handed["uuid"].as_str().unwrap();
+    assert_eq!((uuid.len(), uuid.get(14..15)), (36, Some("4")));
     assert!(
         claude
             .read("arguments.txt")
             .contains("--permission-prompt-tool\nstdio\n")
     );
+}
+
+const ANSWER_NAMING_THE_PROMPT: &str = r#"uuid=$(sed -n 's/.*"uuid":"\([0-9a-f-]*\)".*/\1/p' prompt.txt)
+printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.02,"origin":{"kind":"task-notification"},"user_message_uuids":["%s"]}\n' "$uuid""#;
+
+#[test]
+fn answers_a_prompt_sent_after_agents_that_a_previous_launch_left_unfinished() {
+    let mut lines = vec![STOPPED_BEFORE, INIT, BEGAN_ITSELF];
+    lines.extend(whole_reply());
+    let claude = FakeClaude::printing("left-unfinished", &lines, "");
+
+    let (result, heard) = reply_to(&mut claude.chat(), "Salut");
+
+    let reply = result.unwrap();
+    assert_eq!(heard, [ReplyEvent::Text("ok".into())]);
+    assert_eq!(reply.cost, Cost::from_micro_dollars(13_658));
+    assert_eq!(reply.output_tokens, 4);
+}
+
+#[test]
+fn ends_with_a_turn_claude_code_began_itself_that_took_the_prompt_in() {
+    let lines = [INIT, BEGAN_ITSELF, INIT, START, TEXT, OK, ASSISTANT, END];
+    let claude = FakeClaude::printing("took-it-in", &lines, ANSWER_NAMING_THE_PROMPT);
+
+    let (result, heard) = reply_to(&mut claude.chat(), "Salut");
+
+    let reply = result.unwrap();
+    assert_eq!(heard, [ReplyEvent::Text("ok".into())]);
+    assert_eq!(reply.cost, Cost::from_micro_dollars(20_000));
 }
 
 #[test]

@@ -11,6 +11,7 @@ use crate::claude_code::launch::{Running, command, hand_over, servers};
 use crate::claude_code::listen::{Early, Incoming, QUEUED, read_lines};
 use crate::claude_code::listing::{self, Inbox, Opening};
 use crate::claude_code::output::{Compaction, Line, parse};
+use crate::claude_code::prompt_id::PromptId;
 use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE};
 use crate::pricing;
 
@@ -77,8 +78,9 @@ impl ClaudeCodeChat {
             text: SUMMARIZE.to_owned(),
             images: Vec::new(),
         };
-        let handed = hand_over(stdin.as_mut(), &asked);
-        let summarized = heard_a_summary(kept, &receiver);
+        let prompt_id = PromptId::fresh();
+        let handed = hand_over(stdin.as_mut(), &asked, &prompt_id);
+        let summarized = heard_a_summary(kept, &receiver, &prompt_id);
         drop(stdin);
         running.finish(EXIT_GRACE).map_err(failed)?;
         handed.map_err(failed)?;
@@ -131,6 +133,7 @@ impl Inbox for Settling<'_, '_> {
 fn heard_a_summary(
     kept: Vec<Incoming>,
     incoming: &Receiver<Incoming>,
+    asked: &PromptId,
 ) -> io::Result<Option<Compaction>> {
     let mut summarized = None;
     for arrived in kept.into_iter().chain(incoming.iter()) {
@@ -147,7 +150,7 @@ fn heard_a_summary(
                 compaction: Some(compaction),
                 ..
             }) => summarized = Some(compaction),
-            Ok(Line::Result(_)) => break,
+            Ok(Line::Result(outcome)) if !outcome.ends_another_turn(asked) => break,
             Ok(_) | Err(_) => {}
         }
     }

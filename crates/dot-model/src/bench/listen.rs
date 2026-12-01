@@ -10,7 +10,9 @@ use dot_api::{
 };
 
 use crate::bench::claude_code_output;
-use crate::claude_code::{BenchListener as Listener, QUEUED, read_lines};
+use crate::claude_code::{
+    BenchListener as Listener, BenchPromptId as PromptId, QUEUED, read_lines,
+};
 use crate::context::Ledger;
 use crate::messages::Hands;
 
@@ -66,7 +68,7 @@ pub fn listen_to_claude_code(output: &'static [u8]) -> usize {
         hands: &hands,
         on_event: &mut |_| events += 1,
     }
-    .listen_after(Vec::new(), &receiver);
+    .listen_after(Vec::new(), &receiver, &PromptId::fresh());
     drop(receiver);
     debug_assert!(listened.is_ok(), "the bench's reply is read whole");
     debug_assert!(

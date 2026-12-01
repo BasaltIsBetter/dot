@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::claude_code::control::{ControlRequest, Request};
+use crate::claude_code::prompt_id::PromptId;
 use crate::claude_code::tools::{ToolResult, tool_results};
 use crate::stream::Event;
 
@@ -50,6 +51,12 @@ pub(crate) struct Outcome {
     is_error: Option<bool>,
     total_cost_usd: Option<f64>,
     api_error_status: Option<u16>,
+    #[serde(default)]
+    origin: Value,
+    #[serde(default)]
+    user_message_uuid: Value,
+    #[serde(default)]
+    user_message_uuids: Value,
 }
 
 #[derive(Deserialize)]
@@ -163,6 +170,19 @@ impl Outcome {
 
     pub(crate) fn cost(&self) -> Cost {
         Cost::from_micro_dollars(micro_dollars(self.total_cost_usd.unwrap_or_default()))
+    }
+
+    pub(crate) fn ends_another_turn(&self, asked: &PromptId) -> bool {
+        !self.origin.is_null() && !self.answers(asked)
+    }
+
+    fn answers(&self, asked: &PromptId) -> bool {
+        let names_it = |uuid: &Value| uuid.as_str() == Some(asked.as_str());
+        names_it(&self.user_message_uuid)
+            || self
+                .user_message_uuids
+                .as_array()
+                .is_some_and(|uuids| uuids.iter().any(names_it))
     }
 }
 

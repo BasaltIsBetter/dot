@@ -6,9 +6,11 @@ use super::*;
 use crate::claude_code::listen::channel::{Kept, read_lines};
 use crate::tool::tests::{Answering, FakeToolbox, Untouched};
 
+const ASKED_BITS: u128 = 0xa5c;
+
 impl<'h, T: Toolbox> Listener<'_, 'h, T> {
     pub(crate) fn listen(&mut self, incoming: &Receiver<Incoming>) -> io::Result<Heard<'h>> {
-        self.listen_after(Vec::new(), incoming)
+        self.listen_after(Vec::new(), incoming, &PromptId::from_bits(ASKED_BITS))
     }
 }
 
@@ -428,6 +430,62 @@ fn listens_for_the_turn_that_reads_a_report_come_after_the_last_request() {
 
     assert_eq!(asked, []);
     assert_eq!(spent.cost, cost_of(LAST_RESULT));
+}
+
+pub(crate) const STOPPED_BEFORE: &str = r#"{"type":"system","subtype":"task_notification","status":"stopped","task_id":"a6f3","summary":"Background agent \"probe\" didn't finish before the previous session ended"}"#;
+pub(crate) const BEGAN_ITSELF: &str = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":0,"result":"","total_cost_usd":0.011830,"origin":{"kind":"task-notification"}}"#;
+const ANSWERED: &str = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"total_cost_usd":0.913729,"user_message_uuid":"00000000-0000-4000-8000-000000000a5c","user_message_uuids":["00000000-0000-4000-8000-000000000a5c"]}"#;
+const BEGAN_WITH_THE_PROMPT: &str = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"total_cost_usd":0.5,"origin":{"kind":"task-notification"},"user_message_uuids":["00000000-0000-4000-8000-000000000a5c"]}"#;
+const REPORT_READ: &str = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":1,"total_cost_usd":0.031,"origin":{"kind":"task-notification"}}"#;
+
+#[test]
+fn listens_past_a_turn_claude_code_began_itself_before_the_prompt() {
+    let piece = text_piece("Read.");
+    let lines = [
+        STOPPED_BEFORE,
+        BEGAN_ITSELF,
+        REQUESTING,
+        MESSAGE_START,
+        TEXT_START,
+        &piece,
+        TEXT_STOP,
+        ANSWERED,
+        ASKED,
+        DONE,
+    ];
+
+    let (events, asked, spent) = heard_and_spent(&lines, Decision::Allow);
+
+    assert_eq!(events, [ReplyEvent::Text("Read.".to_owned())]);
+    assert_eq!(asked, []);
+    assert_eq!(spent.cost, cost_of(ANSWERED));
+}
+
+#[test]
+fn stops_at_a_turn_claude_code_began_itself_once_it_took_the_prompt_in() {
+    let (_, asked, spent) = heard_and_spent(&[BEGAN_WITH_THE_PROMPT, ASKED, DONE], Decision::Allow);
+
+    assert_eq!(asked, []);
+    assert_eq!(spent.cost, cost_of(BEGAN_WITH_THE_PROMPT));
+}
+
+#[test]
+fn after_the_answer_stops_at_the_turn_claude_code_began_to_read_a_report() {
+    let lines = [
+        BACKGROUND_STARTED,
+        LAUNCHED,
+        FIRST_RESULT,
+        BACKGROUND_REPORTED,
+        REQUESTING,
+        REPORT_READ,
+        ASKED,
+        DONE,
+    ];
+
+    let (_, asked, spent) = heard_and_spent(&lines, Decision::Allow);
+
+    assert_eq!(asked, []);
+    assert_eq!(spent.cost, cost_of(REPORT_READ));
 }
 
 #[test]

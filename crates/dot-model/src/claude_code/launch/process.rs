@@ -9,6 +9,7 @@ use dot_api::{CancelGuard, Cancellation, Prompt};
 use serde::Serialize;
 
 use crate::claude_code::NEW_LINE;
+use crate::claude_code::prompt_id::PromptId;
 use crate::content::UserMessage;
 
 pub(crate) const CANCEL_GRACE: Duration = Duration::from_secs(2);
@@ -31,6 +32,7 @@ pub(crate) struct Running {
 struct InputLine<'a> {
     #[serde(rename = "type")]
     kind: &'static str,
+    uuid: &'a PromptId,
     message: UserMessage<'a>,
 }
 
@@ -191,12 +193,17 @@ fn longer(pause: Duration) -> Duration {
     (pause * 2).min(LONGEST_POLL)
 }
 
-pub(crate) fn hand_over(stdin: Option<&mut ChildStdin>, prompt: &Prompt) -> io::Result<()> {
+pub(crate) fn hand_over(
+    stdin: Option<&mut ChildStdin>,
+    prompt: &Prompt,
+    id: &PromptId,
+) -> io::Result<()> {
     let Some(stdin) = stdin else {
         return Ok(());
     };
     let line = InputLine {
         kind: "user",
+        uuid: id,
         message: UserMessage::of(prompt),
     };
     let mut writer = BufWriter::new(stdin);

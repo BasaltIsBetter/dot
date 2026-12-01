@@ -198,20 +198,21 @@ fn stops_the_program_when_dropped_before_it_ended() {
 }
 
 #[test]
-fn hands_the_prompt_over_as_one_line_of_json() {
+fn hands_the_prompt_over_as_one_line_of_json_under_its_id() {
     let (running, mut pipes) = Running::start(shell("head -n 1"), &Cancellation::new()).unwrap();
 
     let prompt = Prompt {
         text: "Salut".to_owned(),
         images: Vec::new(),
     };
-    hand_over(pipes.stdin.as_mut(), &prompt).unwrap();
+    let id = PromptId::from_bits(0);
+    hand_over(pipes.stdin.as_mut(), &prompt, &id).unwrap();
     drop(pipes.stdin.take());
     let line = first_line(&mut pipes);
 
     assert_eq!(
         line,
-        r#"{"type":"user","message":{"role":"user","content":"Salut"}}"#
+        r#"{"type":"user","uuid":"00000000-0000-4000-8000-000000000000","message":{"role":"user","content":"Salut"}}"#
     );
     running.finish(Duration::from_secs(5)).unwrap();
 }

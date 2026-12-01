@@ -2,6 +2,7 @@ use std::sync::mpsc;
 
 use super::*;
 use crate::claude_code::listen::Kept;
+use crate::claude_code::listen::tests::BEGAN_ITSELF;
 
 const SUMMARIZED: &str = r#"{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual","pre_tokens":114145,"post_tokens":3797}}"#;
 const STATUS: &str = r#"{"type":"system","subtype":"status","status":"compacting"}"#;
@@ -19,9 +20,22 @@ fn heard_after(kept: &[&str], lines: &[&str]) -> Option<Compaction> {
         .iter()
         .map(|line| Incoming::Line(Kept::new(line.as_bytes().to_vec())))
         .collect();
-    let summarized = heard_a_summary(kept, &receiver).unwrap();
+    let summarized = heard_a_summary(kept, &receiver, &PromptId::from_bits(ASKED_BITS)).unwrap();
     reader.join().unwrap();
     summarized
+}
+
+const ASKED_BITS: u128 = 0xc0;
+
+#[test]
+fn listens_past_a_turn_claude_code_began_itself_before_the_summary() {
+    assert_eq!(
+        heard(&[BEGAN_ITSELF, STATUS, SUMMARIZED, RESULT]),
+        Some(Compaction {
+            before: 114_145,
+            after: 3_797
+        })
+    );
 }
 
 #[test]
@@ -66,7 +80,7 @@ fn hands_back_the_error_that_ended_the_reading() {
         .send(Incoming::Ended(Err(io::Error::other("broken"))))
         .unwrap();
 
-    assert!(heard_a_summary(Vec::new(), &receiver).is_err());
+    assert!(heard_a_summary(Vec::new(), &receiver, &PromptId::from_bits(ASKED_BITS)).is_err());
 }
 
 #[test]

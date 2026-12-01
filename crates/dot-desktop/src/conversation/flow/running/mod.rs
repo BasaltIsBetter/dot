@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use dot_api::{LIVE_OUTPUT_LINES, Text, Translator};
 
-use crate::canvas::{Layout, Rectangle, Silhouette, TextSize};
+use crate::canvas::{Layout, Pane, Rectangle, Silhouette, TextSize};
 use crate::conversation::flow::Conversation;
 use crate::conversation::flow::reply::revealed;
 use crate::conversation::stage::Stage;
@@ -29,10 +29,10 @@ pub(super) enum RunningRow<'a> {
     Lane(&'a str, &'a Agent),
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct RunningScene {
     pub(super) regular: Vec<Placed>,
-    pub(super) small: Vec<Placed>,
+    pub(super) small: [Pane; 2],
     pub(super) marks: Vec<Rectangle>,
 }
 
@@ -73,8 +73,16 @@ impl Conversation {
         now: Instant,
         translator: &impl Translator,
     ) -> RunningScene {
-        let mut scene = RunningScene::default();
-        let regular_room = room(stage, layout, TextSize::Regular);
+        let mut regular = Vec::new();
+        let mut output = Vec::new();
+        let mut rates = Vec::new();
+        let mut marks = Vec::new();
+        let [column_left, _] = stage.column;
+        let text_left = layout.x(TEXT_INDENT);
+        let regular_room = room(column_left, (stage, layout), TextSize::Regular);
+        let output_room =
+            room(text_left, (stage, layout), TextSize::Small).saturating_sub(OUTPUT_INDENT.len());
+
         for (row, running) in self.running_rows(now).into_iter().enumerate() {
             let row_top = top_of(row);
             let text_top = layout.text_top(TextSize::Regular, row_top, stage.row);
@@ -82,7 +90,7 @@ impl Conversation {
                 RunningRow::Gap => {}
                 RunningRow::Command(label) => {
                     let text = format!("{} {label}", Glyph::Command.mark());
-                    scene.regular.push(live(&text, (0, regular_room), text_top));
+                    regular.push(live(&text, (TEXT_INDENT, regular_room), text_top));
                 }
                 RunningRow::Agents(count) => {
                     let text = format!(
@@ -90,15 +98,12 @@ impl Conversation {
                         Glyph::Agents.mark(),
                         translator.count(Text::AgentsAtWork, count)
                     );
-                    scene
-                        .regular
-                        .push(live(&text, (AGENTS_INDENT, regular_room), text_top));
+                    regular.push(live(&text, (AGENTS_INDENT, regular_room), text_top));
                 }
                 RunningRow::Output(text) => {
-                    let room =
-                        room(stage, layout, TextSize::Small).saturating_sub(OUTPUT_INDENT.len());
-                    let shown = format!("{OUTPUT_INDENT}{}", truncated(&revealed(text), room));
-                    scene.small.push(Placed {
+                    let shown =
+                        format!("{OUTPUT_INDENT}{}", truncated(&revealed(text), output_room));
+                    output.push(Placed {
                         top: layout.text_top(TextSize::Small, row_top, stage.row),
                         line: Line::new(0, vec![Span::new(shown, Ink::Secondary)]),
                         clip: None,
@@ -113,14 +118,22 @@ impl Conversation {
                         now,
                         translator,
                     );
-                    scene.regular.push(drawn.text);
-                    scene.small.push(drawn.rate);
-                    scene.marks.extend(drawn.spark);
-                    scene.marks.extend(drawn.figure);
+                    regular.push(drawn.text);
+                    rates.push(drawn.rate);
+                    marks.extend(drawn.spark);
+                    marks.extend(drawn.figure);
                 }
             }
         }
-        scene
+
+        RunningScene {
+            regular,
+            small: [
+                small_pane(text_left, output, stage),
+                small_pane(column_left, rates, stage),
+            ],
+            marks,
+        }
     }
 
     pub(super) fn lane_at(&self, row: usize, now: Instant) -> Option<&str> {
@@ -148,9 +161,19 @@ fn rows_open(elapsed: Duration) -> usize {
     usize::try_from(steps).map_or(LIVE_OUTPUT_LINES, |steps| steps.min(LIVE_OUTPUT_LINES))
 }
 
-fn room(stage: &Stage, layout: &Layout, size: TextSize) -> usize {
-    let [left, right] = stage.column;
+fn room(left: f32, (stage, layout): (&Stage, &Layout), size: TextSize) -> usize {
+    let [_, right] = stage.column;
     index(f64::from((right - left) / layout.advance_of(size)))
+}
+
+fn small_pane(left: f32, lines: Vec<Placed>, stage: &Stage) -> Pane {
+    Pane {
+        left,
+        size: TextSize::Small,
+        top: 0.0,
+        bottom: stage.floor,
+        lines,
+    }
 }
 
 fn live(text: &str, (indent, room): (u16, usize), row_top: f32) -> Placed {

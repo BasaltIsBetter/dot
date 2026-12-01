@@ -3,8 +3,10 @@ use dot_api::{AgentEvent, ReplyEvent, ToolKind, ToolUse};
 use super::*;
 use crate::canvas::Scene;
 use crate::conversation::flow::tests::{
-    IdTranslator, after, flow_texts, scene_at, sent, stage, text_of,
+    IdTranslator, after, flow_texts, layout, scene_at, sent, stage, text_of,
 };
+
+const SAME_PIXEL: f32 = 0.01;
 
 pub(crate) fn start(
     conversation: &mut Conversation,
@@ -369,19 +371,116 @@ fn sets_the_agents_one_row_under_the_answer_and_one_tab_to_the_right() {
     );
 }
 
+fn flow_line<'a>(scene: &'a Scene, starting: &str) -> &'a Placed {
+    scene.panes[0]
+        .lines
+        .iter()
+        .find(|placed| text_of(placed).starts_with(starting))
+        .unwrap()
+}
+
+fn left_of(pane: &Pane, placed: &Placed) -> f32 {
+    pane.left + f32::from(placed.line.indent) * layout().advance_of(pane.size)
+}
+
+fn right_of(pane: &Pane, placed: &Placed) -> f32 {
+    let advance = layout().advance_of(pane.size);
+    left_of(pane, placed) + f32::from(columns_of(&text_of(placed))) * advance
+}
+
+fn ends_at_the_column(right: f32) -> bool {
+    let [_, column_right] = stage().column;
+    let advance = layout().advance_of(TextSize::Small);
+    right <= column_right + SAME_PIXEL && right > column_right - advance
+}
+
 #[test]
-fn leaves_a_command_flush_with_the_answer() {
+fn sets_a_running_command_flush_with_the_answer_and_the_commands_that_ended() {
+    let now = Instant::now();
+    let mut conversation = sent("test it", now);
+    conversation.hear(ReplyEvent::Text("Listing.".into()), now, &IdTranslator);
+    start(&mut conversation, "toolu_1", ToolKind::Run, "ls", now);
+    conversation.hear(
+        ReplyEvent::ToolEnded {
+            id: "toolu_1".to_owned(),
+            end: dot_api::ToolEnd::Done(dot_api::Detail::Exit(0)),
+        },
+        after(now, 100),
+        &IdTranslator,
+    );
+    start(
+        &mut conversation,
+        "toolu_2",
+        ToolKind::Run,
+        "pwd",
+        after(now, 200),
+    );
+
+    let scene = scene_at(&mut conversation, after(now, 2_000));
+
+    let header = flow_line(&scene, "⌘ pwd");
+    let answer = flow_line(&scene, "Listing.");
+    let ended = flow_line(&scene, "⌘ ls");
+    assert_eq!(header.line.indent, TEXT_INDENT);
+    assert_eq!(header.line.indent, answer.line.indent);
+    assert_eq!(header.line.indent, ended.line.indent);
+    assert_eq!(conversation.running_rows(after(now, 2_000)).len(), 4);
+}
+
+#[test]
+fn starts_the_output_where_the_command_starts() {
     let now = Instant::now();
     let mut conversation = sent("test it", now);
     start(&mut conversation, "toolu_1", ToolKind::Run, "ls", now);
+    print(&mut conversation, "toolu_1", &["one"], now);
+
+    let scene = scene_at(&mut conversation, after(now, 300));
+
+    let header = flow_line(&scene, "⌘ ls");
+    let output = &scene.panes[1];
+    let first = &output.lines[0];
+    let header_left = left_of(&scene.panes[0], header);
+    let output_left = left_of(output, first);
+    assert_eq!(text_of(first), "  one");
+    assert!(
+        (output_left - header_left).abs() < SAME_PIXEL,
+        "{output_left} {header_left}"
+    );
+}
+
+#[test]
+fn cuts_the_output_at_the_right_of_the_column() {
+    let now = Instant::now();
+    let mut conversation = sent("test it", now);
+    start(&mut conversation, "toolu_1", ToolKind::Run, "cat", now);
+    print(&mut conversation, "toolu_1", &[&"x".repeat(400)], now);
+
+    let scene = scene_at(&mut conversation, after(now, 300));
+
+    let output = &scene.panes[1];
+    let line = &output.lines[0];
+    let right = right_of(output, line);
+    assert!(text_of(line).ends_with('…'));
+    assert!(ends_at_the_column(right), "{right}");
+}
+
+#[test]
+fn ends_the_rate_of_each_agent_at_the_right_of_the_column() {
+    let now = Instant::now();
+    let mut conversation = with_agents(now);
 
     let scene = scene_at(&mut conversation, after(now, 100));
 
-    let header = scene.panes[0]
-        .lines
+    let curtain = &scene.panes[1..=2];
+    let rates: Vec<f32> = curtain
         .iter()
-        .find(|placed| text_of(placed) == "⌘ ls")
-        .unwrap();
-    assert_eq!(header.line.indent, 0);
-    assert_eq!(conversation.running_rows(after(now, 100)).len(), 2);
+        .flat_map(|pane| pane.lines.iter().map(move |placed| (pane, placed)))
+        .filter(|(_, placed)| text_of(placed).starts_with("–––"))
+        .map(|(pane, placed)| right_of(pane, placed))
+        .collect();
+    assert_eq!(rates.len(), 2);
+    assert!(
+        rates.iter().all(|&right| ends_at_the_column(right)),
+        "{rates:?}"
+    );
 }

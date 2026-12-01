@@ -85,9 +85,11 @@ impl Conversation {
         if !self.replied && !self.reader.is_reviewing() {
             marks.push(stage.tick(&band));
         }
-        if let Some(running) = &running {
-            flow.extend(running.regular.iter().cloned());
-        }
+        let small = running.map(|running| {
+            flow.extend(running.regular);
+            marks.extend(running.marks);
+            running.small
+        });
         let mut panes = vec![Pane {
             left: stage.column[0],
             size: TextSize::Regular,
@@ -95,16 +97,7 @@ impl Conversation {
             bottom: stage.floor,
             lines: flow,
         }];
-        if let Some(running) = running {
-            marks.extend(running.marks);
-            panes.push(Pane {
-                left: stage.column[0],
-                size: TextSize::Small,
-                top: 0.0,
-                bottom: stage.floor,
-                lines: running.small,
-            });
-        }
+        panes.extend(small.into_iter().flatten());
         self.tint(&mut panes);
         let drawn = (&mut panes, &mut marks);
         self.draw_marker(drawn, (&stage, layout), silhouette, now, translator);

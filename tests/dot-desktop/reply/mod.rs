@@ -5,8 +5,8 @@ use std::thread;
 use std::time::Duration;
 
 use dot_api::{
-    Action, ApiKey, Archive, Cost, Credential, Decision, Permissions, ReplyError, ReplyFailure,
-    Text, Tuning,
+    Action, ApiKey, Archive, Cost, Credential, Decision, LoadedSkill, Permissions, ReplyError,
+    ReplyFailure, Text, Tuning,
 };
 
 use super::*;
@@ -38,8 +38,8 @@ pub(crate) struct ScriptedChat {
     pub(crate) settle_stopped: Arc<std::sync::atomic::AtomicBool>,
     pub(crate) remembers: Vec<u8>,
     pub(crate) recalled: Arc<Mutex<Vec<Vec<u8>>>>,
-    pub(crate) listed: Arc<Mutex<Vec<String>>>,
-    pub(crate) names: Vec<String>,
+    pub(crate) loaded: Arc<Mutex<Vec<String>>>,
+    pub(crate) in_context: Vec<String>,
     pub(crate) catalog: Option<Arc<dyn dot_api::SkillCatalog>>,
 }
 
@@ -116,19 +116,26 @@ impl Chat for ScriptedChat {
         self.catalog.clone()
     }
 
-    fn list_skill(&mut self, name: &str, listed: bool) {
-        let mut names = self.listed.lock().unwrap();
+    fn load_skill(&mut self, name: &str, loaded: bool) {
+        let mut names = self.loaded.lock().unwrap();
         names.retain(|kept| kept != name);
-        if listed {
+        if loaded {
             names.push(name.to_owned());
         }
     }
 
-    fn listed_skills(&self) -> Vec<String> {
-        let mut listed = self.listed.lock().unwrap().clone();
-        listed.extend(self.names.iter().cloned());
-        listed.sort();
-        listed
+    fn loaded_skills(&self) -> Vec<LoadedSkill> {
+        let mut names = self.loaded.lock().unwrap().clone();
+        names.extend(self.in_context.iter().cloned());
+        names.sort();
+        names.dedup();
+        names
+            .into_iter()
+            .map(|name| LoadedSkill {
+                in_context: self.in_context.contains(&name),
+                name,
+            })
+            .collect()
     }
 
     fn settle(&mut self, cancellation: &Cancellation) {
@@ -734,30 +741,39 @@ fn tunes_the_conversation_on_its_thread_once_it_has_replied() {
 }
 
 #[test]
-fn hands_what_claude_is_told_of_even_without_a_reply() {
+fn hands_the_skills_loaded_even_without_a_reply() {
     let chat = ScriptedChat {
-        names: vec!["named".to_owned()],
+        in_context: vec!["held".to_owned()],
         ..ScriptedChat::default()
     };
-    let listed = Arc::clone(&chat.listed);
+    let loaded = Arc::clone(&chat.loaded);
     let (mut replies, receiver) = replies(connected(), chat);
 
-    replies.list_skill(crate::skills::Change {
+    replies.load_skill(crate::skills::Change {
         name: "simplify".to_owned(),
-        listed: true,
+        loaded: true,
         sequence: 1,
     });
     let news = receiver.recv_timeout(PATIENCE).unwrap();
 
     assert_eq!(
         replies.hear(news),
-        Some(News::Listed(Listed {
+        Some(News::Loaded(Loaded {
             through: 1,
-            skills: vec!["named".to_owned(), "simplify".to_owned()],
+            skills: vec![
+                LoadedSkill {
+                    name: "held".to_owned(),
+                    in_context: true,
+                },
+                LoadedSkill {
+                    name: "simplify".to_owned(),
+                    in_context: false,
+                },
+            ],
         }))
     );
-    assert_eq!(*listed.lock().unwrap(), ["simplify"]);
+    assert_eq!(*loaded.lock().unwrap(), ["simplify"]);
     replies.report_skills();
     let again = receiver.recv_timeout(PATIENCE).unwrap();
-    assert!(matches!(replies.hear(again), Some(News::Listed(_))));
+    assert!(matches!(replies.hear(again), Some(News::Loaded(_))));
 }

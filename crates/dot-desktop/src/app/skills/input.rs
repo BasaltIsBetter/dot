@@ -96,14 +96,14 @@ impl<P: Parts> DesktopApp<'_, P> {
             Outcome::Load(name) => {
                 let opened = self.sessions.active_mut();
                 if let Some(change) = opened.skills.load(&name) {
-                    opened.replies.list_skill(change);
+                    opened.replies.load_skill(change);
                     self.skills_page.flash(&name, now);
                 }
             }
             Outcome::Unload(name) => {
                 let opened = self.sessions.active_mut();
                 if let Some(change) = opened.skills.unload(&name) {
-                    opened.replies.list_skill(change);
+                    opened.replies.load_skill(change);
                 }
             }
             Outcome::Star(name) => self.star(&name, layout, now),
@@ -140,8 +140,8 @@ impl<P: Parts> DesktopApp<'_, P> {
         opened.conversation.clear(now);
         opened.replies.clear();
         for name in opened.skills.loaded().to_vec() {
-            if let Some(change) = opened.skills.relist(&name) {
-                opened.replies.list_skill(change);
+            if let Some(change) = opened.skills.reload(&name) {
+                opened.replies.load_skill(change);
             }
         }
     }

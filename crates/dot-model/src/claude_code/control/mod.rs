@@ -102,7 +102,7 @@ impl Request {
                 tool: self.tool_name.clone(),
                 input: String::new(),
             },
-            ToolKind::Other => self.use_of_the_tool(),
+            ToolKind::Skill | ToolKind::Other => self.use_of_the_tool(),
         }
     }
 

@@ -19,6 +19,7 @@ use crate::claude_code::launch::{CANCEL_GRACE, Running, hand_over};
 use crate::claude_code::listen::answer::Opened;
 use crate::claude_code::listen::{Heard, LONGEST_LINE, Listener};
 use crate::claude_code::listing::{self, Opening, rewritten};
+use crate::claude_code::loading::{ask_to_load, opens_with_a_command, waiting};
 use crate::claude_code::prompt_id::PromptId;
 
 pub(crate) const QUEUED: usize = 64;
@@ -125,15 +126,31 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
             id,
             opening,
         } = asking;
+        let Opening {
+            listings,
+            named,
+            describes,
+        } = opening;
         let mut early = Early::new(incoming);
         let typed_text = prompt.text.get(..typed).unwrap_or_default();
+        let commanded = opens_with_a_command(typed_text);
         let mut inbox = Opened {
             listener: self,
             early: &mut early,
         };
-        let rewrites = listing::open(opening, typed_text, &mut inbox);
-        if !rewrites.is_empty() {
-            prompt.text = rewritten(&prompt.text, &rewrites);
+        let reopened = Opening {
+            listings,
+            named: &mut *named,
+            describes,
+        };
+        let answered = listing::open(reopened, typed_text, &mut inbox);
+        if !answered.rewrites.is_empty() {
+            prompt.text = rewritten(&prompt.text, &answered.rewrites);
+        }
+        if !commanded {
+            let offered = answered.every_skill.as_ref();
+            let waiting = waiting(&named.loaded, self.in_context, offered);
+            ask_to_load(&mut prompt.text, &waiting);
         }
         let handed = hand_over(self.stdin.as_mut(), &prompt, id);
         (early.kept, handed)

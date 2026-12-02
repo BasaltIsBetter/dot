@@ -11,7 +11,8 @@ use dot_api::{
 
 use crate::bench::claude_code_output;
 use crate::claude_code::{
-    BenchListener as Listener, BenchPromptId as PromptId, QUEUED, read_lines,
+    BenchInContext as InContext, BenchListener as Listener, BenchPromptId as PromptId, QUEUED,
+    read_lines,
 };
 use crate::context::Ledger;
 use crate::messages::Hands;
@@ -64,6 +65,7 @@ pub fn listen_to_claude_code(output: &'static [u8]) -> usize {
     let listened = Listener {
         session: &mut None,
         ledger: &mut ledger,
+        in_context: &mut InContext::default(),
         stdin: &mut None,
         hands: &hands,
         on_event: &mut |_| events += 1,

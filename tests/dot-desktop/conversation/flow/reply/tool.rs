@@ -80,6 +80,10 @@ fn shows_a_command_a_page_and_an_agent_by_what_they_work_on() {
     );
     assert_eq!(label(ToolKind::Delegate, "find the grid").0, Glyph::Agents);
     assert_eq!(label(ToolKind::Other, "Skill review").0, Glyph::Other);
+    assert_eq!(
+        label(ToolKind::Skill, "rust-router"),
+        (Glyph::Other, "rust-router".to_owned())
+    );
 }
 
 #[test]

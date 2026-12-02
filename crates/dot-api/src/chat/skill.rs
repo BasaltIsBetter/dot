@@ -17,6 +17,16 @@ pub struct Skill {
     pub tokens: u64,
 }
 
+/// A skill the user loaded into a conversation, and whether Claude has it now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoadedSkill {
+    /// Its name, as typed after `/`.
+    pub name: String,
+    /// Whether Claude has it in its context: false until the reply that loads it, and again
+    /// once a summary of the conversation leaves it out, until the reply that loads it anew.
+    pub in_context: bool,
+}
+
 /// Why the skills could not be listed, as told to the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatalogFailure {

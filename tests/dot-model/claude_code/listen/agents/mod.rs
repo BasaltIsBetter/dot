@@ -284,6 +284,7 @@ fn result(id: &str, is_error: bool, agent_tokens: Option<u64>) -> ToolResult {
         agent_tokens,
         in_background: false,
         change: None,
+        skill: None,
     }
 }
 

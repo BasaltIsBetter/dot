@@ -102,10 +102,12 @@ impl Conversation {
         let drawn = (&mut panes, &mut marks);
         self.draw_marker(drawn, (&stage, layout), silhouette, now, translator);
         let beside = self.instrument_drawn(&band, (&stage, layout), silhouette, now, translator);
-        if let Some((beside_panes, beside_marks)) = beside {
-            panes.extend(beside_panes);
-            marks.extend(beside_marks);
+        let instrument = beside.as_ref().map(|beside| beside.span);
+        if let Some(beside) = beside {
+            panes.extend(beside.panes);
+            marks.extend(beside.marks);
         }
+        panes.extend(self.loaded_pane((&stage, layout), view.top, instrument, now));
         panes.extend(self.help_pane(&stage, layout, now, translator));
         let selected = self.selection_drawn((&stage, layout), view.top, now, translator);
         panes.extend(selected.panes);
@@ -186,6 +188,7 @@ impl Conversation {
             || self.help.is_fading(now)
             || self.instrument.is_animating(now)
             || self.crew_is_cooling(now)
+            || self.loaded.is_cooling(now)
             || self.marker.is_fading(now)
             || self.agent_is_fading(now)
             || self.selection_moves(now)

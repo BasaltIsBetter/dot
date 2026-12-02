@@ -13,6 +13,7 @@ use dot_api::{ReplyEvent, Toolbox};
 
 use crate::claude_code::control::ControlRequest;
 use crate::claude_code::launch::SessionId;
+use crate::claude_code::loading::InContext;
 use crate::claude_code::output::{Compaction, Line, parse};
 use crate::claude_code::prompt_id::PromptId;
 use crate::context::{Ledger, Request};
@@ -33,6 +34,7 @@ const NO_LONGER_ANSWERED: &str = "Claude Code no longer reads what Dot answers";
 pub(crate) struct Listener<'l, 'h, T> {
     pub(crate) session: &'l mut Option<SessionId>,
     pub(crate) ledger: &'l mut Ledger,
+    pub(crate) in_context: &'l mut InContext,
     pub(crate) stdin: &'l mut Option<ChildStdin>,
     pub(crate) hands: &'h Hands<'h, T>,
     pub(crate) on_event: &'l mut dyn FnMut(ReplyEvent),
@@ -52,6 +54,7 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         let mut commands = LiveCommands::new(self.hands.compactor);
         let starts_a_conversation = self.session.is_none();
         let mut answered = false;
+        let mut loaded_here = Vec::new();
         let mut kept = kept.into_iter();
 
         loop {
@@ -104,12 +107,10 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                     session_id,
                     compaction,
                 }) => {
-                    if let Some(id) = session_id.as_deref().and_then(SessionId::parse) {
-                        *self.session = Some(id);
-                    }
-                    if let Some(Compaction { before, after }) = compaction {
-                        self.ledger.summarized();
-                        emit(ReplyEvent::Compacted { before, after });
+                    let kept = (&mut *self.session, &mut *self.ledger, &mut *self.in_context);
+                    let heard = (session_id.as_deref(), compaction, &loaded_here[..]);
+                    if let Some(summary) = keep_what_was_heard(kept, heard) {
+                        emit(summary);
                     }
                 }
                 Ok(Line::Requesting) => agents.waiting.requested(),
@@ -125,6 +126,8 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                     agent: of_agent,
                     results,
                 }) => {
+                    let by = of_agent.as_deref();
+                    self.in_context.hear(by, &results, &mut loaded_here);
                     let ended = (of_agent, refused.as_slice(), folder);
                     end_tools(results, ended, &mut agents, Instant::now(), &mut emit);
                 }
@@ -173,6 +176,19 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
         }
         answered
     }
+}
+
+fn keep_what_was_heard(
+    (session, ledger, in_context): (&mut Option<SessionId>, &mut Ledger, &mut InContext),
+    (session_id, compaction, loaded_here): (Option<&str>, Option<Compaction>, &[String]),
+) -> Option<ReplyEvent> {
+    if let Some(id) = session_id.and_then(SessionId::parse) {
+        *session = Some(id);
+    }
+    let Compaction { before, after } = compaction?;
+    ledger.summarized();
+    in_context.summarized(loaded_here);
+    Some(ReplyEvent::Compacted { before, after })
 }
 
 fn read_tokens(tokens: u64) -> Option<u64> {

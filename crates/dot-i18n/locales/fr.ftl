@@ -208,6 +208,7 @@ tool-fetch = ouvrir
 tool-search-web = web
 tool-delegate = déléguer
 tool-message = message
+tool-skill = skill
 tool-other = outil
 
 ## Conversation, how a tool ended, after what it worked on

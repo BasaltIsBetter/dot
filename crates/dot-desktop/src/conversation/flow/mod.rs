@@ -1,6 +1,7 @@
 mod activity;
 mod below;
 mod frame;
+mod loaded;
 mod pause;
 mod question;
 mod recall;
@@ -19,6 +20,7 @@ use std::time::Instant;
 use dot_api::{Image, ImageError, ImageLabel, Opening, Prompt, Text, Translator};
 use winit::dpi::PhysicalPosition;
 
+use self::loaded::LoadedSkills;
 use self::reply::Pacer;
 use self::running::Marker;
 use self::select::Selecting;
@@ -71,6 +73,7 @@ pub(crate) struct Conversation {
     pacer: Option<Pacer>,
     opened: Option<Opened>,
     recalling: Option<Recalling>,
+    loaded: LoadedSkills,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -294,6 +297,7 @@ impl Conversation {
             self.transcript.attach(label, now);
         }
         self.transcript.begin_reply(now);
+        self.loaded.ask();
         let exchange = self.transcript.exchanges().saturating_sub(1);
         self.instrument.start(exchange, now);
         self.writing = false;

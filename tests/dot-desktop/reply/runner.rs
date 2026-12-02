@@ -9,9 +9,9 @@ use dot_api::{
 
 use super::*;
 use crate::keeping::tests::{MemoryArchive, MemoryJournal};
-use crate::reply::Listed;
+use crate::reply::Loaded;
 use crate::reply::RecordingWakefulness;
-use crate::reply::listed::LISTED;
+use crate::reply::loaded::LOADED;
 use crate::reply::recorder::Clock;
 use crate::reply::tests::{ScriptedChat, Settling, asked, connected, unkept, wait_until};
 use crate::sign_in::FakeConnector;
@@ -471,52 +471,54 @@ fn keeps_a_fresh_start_and_the_forgotten_memory() {
     assert_eq!(kept_by(&archive), [Happened::StartedOver]);
 }
 
-fn listed_news(received: &Receiver<ReplyNews>) -> Listed {
+fn loaded_news(received: &Receiver<ReplyNews>) -> Loaded {
     loop {
         let news = received.recv_timeout(PATIENCE).unwrap();
-        if let News::Listed(listed) = news.news {
-            return listed;
+        if let News::Loaded(loaded) = news.news {
+            return loaded;
         }
     }
 }
 
-fn change(name: &str, listed: bool, sequence: u64) -> Job {
-    Job::List(Change {
+fn change(name: &str, loaded: bool, sequence: u64) -> Job {
+    Job::Load(Change {
         name: name.to_owned(),
-        listed,
+        loaded,
         sequence,
     })
 }
 
-#[test]
-fn lists_a_skill_for_claude_and_says_what_claude_is_told_of() {
-    let chat = ScriptedChat::default();
-    let listed = Arc::clone(&chat.listed);
-    let (runner, _session, received) = started(chat);
-
-    runner.send(change("simplify", true, 1));
-    let first = listed_news(&received);
-    runner.send(change("rust-router", true, 2));
-    runner.send(change("simplify", false, 3));
-    let second = listed_news(&received);
-    let third = listed_news(&received);
-
-    assert_eq!(
-        (first.through, first.skills),
-        (1, vec!["simplify".to_owned()])
-    );
-    assert_eq!(second.through, 2);
-    assert_eq!(
-        (third.through, third.skills),
-        (3, vec!["rust-router".to_owned()])
-    );
-    assert_eq!(*listed.lock().unwrap(), ["rust-router"]);
+fn names_of(loaded: &Loaded) -> Vec<&str> {
+    loaded
+        .skills
+        .iter()
+        .map(|skill| skill.name.as_str())
+        .collect()
 }
 
 #[test]
-fn says_what_claude_is_told_of_when_asked() {
+fn loads_a_skill_for_claude_and_says_which_skills_are_loaded() {
+    let chat = ScriptedChat::default();
+    let loaded = Arc::clone(&chat.loaded);
+    let (runner, _session, received) = started(chat);
+
+    runner.send(change("simplify", true, 1));
+    let first = loaded_news(&received);
+    runner.send(change("rust-router", true, 2));
+    runner.send(change("simplify", false, 3));
+    let second = loaded_news(&received);
+    let third = loaded_news(&received);
+
+    assert_eq!((first.through, names_of(&first)), (1, vec!["simplify"]));
+    assert_eq!(second.through, 2);
+    assert_eq!((third.through, names_of(&third)), (3, vec!["rust-router"]));
+    assert_eq!(*loaded.lock().unwrap(), ["rust-router"]);
+}
+
+#[test]
+fn says_which_skills_are_loaded_when_asked() {
     let chat = ScriptedChat {
-        names: vec!["named".to_owned()],
+        in_context: vec!["held".to_owned()],
         ..ScriptedChat::default()
     };
     let (runner, _session, received) = started(chat);
@@ -524,14 +526,14 @@ fn says_what_claude_is_told_of_when_asked() {
     runner.send(Job::Report);
     runner.send(Job::Report);
 
-    assert_eq!(listed_news(&received).skills, ["named"]);
-    assert_eq!(listed_news(&received).skills, ["named"]);
+    assert_eq!(names_of(&loaded_news(&received)), ["held"]);
+    assert_eq!(names_of(&loaded_news(&received)), ["held"]);
 }
 
 #[test]
 fn after_a_reply_says_only_what_changed() {
     let chat = ScriptedChat {
-        names: vec!["named".to_owned()],
+        in_context: vec!["held".to_owned()],
         ..ScriptedChat::default()
     };
     let (runner, _session, received) = started(chat);
@@ -544,20 +546,14 @@ fn after_a_reply_says_only_what_changed() {
     let mut lists = Vec::new();
     loop {
         let news = received.recv_timeout(PATIENCE).unwrap();
-        if let News::Listed(listed) = news.news {
-            assert_eq!(news.id, LISTED);
-            let done = listed.through == 1;
-            lists.push(listed.skills);
+        if let News::Loaded(loaded) = news.news {
+            assert_eq!(news.id, LOADED);
+            let done = loaded.through == 1;
+            lists.push(names_of(&loaded).join(" "));
             if done {
                 break;
             }
         }
     }
-    assert_eq!(
-        lists,
-        [
-            vec!["named".to_owned()],
-            vec!["named".to_owned(), "simplify".to_owned()]
-        ]
-    );
+    assert_eq!(lists, ["held", "held simplify"]);
 }

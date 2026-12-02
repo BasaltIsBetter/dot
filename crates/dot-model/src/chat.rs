@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use dot_api::{
-    Cancellation, Chat, Compactor, Credential, Instructions, Memory, Neighbours, Permissions,
-    Prompt, Reading, Recalled, Reply, ReplyError, ReplyEvent, SkillCatalog, Summaries, Toolbox,
-    Tuning,
+    Cancellation, Chat, Compactor, Credential, Instructions, LoadedSkill, Memory, Neighbours,
+    Permissions, Prompt, Reading, Recalled, Reply, ReplyError, ReplyEvent, SkillCatalog, Summaries,
+    Toolbox, Tuning,
 };
 use dot_process::LoginPath;
 use serde::Serialize;
@@ -35,8 +35,12 @@ const CLAUDE_CODE: &str = "claude-code";
 ///
 /// Through Claude Code, the [`Tuning`] says which of the user's skills and agents Claude is told
 /// of, since each one it is told of is read again with every request. [`Chat::skill_catalog`]
-/// asks Claude Code which skills Dot may list or hide, and [`Chat::list_skill`] lists one or
-/// hides it again, as if a prompt had named it. With
+/// asks Claude Code which skills Dot may load or hide. [`Chat::load_skill`] loads one into the
+/// conversation, as if the user had typed `/name`: at the next prompt, a note after it asks
+/// Claude to load the skill with Claude Code's Skill tool before it answers, and Dot follows what
+/// Claude Code loads. A summary that Claude Code makes in another launch than the one that loaded
+/// a skill leaves the skill out, and the next prompt loads it again; a skill Claude Code does not
+/// offer any more is left out of the note. With
 /// [`Listing::WhenNamed`](dot_api::Listing::WhenNamed), before each prompt Dot asks Claude Code
 /// which skills and agents it has, then has it hide all of them but those a prompt of the
 /// conversation named: `/name` for a skill, `@name` for an agent of Claude Code, an agent that
@@ -305,12 +309,12 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
         Some(Arc::new(self.claude_code.catalog(self.toolbox.folder())))
     }
 
-    fn list_skill(&mut self, name: &str, listed: bool) {
-        self.claude_code.list_skill(name, listed);
+    fn load_skill(&mut self, name: &str, loaded: bool) {
+        self.claude_code.load_skill(name, loaded);
     }
 
-    fn listed_skills(&self) -> Vec<String> {
-        self.claude_code.listed_skills()
+    fn loaded_skills(&self) -> Vec<LoadedSkill> {
+        self.claude_code.loaded_skills()
     }
 }
 

@@ -24,7 +24,7 @@ fn named(skills: &[&str], agents: &[&str]) -> Named {
     Named {
         skills: skills.iter().map(|&name| name.to_owned()).collect(),
         agents: agents.iter().map(|&name| name.to_owned()).collect(),
-        containers: false,
+        ..Named::default()
     }
 }
 

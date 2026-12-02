@@ -118,10 +118,12 @@ fn reads_back_only_plain_names_and_no_more_than_1024() {
         skills: BTreeSet::from(["two words".to_owned(), "simplify".to_owned()]),
         agents,
         containers: true,
+        loaded: BTreeSet::from(["x) Bash(rm".to_owned(), "tdd".to_owned()]),
     }
     .bounded();
 
     assert_eq!(read.skills, BTreeSet::from(["simplify".to_owned()]));
+    assert_eq!(read.loaded, BTreeSet::from(["tdd".to_owned()]));
     assert_eq!(read.agents.len(), 1_024);
     assert!(!read.agents.contains("x) Bash(rm"));
     assert!(read.containers);
@@ -132,8 +134,8 @@ fn writes_only_what_was_named() {
     let empty = Named::default();
     let named = Named {
         skills: BTreeSet::from(["simplify".to_owned()]),
-        agents: BTreeSet::new(),
         containers: true,
+        ..Named::default()
     };
 
     assert!(empty.is_empty());
@@ -161,6 +163,36 @@ fn writes_only_what_was_named() {
             ..Named::default()
         }
         .is_empty()
+    );
+    let loaded = Named {
+        loaded: BTreeSet::from(["tdd".to_owned()]),
+        ..Named::default()
+    };
+    assert!(!loaded.is_empty());
+    assert_eq!(
+        serde_json::to_value(&loaded).unwrap(),
+        json!({"loaded": ["tdd"]})
+    );
+}
+
+#[test]
+fn keeps_only_the_loaded_skills_listed_when_the_session_is_lost() {
+    let named = Named {
+        skills: BTreeSet::from(["named-in-a-prompt".to_owned(), "tdd".to_owned()]),
+        agents: BTreeSet::from(["reviewer".to_owned()]),
+        containers: true,
+        loaded: BTreeSet::from(["tdd".to_owned()]),
+    };
+
+    let kept = named.only_loaded();
+
+    assert_eq!(
+        kept,
+        Named {
+            skills: BTreeSet::from(["tdd".to_owned()]),
+            loaded: BTreeSet::from(["tdd".to_owned()]),
+            ..Named::default()
+        }
     );
 }
 

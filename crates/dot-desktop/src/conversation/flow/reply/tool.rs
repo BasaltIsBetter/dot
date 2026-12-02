@@ -40,6 +40,7 @@ pub(super) fn started(tool: &ToolUse, translator: &impl Translator) -> Tool {
         | ToolKind::SearchWeb
         | ToolKind::Delegate
         | ToolKind::Message
+        | ToolKind::Skill
         | ToolKind::Other => subject,
     };
     Tool {
@@ -108,7 +109,7 @@ const fn glyph_of(kind: ToolKind) -> Glyph {
         ToolKind::Delegate => Glyph::Agents,
         ToolKind::Fetch | ToolKind::SearchWeb => Glyph::Web,
         ToolKind::Message => Glyph::Message,
-        ToolKind::Other => Glyph::Other,
+        ToolKind::Skill | ToolKind::Other => Glyph::Other,
     }
 }
 

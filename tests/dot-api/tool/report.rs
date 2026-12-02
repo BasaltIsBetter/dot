@@ -13,6 +13,7 @@ fn names_each_kind_of_tool_with_its_own_text() {
         (ToolKind::SearchWeb, Text::ToolSearchWeb),
         (ToolKind::Delegate, Text::ToolDelegate),
         (ToolKind::Message, Text::ToolMessage),
+        (ToolKind::Skill, Text::ToolSkill),
         (ToolKind::Other, Text::ToolOther),
     ];
 

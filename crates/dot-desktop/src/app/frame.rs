@@ -127,7 +127,9 @@ impl<P: Parts> DesktopApp<'_, P> {
         let steady = self.settings.caret == CaretBlink::Steady;
         let colours = self.colours();
         let active = self.sessions.active_mut();
+        let skills = &active.skills;
         let conversation = &mut active.conversation;
+        conversation.see_loaded(skills.loaded(), |name| skills.is_in_context(name));
         conversation.point(pointer);
         conversation.hold_caret(steady);
         conversation.colour(colours);

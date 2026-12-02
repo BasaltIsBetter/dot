@@ -46,6 +46,20 @@ fn keeps_a_message_between_sessions_under_a_stable_name() {
 }
 
 #[test]
+fn keeps_a_skill_loaded_into_the_conversation_under_a_stable_name() {
+    written_as(
+        &ReplyEvent::ToolStarted {
+            id: "s1".to_owned(),
+            tool: ToolUse {
+                kind: ToolKind::Skill,
+                subject: "rust-router".to_owned(),
+            },
+        },
+        r#"{"tool-started":{"id":"s1","tool":{"kind":"skill","subject":"rust-router"}}}"#,
+    );
+}
+
+#[test]
 fn keeps_tools_under_stable_names() {
     written_as(
         &ReplyEvent::ToolStarted {

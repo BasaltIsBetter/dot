@@ -146,6 +146,18 @@ fn shows_claude_code_s_tools() {
             ToolKind::Delegate,
             "Plan",
         ),
+        (
+            "Skill",
+            json!({"skill": "rust-router"}),
+            ToolKind::Skill,
+            "rust-router",
+        ),
+        (
+            "Skill",
+            json!({"skill": "/figma:figma-use", "args": "a page"}),
+            ToolKind::Skill,
+            "figma:figma-use",
+        ),
         ("SomethingNew", json!({}), ToolKind::Other, "SomethingNew"),
     ];
 

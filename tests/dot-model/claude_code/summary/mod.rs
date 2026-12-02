@@ -110,3 +110,34 @@ fn hides_what_was_not_named_before_summarizing_too() {
         })
     );
 }
+
+#[test]
+fn a_summary_between_two_prompts_leaves_every_loaded_skill_out() {
+    use crate::claude_code::tests::{speaking_the_protocol, when_named};
+
+    let claude = speaking_the_protocol("summary-skills");
+    let mut chat = when_named(claude.chat());
+    chat.load_skill("simplify", true);
+    chat.in_context = serde_json::from_value(serde_json::json!(["simplify"])).unwrap();
+
+    chat.summarize(None, &Cancellation::new()).unwrap();
+
+    assert!(chat.in_context.is_empty());
+    assert!(!chat.loaded_skills()[0].in_context);
+}
+
+#[test]
+fn a_summary_that_did_not_happen_keeps_the_loaded_skills() {
+    use crate::claude_code::tests::FakeClaude;
+
+    let claude = FakeClaude::running(
+        "summary-none",
+        &format!("#!/bin/sh\nIFS= read -r prompt\nprintf '%s\\n' '{RESULT}'\n"),
+    );
+    let mut chat = claude.chat();
+    chat.in_context = serde_json::from_value(serde_json::json!(["simplify"])).unwrap();
+
+    chat.summarize(None, &Cancellation::new()).unwrap();
+
+    assert!(chat.in_context.holds("simplify"));
+}

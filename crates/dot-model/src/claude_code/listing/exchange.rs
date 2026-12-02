@@ -32,6 +32,12 @@ pub(crate) struct Opening<'a> {
     pub(crate) describes: &'a dyn Fn(&str) -> bool,
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct Answered {
+    pub(crate) rewrites: Vec<(usize, Rewrite)>,
+    pub(crate) every_skill: Option<Offered>,
+}
+
 #[derive(Serialize)]
 struct RequestLine<'a> {
     #[serde(rename = "type")]
@@ -72,11 +78,7 @@ struct Body<'a> {
     response: Value,
 }
 
-pub(crate) fn open(
-    opening: Opening<'_>,
-    typed: &str,
-    inbox: &mut impl Inbox,
-) -> Vec<(usize, Rewrite)> {
+pub(crate) fn open(opening: Opening<'_>, typed: &str, inbox: &mut impl Inbox) -> Answered {
     let Opening {
         listings,
         named,
@@ -84,19 +86,21 @@ pub(crate) fn open(
     } = opening;
     let mentioned = mentions(typed);
     if !listings.hide_something() && mentioned.is_empty() {
-        return Vec::new();
+        return Answered::default();
     }
     let Some(answer) = ask(inbox, INITIALIZE, None) else {
         tracing::warn!(
             "Claude Code did not say which skills and agents it has: Claude is told of all of them"
         );
-        return Vec::new();
+        return Answered::default();
     };
     let mut offered = Offered::of_initialize(&answer);
+    let mut knows_every_skill = false;
     if listings.skills == Listing::WhenNamed
         && let Some(menu) = ask(inbox, SKILLS_MENU, None)
     {
         offered.add_menu(&menu);
+        knows_every_skill = true;
     }
 
     let rewrites = named.take(resolve(&mentioned, &offered, describes));
@@ -108,7 +112,10 @@ pub(crate) fn open(
             "Claude Code did not take the settings that hide skills and agents: Claude is told of all of them"
         );
     }
-    rewrites
+    Answered {
+        rewrites,
+        every_skill: knows_every_skill.then_some(offered),
+    }
 }
 
 pub(crate) fn ask(

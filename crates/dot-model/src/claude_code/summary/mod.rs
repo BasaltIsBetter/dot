@@ -89,6 +89,7 @@ impl ClaudeCodeChat {
 
         if let Some(compaction) = summarized.map_err(failed)? {
             self.ledger.summarized();
+            self.in_context.clear();
             self.unannounced = Some(compaction);
         }
         Ok(())

@@ -115,12 +115,12 @@ fn a_chat_that_keeps_no_memory_remembers_nothing() {
 }
 
 #[test]
-fn a_chat_without_skills_lists_none_and_has_no_catalog() {
+fn a_chat_without_skills_loads_none_and_has_no_catalog() {
     let mut forgetful = Forgetful;
 
-    forgetful.list_skill("rust-router", true);
+    forgetful.load_skill("rust-router", true);
 
-    assert_eq!(forgetful.listed_skills(), Vec::<String>::new());
+    assert_eq!(forgetful.loaded_skills(), Vec::<LoadedSkill>::new());
     assert!(forgetful.skill_catalog().is_none());
 }
 

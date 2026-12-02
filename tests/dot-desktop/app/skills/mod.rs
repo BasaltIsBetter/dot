@@ -41,7 +41,7 @@ impl SkillCatalog for Shelf {
 struct Opened {
     app: TestApp,
     receiver: Receiver<Delivery>,
-    listed: Arc<Mutex<Vec<String>>>,
+    loaded: Arc<Mutex<Vec<String>>>,
     favorites: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
@@ -59,7 +59,7 @@ fn chatting_with(read: Option<Result<Vec<Skill>, CatalogFailure>>) -> Opened {
         pieces: vec![ReplyEvent::Text("Bonjour".into())],
         ..ScriptedChat::default()
     };
-    let listed = Arc::clone(&chat.listed);
+    let loaded = Arc::clone(&chat.loaded);
     let preferences = MemoryPreferences::default();
     let favorites = Arc::clone(&preferences.favorites);
     let (sender, receiver) = mpsc::channel();
@@ -85,7 +85,7 @@ fn chatting_with(read: Option<Result<Vec<Skill>, CatalogFailure>>) -> Opened {
     Opened {
         app,
         receiver,
-        listed,
+        loaded,
         favorites,
     }
 }
@@ -275,14 +275,28 @@ fn enter_loads_the_skill_chosen_for_claude_and_the_bar_counts_it() {
         opened.app.sessions.active().skills.loaded(),
         ["rust-router"]
     );
-    let listed = Arc::clone(&opened.listed);
-    wait_until("Claude is told of the skill", || {
-        *listed.lock().unwrap() == ["rust-router"]
+    let loaded = Arc::clone(&opened.loaded);
+    wait_until("Claude has the skill loaded", || {
+        *loaded.lock().unwrap() == ["rust-router"]
     });
     act(&mut opened.app, named(NamedKey::Escape));
     until(&mut opened, "the report arrives", |app| {
         shown_strip(app).contains("status-skills-listed")
     });
+}
+
+#[test]
+fn a_loaded_skill_waits_beside_the_conversation_once_the_page_is_closed() {
+    let mut opened = read_and_opened();
+    act(&mut opened.app, named(NamedKey::Enter));
+
+    act(&mut opened.app, named(NamedKey::Escape));
+    until(&mut opened, "the page closes", |app| {
+        !app.skills_page.is_open()
+    });
+    act(&mut opened.app, WindowAction::Paint);
+
+    assert!(texts(&opened.app).contains(&"◇ rust-router".to_owned()));
 }
 
 #[test]
@@ -301,9 +315,9 @@ fn backspace_unloads_the_last_skill_loaded() {
         opened.app.sessions.active().skills.loaded(),
         ["rust-router"]
     );
-    let listed = Arc::clone(&opened.listed);
-    wait_until("Claude is no longer told of it", || {
-        *listed.lock().unwrap() == ["rust-router"]
+    let loaded = Arc::clone(&opened.loaded);
+    wait_until("Claude no longer has it loaded", || {
+        *loaded.lock().unwrap() == ["rust-router"]
     });
 }
 
@@ -374,10 +388,10 @@ fn dragging_the_conversation_out_forgets_it_but_keeps_the_skills() {
         opened.app.sessions.active().skills.loaded(),
         ["rust-router"]
     );
-    let listed = Arc::clone(&opened.listed);
+    let loaded = Arc::clone(&opened.loaded);
     wait_until(
-        "the skill stays listed once the conversation is forgotten",
-        || listed.lock().unwrap().contains(&"rust-router".to_owned()),
+        "the skill stays loaded once the conversation is forgotten",
+        || loaded.lock().unwrap().contains(&"rust-router".to_owned()),
     );
 }
 

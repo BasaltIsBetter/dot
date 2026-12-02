@@ -332,6 +332,8 @@ texts! {
     ToolDelegate = "tool-delegate",
     /// Conversation: a message written to another session of the window, or received from one.
     ToolMessage = "tool-message",
+    /// Conversation: a tool that loads one of the user's skills into the conversation.
+    ToolSkill = "tool-skill",
     /// Conversation: any other tool, in front of its name.
     ToolOther = "tool-other",
     /// Conversation: a tool could not do what Claude asked.

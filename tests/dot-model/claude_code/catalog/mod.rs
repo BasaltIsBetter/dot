@@ -1,10 +1,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use dot_api::{AccessToken, ApiKey, Effort, Model, Tuning};
+use dot_api::{AccessToken, ApiKey, Effort, Model};
 
 use super::*;
-use crate::claude_code::Listings;
 use crate::claude_code::tests::FakeClaude;
 
 const OFFERED: &str = r#"{"type":"control_response","response":{"subtype":"success","request_id":"dot-catalog-offered","response":{"commands":[]}}}"#;
@@ -164,75 +163,4 @@ fn stops_claude_code_when_cancelled() {
 
     assert_eq!(refused.failure(), CatalogFailure::Stopped);
     assert!(started.elapsed() < LONGEST_WAIT);
-}
-
-#[test]
-fn lists_a_skill_and_hides_it_again() {
-    let mut chat = ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None)
-        .listing(Listings::of(&tuning(Listing::WhenNamed)));
-
-    chat.list_skill("simplify", true);
-    chat.list_skill("rust-router", true);
-    chat.list_skill("rust-router", true);
-    assert_eq!(chat.listed_skills(), ["rust-router", "simplify"]);
-
-    chat.list_skill("rust-router", false);
-    chat.list_skill("never-listed", false);
-    assert_eq!(chat.listed_skills(), ["simplify"]);
-}
-
-#[test]
-fn lists_no_name_a_setting_could_not_hold() {
-    let mut chat = ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None)
-        .listing(Listings::of(&tuning(Listing::WhenNamed)));
-
-    for name in ["", "two words", "x) Bash(rm"] {
-        chat.list_skill(name, true);
-    }
-
-    assert_eq!(chat.listed_skills(), Vec::<String>::new());
-}
-
-#[test]
-fn lists_at_most_1024_skills() {
-    let mut chat = ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None)
-        .listing(Listings::of(&tuning(Listing::WhenNamed)));
-
-    for index in 0..1_100 {
-        chat.list_skill(&format!("skill-{index}"), true);
-    }
-
-    assert_eq!(chat.listed_skills().len(), 1_024);
-}
-
-#[test]
-fn lists_nothing_by_hand_when_every_skill_is_listed() {
-    let mut chat = ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None)
-        .listing(Listings::of(&tuning(Listing::Always)));
-
-    chat.list_skill("simplify", true);
-
-    assert_eq!(chat.listed_skills(), Vec::<String>::new());
-}
-
-#[test]
-fn starting_over_forgets_the_skills_listed() {
-    let mut chat = ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None)
-        .listing(Listings::of(&tuning(Listing::WhenNamed)));
-    chat.list_skill("simplify", true);
-
-    chat.reset();
-
-    assert_eq!(chat.listed_skills(), Vec::<String>::new());
-}
-
-fn tuning(skills: Listing) -> Tuning {
-    Tuning {
-        model: Model::OPUS_5_5,
-        effort: Effort::High,
-        summaries: dot_api::Summaries::LeftToClaude,
-        compaction: dot_api::OutputCompaction::FULL,
-        skills,
-        agents: Listing::WhenNamed,
-    }
 }

@@ -43,6 +43,9 @@ impl Conversation {
                 if tool.kind == ToolKind::Delegate && self.transcript.is_live() {
                     self.agents.start(id.clone(), tool.subject.clone(), now);
                 }
+                if tool.kind == ToolKind::Skill && self.transcript.is_live() {
+                    self.loaded.start(&id, &tool.subject);
+                }
                 let tool = started(&tool, translator);
                 self.transcript.start_tool(id, tool, now);
             }
@@ -52,6 +55,8 @@ impl Conversation {
                 self.touched.record(*change);
             }
             ReplyEvent::ToolEnded { id, end } => {
+                let exchange = self.transcript.exchanges().saturating_sub(1);
+                self.loaded.end(&id, end, exchange);
                 let result = result(end, translator);
                 self.agents.end(&id, now);
                 let aside = match self.agents.get(&id) {
@@ -97,6 +102,7 @@ impl Conversation {
         now: Instant,
     ) {
         self.question = None;
+        self.loaded.land(now);
         self.agents.end_working(now);
         self.instrument.end(written, now);
         self.transcript.end_reply(notice, now);

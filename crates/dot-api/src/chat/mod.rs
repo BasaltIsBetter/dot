@@ -20,7 +20,7 @@ use crate::tool::Permissions;
 pub use self::event::{AgentEvent, LIVE_OUTPUT_LINES, ReplyEvent};
 pub use self::memory::{Memory, Recalled};
 pub use self::prompt::{Image, ImageError, ImageFormat, Prompt};
-pub use self::skill::{CatalogError, CatalogFailure, Skill, SkillCatalog};
+pub use self::skill::{CatalogError, CatalogFailure, LoadedSkill, Skill, SkillCatalog};
 
 /// What a reply has consumed, whether Claude finished it or not.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,20 +159,21 @@ pub trait Chat: Send {
         None
     }
 
-    /// Tells Claude of the skill `name` from the next prompt on when `listed` is true, as if a
-    /// prompt had named it; hides it again when `listed` is false, even if a prompt named it.
+    /// Loads the skill `name` into the conversation when `loaded` is true, as if the user had
+    /// typed `/name`: Claude loads it at the next prompt, before it answers, then has it for the
+    /// rest of the conversation, and loads it again at the prompt after a summary that left it
+    /// out. When `loaded` is false, Dot no longer has it loaded nor lists it to Claude, even if a
+    /// prompt named it; what Claude already read of it stays.
     ///
-    /// Lasts until the conversation starts over. A skill hidden in the middle of a conversation
-    /// stays in what Claude already read. Does nothing for a [`Chat`] that leaves this method
-    /// alone.
-    fn list_skill(&mut self, _name: &str, _listed: bool) {}
+    /// Lasts until the conversation starts over. Does nothing for a [`Chat`] that leaves this
+    /// method alone.
+    fn load_skill(&mut self, _name: &str, _loaded: bool) {}
 
-    /// Returns the skills Claude is told of in this conversation besides those it always is:
-    /// those [`Chat::list_skill`] listed and those a prompt named, in the order of their names.
+    /// Returns the skills [`Chat::load_skill`] loaded into this conversation, in the order of
+    /// their names, each with whether Claude has it in its context now.
     ///
-    /// Empty for a [`Chat`] that leaves this method alone, and for one that tells Claude of every
-    /// skill anyway.
-    fn listed_skills(&self) -> Vec<String> {
+    /// Empty for a [`Chat`] that leaves this method alone.
+    fn loaded_skills(&self) -> Vec<LoadedSkill> {
         Vec::new()
     }
 }

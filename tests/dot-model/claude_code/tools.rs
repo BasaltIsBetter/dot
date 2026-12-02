@@ -24,6 +24,7 @@ fn reads_each_tool_result_of_a_line() {
                 agent_tokens: None,
                 in_background: false,
                 change: None,
+                skill: None,
             },
             ToolResult {
                 id: "toolu_2".to_owned(),
@@ -32,6 +33,7 @@ fn reads_each_tool_result_of_a_line() {
                 agent_tokens: None,
                 in_background: false,
                 change: None,
+                skill: None,
             },
         ]
     );
@@ -159,4 +161,59 @@ fn reads_the_change_of_the_one_result_of_a_line() {
     assert_eq!(read[0].change.as_ref().unwrap().path, "/p/a.rs");
     assert_eq!(results(failed)[0].change, None);
     assert!(results(two).iter().all(|result| result.change.is_none()));
+}
+
+fn line_of(content: &Value, tool_use_result: &Value) -> Value {
+    json!({"type": "user", "message": {"role": "user", "content": content},
+        "parent_tool_use_id": null, "tool_use_result": tool_use_result})
+}
+
+#[test]
+fn reads_the_skill_claude_code_loaded() {
+    let launched = line_of(
+        &json!([{"type": "tool_result", "tool_use_id": "toolu_1",
+            "content": "Launching skill: rust-router"}]),
+        &json!({"success": true, "commandName": "rust-router"}),
+    );
+
+    let read = results(launched);
+
+    assert_eq!(read[0].skill.as_deref(), Some("rust-router"));
+    assert_eq!(read[0].detail, Detail::Nothing);
+}
+
+#[test]
+fn reads_no_skill_from_a_launch_that_did_not_succeed() {
+    let one = |content: &Value, tool_use_result: Value| results(line_of(content, &tool_use_result));
+    let block = json!([{"type": "tool_result", "tool_use_id": "toolu_1"}]);
+    let failed = json!([{"type": "tool_result", "tool_use_id": "toolu_1", "is_error": true}]);
+    let two = json!([{"type": "tool_result", "tool_use_id": "toolu_1"},
+        {"type": "tool_result", "tool_use_id": "toolu_2"}]);
+    let launched = json!({"success": true, "commandName": "rust-router"});
+
+    let unsuccessful = one(
+        &block,
+        json!({"success": false, "commandName": "rust-router"}),
+    );
+    let said_as_text = one(
+        &block,
+        json!({"success": "true", "commandName": "rust-router"}),
+    );
+    let unnamed = one(&block, json!({"success": true}));
+    let not_a_name = one(&block, json!({"success": true, "commandName": "two words"}));
+
+    for read in [
+        unsuccessful,
+        said_as_text,
+        unnamed,
+        not_a_name,
+        one(&failed, launched.clone()),
+    ] {
+        assert_eq!(read[0].skill, None);
+    }
+    assert!(
+        one(&two, launched)
+            .iter()
+            .all(|result| result.skill.is_none())
+    );
 }

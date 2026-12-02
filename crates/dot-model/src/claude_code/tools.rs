@@ -4,10 +4,13 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::change::of_claude_code;
+use crate::claude_code::listing::is_a_plain_name;
 use crate::claude_code::output::tokens_handed_back;
 
 const TOOL_RESULT: &str = "tool_result";
 const IS_ASYNC: &str = "isAsync";
+const SUCCESS: &str = "success";
+const COMMAND_NAME: &str = "commandName";
 const ADDED: char = '+';
 const REMOVED: char = '-';
 
@@ -19,6 +22,7 @@ pub(crate) struct ToolResult {
     pub(crate) agent_tokens: Option<u64>,
     pub(crate) in_background: bool,
     pub(crate) change: Option<FileChange>,
+    pub(crate) skill: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -58,10 +62,13 @@ pub(crate) fn tool_results(line: UserLine) -> (Option<String>, Vec<ToolResult>) 
         .filter_map(|block| ResultBlock::deserialize(block).ok())
         .filter(|block| block.kind == TOOL_RESULT)
         .collect();
-    let mut change = match blocks.as_slice() {
-        [block] if !block.is_error => of_claude_code(&line.tool_use_result),
-        _ => None,
-    };
+    let alone_and_done = matches!(blocks.as_slice(), [block] if !block.is_error);
+    let mut change = alone_and_done
+        .then(|| of_claude_code(&line.tool_use_result))
+        .flatten();
+    let mut skill = alone_and_done
+        .then(|| loaded_skill(&line.tool_use_result))
+        .flatten();
     let results = blocks
         .into_iter()
         .map(|block| ToolResult {
@@ -71,9 +78,18 @@ pub(crate) fn tool_results(line: UserLine) -> (Option<String>, Vec<ToolResult>) 
             agent_tokens,
             in_background,
             change: change.take(),
+            skill: skill.take(),
         })
         .collect();
     (line.parent_tool_use_id, results)
+}
+
+fn loaded_skill(result: &Value) -> Option<String> {
+    if result.get(SUCCESS) != Some(&Value::Bool(true)) {
+        return None;
+    }
+    let name = result.get(COMMAND_NAME).and_then(Value::as_str)?;
+    is_a_plain_name(name).then(|| name.to_owned())
 }
 
 fn detail_of(result: &Value) -> Detail {

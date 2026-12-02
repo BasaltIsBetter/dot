@@ -8,6 +8,14 @@ use crate::conversation::flow::Conversation;
 use crate::conversation::instrument::{Cluster, Crew, CrewLook};
 use crate::conversation::stage::Stage;
 
+const INSTRUMENT_ROWS: f32 = 3.0;
+
+pub(super) struct Beside {
+    pub(super) panes: Vec<Pane>,
+    pub(super) marks: Vec<Rectangle>,
+    pub(super) span: [f32; 2],
+}
+
 impl Conversation {
     pub(super) fn keep_the_silhouette(&mut self, layout: &Layout) {
         if !self.silhouette.is_at(layout.scale()) {
@@ -29,13 +37,15 @@ impl Conversation {
         silhouette: &Silhouette,
         now: Instant,
         translator: &impl Translator,
-    ) -> Option<(Vec<Pane>, Vec<Rectangle>)> {
+    ) -> Option<Beside> {
         stage.gutter?;
         let reading = self.instrument.reading(now)?;
         let cluster = Cluster::of(&reading, band, stage, layout, translator);
         let mut panes = Vec::from(cluster.panes);
         let mut marks = cluster.marks;
+        let mut rows = INSTRUMENT_ROWS;
         if let Some(crew) = Crew::of(&self.agents, now) {
+            rows += 1.0;
             let look = CrewLook {
                 silhouette,
                 tool: self.colours.tool,
@@ -51,7 +61,12 @@ impl Conversation {
             panes.extend(drawn.panes);
             marks.extend(drawn.marks);
         }
-        Some((panes, marks))
+        let grid = cluster.grid;
+        Some(Beside {
+            panes,
+            marks,
+            span: [grid.first_top, grid.first_top + grid.row * rows],
+        })
     }
 
     pub(super) fn crew_is_cooling(&self, now: Instant) -> bool {

@@ -116,3 +116,49 @@ fn takes_up_nothing_named_from_a_value_of_another_shape() {
         assert_eq!(chat.named, Named::default(), "{named}");
     }
 }
+
+#[test]
+fn takes_up_the_skills_loaded_even_before_claude_code_gave_a_session() {
+    let mut before = fresh();
+    before.load_skill("tdd", true);
+    let mut after = fresh();
+
+    after.take_up(&kept_of(&before));
+
+    assert_eq!(after.session, None);
+    assert_eq!(after.named, before.named);
+    assert_eq!(after.loaded_skills(), before.loaded_skills());
+}
+
+#[test]
+fn takes_up_what_claude_had_in_its_context_with_its_session_only() {
+    let mut before = fresh();
+    before.session = SessionId::parse(SESSION_ID);
+    before.load_skill("tdd", true);
+    before.in_context = InContext::deserialize(json!(["tdd"])).unwrap();
+    let kept = kept_of(&before);
+    let mut after = fresh();
+    let mut without_session = fresh();
+    let mut no_session = kept.clone();
+    no_session.as_object_mut().unwrap().remove("session");
+
+    after.take_up(&kept);
+    without_session.take_up(&no_session);
+
+    assert_eq!(kept["in_context"], json!(["tdd"]));
+    assert!(after.in_context.holds("tdd"));
+    assert!(without_session.in_context.is_empty());
+}
+
+#[test]
+fn writes_nothing_in_context_until_something_is_and_takes_up_only_plain_names() {
+    let mut chat = fresh();
+    chat.session = SessionId::parse(SESSION_ID);
+    let mut after = fresh();
+
+    after.take_up(&json!({"session": SESSION_ID, "in_context": ["tdd", "two words"]}));
+
+    assert_eq!(kept_of(&chat).get("in_context"), None);
+    assert!(after.in_context.holds("tdd"));
+    assert!(!after.in_context.holds("two words"));
+}

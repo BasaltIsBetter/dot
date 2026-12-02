@@ -1102,17 +1102,23 @@ fn alone_claude_gets_no_message_tool() {
 }
 
 #[test]
-fn lists_the_skills_through_claude_code() {
+fn loads_the_skills_through_claude_code() {
     let mut tuning = tuned(Model::OPUS_5_5, Effort::High);
     tuning.skills = dot_api::Listing::WhenNamed;
     let mut chat = chat_with("http://127.0.0.1:9/v1/messages");
     chat.tune(tuning);
 
-    chat.list_skill("simplify", true);
-    chat.list_skill("rust-router", true);
-    chat.list_skill("simplify", false);
+    chat.load_skill("simplify", true);
+    chat.load_skill("rust-router", true);
+    chat.load_skill("simplify", false);
 
-    assert_eq!(chat.listed_skills(), ["rust-router"]);
+    assert_eq!(
+        chat.loaded_skills(),
+        [dot_api::LoadedSkill {
+            name: "rust-router".to_owned(),
+            in_context: false,
+        }]
+    );
 }
 
 #[test]

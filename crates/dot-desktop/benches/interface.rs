@@ -22,10 +22,19 @@ const STYLED_HISTORY: usize = 1_000;
 const DRAFT: usize = 1_000_000;
 const DRAFT_COLUMNS: usize = 94;
 const KEPT_EXCHANGES: usize = 100;
+const SKILLED_HISTORY: usize = 1_000;
+const SKILLS_LOADED: usize = 4;
 
 fn frame_of_a_long_history(criterion: &mut Criterion) {
     let mut conversation = ConversationBench::with_history(HISTORY);
     criterion.bench_function("frame/history_100k", |bench| {
+        bench.iter(|| black_box(conversation.frame()));
+    });
+}
+
+fn frame_with_skills_loaded(criterion: &mut Criterion) {
+    let mut conversation = ConversationBench::with_skills_loaded(SKILLED_HISTORY, SKILLS_LOADED);
+    criterion.bench_function("frame/skills_loaded", |bench| {
         bench.iter(|| black_box(conversation.frame()));
     });
 }
@@ -201,6 +210,7 @@ fn text_kept_shaped(criterion: &mut Criterion) {
 criterion_group!(
     interface,
     frame_of_a_long_history,
+    frame_with_skills_loaded,
     frame_of_a_styled_history,
     frames_with_tools,
     frames_with_commands,

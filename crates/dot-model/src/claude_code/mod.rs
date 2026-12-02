@@ -4,10 +4,13 @@ mod error;
 mod launch;
 mod listen;
 mod listing;
+mod loading;
 mod memory;
 
 #[cfg(feature = "bench")]
 pub(crate) use self::listen::{Incoming, Listener as BenchListener, QUEUED, read_lines};
+#[cfg(feature = "bench")]
+pub(crate) use self::loading::InContext as BenchInContext;
 #[cfg(feature = "bench")]
 pub(crate) use self::output::parse;
 #[cfg(feature = "bench")]
@@ -34,6 +37,7 @@ use crate::claude_code::launch::{
 };
 use crate::claude_code::listen::{Asking, Heard, Listened, Listener, live_outputs};
 use crate::claude_code::listing::{Named, Opening, names_a_container};
+use crate::claude_code::loading::InContext;
 use crate::claude_code::output::Compaction;
 use crate::claude_code::project::{Sources, Trust};
 use crate::claude_code::prompt_id::PromptId;
@@ -64,6 +68,7 @@ pub(crate) struct ClaudeCodeChat {
     trust: Trust,
     listings: Listings,
     named: Named,
+    in_context: InContext,
     session: Option<SessionId>,
     ledger: Ledger,
     unannounced: Option<Compaction>,
@@ -94,6 +99,7 @@ impl ClaudeCodeChat {
             trust: Trust::default(),
             listings: Listings::ALWAYS,
             named: Named::default(),
+            in_context: InContext::default(),
             session: None,
             ledger: Ledger::NOTHING_YET,
             unannounced: None,
@@ -214,6 +220,7 @@ impl ClaudeCodeChat {
         } = Listener {
             session: &mut self.session,
             ledger: &mut self.ledger,
+            in_context: &mut self.in_context,
             stdin: &mut stdin,
             hands,
             on_event,
@@ -251,6 +258,7 @@ impl ClaudeCodeChat {
 
     pub(crate) fn reset(&mut self) {
         self.forget_the_session();
+        self.named = Named::default();
         self.trust.forget();
     }
 
@@ -259,7 +267,8 @@ impl ClaudeCodeChat {
         self.ledger = Ledger::NOTHING_YET;
         self.unannounced = None;
         self.billed = 0;
-        self.named = Named::default();
+        self.in_context.clear();
+        self.named = self.named.only_loaded();
     }
 
     fn options<'a>(

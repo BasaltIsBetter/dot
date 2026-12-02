@@ -13,6 +13,25 @@ impl Transcript {
         self.reply_start = self.entries.len();
     }
 
+    /// Returns the first row of what answers exchange `exchange`, counted from 0 at the first
+    /// prompt: that of the first entry after its prompt or note, its images left aside, that
+    /// takes rows before the next exchange opens; `None` for an exchange that does not exist
+    /// or whose answer shows nothing.
+    #[must_use]
+    pub fn answer_row(&self, exchange: usize) -> Option<usize> {
+        let opening = *self.prompts.get(exchange)?;
+        let next = self
+            .prompts
+            .get(exchange + 1)
+            .copied()
+            .unwrap_or(self.entries.len());
+        (opening + 1..next)
+            .find(|&position| {
+                self.takes_rows(position) && self.entries[position].kind != Kind::Attachment
+            })
+            .and_then(|position| self.first_row_of(position))
+    }
+
     /// Adds a `piece` of the reply, thinking or answer as `kind` says; nothing outside a reply.
     pub fn hear(&mut self, kind: Kind, piece: &str, now: Instant) {
         if !self.is_live() {

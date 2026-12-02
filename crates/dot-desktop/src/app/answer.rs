@@ -27,8 +27,8 @@ impl<P: Parts> DesktopApp<'_, P> {
                 conversation.ask(&permission, now, translator);
                 return;
             }
-            News::Listed(listed) => {
-                opened.skills.hear(listed.through, &listed.skills);
+            News::Loaded(loaded) => {
+                opened.skills.hear(loaded.through, &loaded.skills);
                 return;
             }
             News::Ended(Ok(reply)) => conversation.end_reply(None, Some(reply.output_tokens), now),

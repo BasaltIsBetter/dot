@@ -60,6 +60,7 @@ fn heard_and_spent(
     let spent = Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |event| heard.push(event),
@@ -141,6 +142,7 @@ fn base_heard(lines: &[&str], mut session: Option<SessionId>) -> Option<u64> {
     let heard = Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |_| {},
@@ -202,6 +204,7 @@ fn ledger_after(lines: &[&str]) -> Ledger {
     Listener {
         session: &mut session,
         ledger: &mut ledger,
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |_| {},
@@ -592,6 +595,7 @@ fn listened(receiver: &Receiver<Incoming>) -> Vec<ReplyEvent> {
     Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |event| events.push(event),
@@ -666,6 +670,7 @@ fn hands_back_the_error_that_cut_the_stream() {
     let listened = Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |_| {},
@@ -690,6 +695,7 @@ fn stops_listening_when_claude_code_can_no_longer_be_answered() {
     let heard = Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |_| {},

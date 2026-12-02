@@ -4,8 +4,8 @@ use std::thread;
 use std::time::Instant;
 
 use dot_api::{
-    Action, Cancellation, Cost, Decision, Detail, Permission, Permissions, ToolEnd, ToolKind,
-    ToolUse,
+    Action, Cancellation, Cost, Decision, Detail, LoadedSkill, Permission, Permissions, ToolEnd,
+    ToolKind, ToolUse,
 };
 
 use super::*;
@@ -500,6 +500,7 @@ fn reads_a_line_of_claude_code_up_to_sixteen_mebibytes() {
     let listened = Listener {
         session: &mut session,
         ledger: &mut Ledger::NOTHING_YET.clone(),
+        in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
         on_event: &mut |event| heard.push(event),
@@ -1423,4 +1424,147 @@ fn starts_nothing_when_the_reply_is_stopped_during_the_question() {
 
     assert_eq!(result.unwrap_err().failure(), ReplyFailure::Stopped);
     assert!(!claude.workspace().join("arguments.txt").exists());
+}
+
+const SKILL_LOADED: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_s1","content":"Launching skill: tdd"}]},"parent_tool_use_id":null,"tool_use_result":{"success":true,"commandName":"tdd"}}"#;
+const SKILL_LOADED_BY_AN_AGENT: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_s2","content":"Launching skill: tdd"}]},"parent_tool_use_id":"toolu_agent","tool_use_result":{"success":true,"commandName":"tdd"}}"#;
+const SUMMARIZED_HERE: &str = r#"{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":154908,"post_tokens":16764}}"#;
+const ASKED_TO_LOAD: &str = "Dot: the user loaded these skills into this conversation: `tdd`.";
+
+fn handed_text(claude: &FakeClaude) -> String {
+    let handed: serde_json::Value = serde_json::from_str(&claude.read("prompt.txt")).unwrap();
+    handed["message"]["content"].as_str().unwrap().to_owned()
+}
+
+fn printing_between(name: &str, between: &[&str]) -> FakeClaude {
+    let mut lines = vec![INIT, START, TEXT, OK];
+    lines.extend_from_slice(between);
+    lines.extend([ASSISTANT, END, RESULT]);
+    FakeClaude::printing(name, &lines, "")
+}
+
+#[test]
+fn asks_claude_after_the_prompt_to_load_the_skills_the_user_loaded() {
+    let claude = printing_between("load-asked", &[SKILL_LOADED]);
+    let mut chat = claude.chat();
+    chat.load_skill("tdd", true);
+
+    reply_to(&mut chat, "Write the parser").0.unwrap();
+
+    let handed = handed_text(&claude);
+    assert!(handed.starts_with("Write the parser\n\n"));
+    assert!(handed.contains(ASKED_TO_LOAD));
+    assert_eq!(
+        chat.loaded_skills(),
+        [LoadedSkill {
+            name: "tdd".to_owned(),
+            in_context: true,
+        }]
+    );
+}
+
+#[test]
+fn asks_no_more_once_claude_code_loaded_the_skill() {
+    let claude = printing_between("load-once", &[SKILL_LOADED]);
+    let mut chat = claude.chat();
+    chat.load_skill("tdd", true);
+    reply_to(&mut chat, "first").0.unwrap();
+
+    reply_to(&mut chat, "second").0.unwrap();
+
+    assert_eq!(handed_text(&claude), "second");
+}
+
+#[test]
+fn asks_again_while_claude_has_not_loaded_the_skill() {
+    let claude = printing_between("load-again", &[SKILL_LOADED_BY_AN_AGENT]);
+    let mut chat = claude.chat();
+    chat.load_skill("tdd", true);
+    reply_to(&mut chat, "first").0.unwrap();
+
+    reply_to(&mut chat, "second").0.unwrap();
+
+    assert!(handed_text(&claude).contains(ASKED_TO_LOAD));
+    assert!(!chat.loaded_skills()[0].in_context);
+}
+
+#[test]
+fn asks_again_after_a_summary_left_out_what_an_earlier_launch_loaded() {
+    let loading = printing_between("summary-earlier-load", &[SKILL_LOADED]);
+    let summarizing = printing_between("summary-earlier-summary", &[SUMMARIZED_HERE]);
+    let mut chat = loading.chat();
+    chat.load_skill("tdd", true);
+    reply_to(&mut chat, "first").0.unwrap();
+    chat.program = Some(summarizing.program());
+
+    reply_to(&mut chat, "second").0.unwrap();
+    let after_the_summary = chat.loaded_skills();
+    reply_to(&mut chat, "third").0.unwrap();
+
+    assert!(!after_the_summary[0].in_context);
+    assert!(handed_text(&loading).contains(ASKED_TO_LOAD));
+}
+
+#[test]
+fn keeps_what_the_launch_that_summarized_loaded_itself() {
+    let claude = printing_between("summary-same-launch", &[SKILL_LOADED, SUMMARIZED_HERE]);
+    let mut chat = claude.chat();
+    chat.load_skill("tdd", true);
+
+    reply_to(&mut chat, "first").0.unwrap();
+
+    assert!(chat.loaded_skills()[0].in_context);
+}
+
+#[test]
+fn keeps_the_skills_loaded_when_claude_code_lost_the_session() {
+    let claude = FakeClaude::printing("lost-session", &[], "exit 3");
+    let mut chat = claude.chat();
+    chat.load_skill("tdd", true);
+    chat.named.agents.insert("reviewer".to_owned());
+    chat.in_context = serde_json::from_value(serde_json::json!(["tdd"])).unwrap();
+
+    reply_to(&mut chat, "go").0.unwrap_err();
+
+    assert_eq!(
+        chat.loaded_skills(),
+        [LoadedSkill {
+            name: "tdd".to_owned(),
+            in_context: false,
+        }]
+    );
+    assert!(chat.named.agents.is_empty());
+}
+
+#[test]
+fn leaves_out_of_the_note_a_skill_claude_code_no_longer_offers() {
+    let claude = speaking_the_protocol("load-offered");
+    let mut chat = when_named(claude.chat());
+    chat.load_skill("simplify", true);
+    chat.load_skill("uninstalled", true);
+
+    reply_to(&mut chat, "go").0.unwrap();
+
+    let handed = received(&claude).last().unwrap()["message"]["content"].clone();
+    let handed = handed.as_str().unwrap();
+    assert!(handed.contains("`simplify`"));
+    assert!(!handed.contains("uninstalled"));
+}
+
+#[test]
+fn waits_for_a_prompt_that_is_no_command_to_ask_claude_to_load_a_skill() {
+    let claude = speaking_the_protocol("load-after-command");
+    let mut chat = claude.chat();
+    chat.load_skill("simplify", true);
+
+    reply_to(&mut chat, "/compact").0.unwrap();
+    reply_to(&mut chat, "Write the parser").0.unwrap();
+
+    let handed: Vec<String> = received(&claude)
+        .iter()
+        .filter(|line| line["type"] == "user")
+        .map(|line| line["message"]["content"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(handed[0], "/compact");
+    assert!(handed[1].starts_with("Write the parser\n\nDot: the user loaded these skills"));
 }

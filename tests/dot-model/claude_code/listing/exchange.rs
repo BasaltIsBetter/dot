@@ -94,6 +94,15 @@ fn opened(
     typed: &str,
     claude: &mut FakeClaudeCode,
 ) -> Vec<(usize, Rewrite)> {
+    answered(listings, named, typed, claude).rewrites
+}
+
+fn answered(
+    listings: Listings,
+    named: &mut Named,
+    typed: &str,
+    claude: &mut FakeClaudeCode,
+) -> Answered {
     let describes = |name: &str| name == "crane";
     let opening = Opening {
         listings,
@@ -277,4 +286,48 @@ fn tells_an_answer_to_its_own_request() {
     assert_eq!(heard(request, id), Heard::SomethingElse);
     assert_eq!(heard(b"not json", id), Heard::SomethingElse);
     assert_eq!(heard(NOISE.as_bytes(), id), Heard::SomethingElse);
+}
+
+#[test]
+fn tells_every_skill_claude_code_offers_once_it_read_its_menu() {
+    let mut claude = FakeClaudeCode::default();
+
+    let every_skill = answered(WHEN_NAMED, &mut Named::default(), "go", &mut claude).every_skill;
+
+    let every_skill = every_skill.unwrap();
+    assert!(every_skill.skill("simplify").is_some());
+    assert!(every_skill.skill("m01-ownership").is_some());
+    assert!(every_skill.skill("uninstalled").is_none());
+}
+
+#[test]
+fn does_not_tell_the_skills_without_their_menu() {
+    let names_one = Listings {
+        skills: Listing::Always,
+        agents: Listing::WhenNamed,
+    };
+    let mut refused = FakeClaudeCode {
+        refused: vec!["get_skills_dialog"],
+        ..FakeClaudeCode::default()
+    };
+    let mut silent = FakeClaudeCode {
+        refused: vec!["initialize"],
+        ..FakeClaudeCode::default()
+    };
+    let mut every_listed = FakeClaudeCode::default();
+
+    let without_menu = answered(WHEN_NAMED, &mut Named::default(), "go", &mut refused);
+    let without_names = answered(WHEN_NAMED, &mut Named::default(), "go", &mut silent);
+    let skills_listed = answered(names_one, &mut Named::default(), "go", &mut every_listed);
+    let nothing_asked = answered(
+        Listings::ALWAYS,
+        &mut Named::default(),
+        "go",
+        &mut FakeClaudeCode::default(),
+    );
+
+    assert!(without_menu.every_skill.is_none());
+    assert!(without_names.every_skill.is_none());
+    assert!(skills_listed.every_skill.is_none());
+    assert!(nothing_asked.every_skill.is_none());
 }

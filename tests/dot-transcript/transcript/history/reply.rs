@@ -1,6 +1,6 @@
 use super::*;
 use crate::line::TextWidth;
-use crate::transcript::history::tests::{after, texts, transcript};
+use crate::transcript::history::tests::{after, text_of, texts, transcript};
 use crate::transcript::tool::{Aside, Glyph, Tool};
 
 #[test]
@@ -320,4 +320,42 @@ fn counts_the_rows_an_answer_gains_once_finished() {
     transcript.end_reply(None, now);
 
     assert_eq!(transcript.total(), 2);
+}
+
+#[test]
+fn finds_the_first_row_of_what_answers_each_exchange() {
+    let now = Instant::now();
+    let mut transcript = Transcript::default();
+    transcript.notice("before anything", now);
+    transcript.append("first", now);
+    transcript.attach("image  a.png  1 KB", now);
+    transcript.begin_reply(now);
+    transcript.start_tool(
+        "t1".to_owned(),
+        Tool {
+            glyph: Glyph::Other,
+            label: "tdd".to_owned(),
+        },
+        now,
+    );
+    transcript.end_tool("t1", None, now);
+    transcript.hear(Kind::Answer, "one\ntwo", now);
+    transcript.end_reply(None, now);
+    transcript.append("second", now);
+    transcript.begin_reply(now);
+    transcript.end_reply(None, now);
+    transcript.note("third", now);
+    transcript.begin_reply(now);
+    transcript.hear(Kind::Answer, "three", now);
+    transcript.end_reply(None, now);
+
+    let answer = |exchange: usize| {
+        let row = transcript.answer_row(exchange)?;
+        text_of(transcript.row(row)).map(str::to_owned)
+    };
+
+    assert_eq!(answer(0).as_deref(), Some("one"));
+    assert_eq!(answer(1), None);
+    assert_eq!(answer(2).as_deref(), Some("three"));
+    assert_eq!(answer(3), None);
 }

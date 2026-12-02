@@ -8,6 +8,7 @@ use crate::neighbours::{MESSAGE_SESSION, MESSAGE_TOOL};
 
 const SEPARATOR: char = '/';
 const RESTART: &str = "restart";
+const COMMAND_SIGN: char = '/';
 
 pub(crate) fn described<'a>(name: &'a str, input: &'a Value) -> (ToolKind, &'a str) {
     let field = |key: &str| input.get(key).and_then(Value::as_str).unwrap_or_default();
@@ -33,6 +34,10 @@ pub(crate) fn described<'a>(name: &'a str, input: &'a Value) -> (ToolKind, &'a s
         "web_fetch" | "WebFetch" => (ToolKind::Fetch, field("url")),
         "web_search" | "WebSearch" => (ToolKind::SearchWeb, field("query")),
         "Agent" | "Task" => (ToolKind::Delegate, field("description")),
+        "Skill" => (
+            ToolKind::Skill,
+            field("skill").trim_start_matches(COMMAND_SIGN),
+        ),
         MESSAGE_SESSION | MESSAGE_TOOL => (ToolKind::Message, field("to")),
         other => (ToolKind::Other, other),
     }

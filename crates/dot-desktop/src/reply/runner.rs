@@ -13,7 +13,7 @@ use dot_api::{
 use crate::error::Problem;
 use crate::reply::asking::{Asker, Asking};
 use crate::reply::awake::{Vigil, Wakefulness};
-use crate::reply::listed::Reporter;
+use crate::reply::loaded::Reporter;
 use crate::reply::recorder::{Opened, Recorder};
 use crate::reply::{News, ReplyNews};
 use crate::skills::Change;
@@ -35,7 +35,7 @@ pub(crate) enum Job {
     Reset,
     Clear,
     Tune(Tuning),
-    List(Change),
+    Load(Change),
     Report,
 }
 
@@ -123,9 +123,9 @@ fn serve<K, S, H, M, J, W>(
                 recorder.remember(&chat);
             }
             Job::Tune(tuning) => chat.tune(tuning),
-            Job::List(change) => {
-                chat.list_skill(&change.name, change.listed);
-                skills.listed_through(change.sequence);
+            Job::Load(change) => {
+                chat.load_skill(&change.name, change.loaded);
+                skills.loaded_through(change.sequence);
                 skills.report(&chat, &crew.mailbox, true);
                 recorder.remember(&chat);
                 continue;

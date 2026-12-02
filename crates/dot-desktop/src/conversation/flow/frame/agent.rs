@@ -92,9 +92,9 @@ impl Conversation {
         self.tint(&mut scene.panes);
         let silhouette = self.silhouette_for(layout);
         let beside = self.instrument_drawn(&band, (stage, layout), &silhouette, now, translator);
-        if let Some((panes, marks)) = beside {
-            scene.panes.extend(panes);
-            scene.marks.extend(marks);
+        if let Some(beside) = beside {
+            scene.panes.extend(beside.panes);
+            scene.marks.extend(beside.marks);
         }
         if let Some(fading) = view.fading(now) {
             scene.fade_around(stage.middle(), fading.alpha, fading.scale);

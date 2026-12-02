@@ -1,3 +1,5 @@
+mod loaded;
+
 use std::time::{Duration, Instant};
 
 use dot_api::{Hue, Skill};

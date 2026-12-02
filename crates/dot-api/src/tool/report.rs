@@ -37,6 +37,8 @@ pub enum ToolKind {
     Delegate,
     /// Writes to another session of the window, or shows what one wrote.
     Message,
+    /// Loads one of the user's skills into the conversation; the subject is the skill's name.
+    Skill,
     /// Any other tool; the subject starts with its name.
     Other,
 }
@@ -117,6 +119,7 @@ impl ToolKind {
             Self::SearchWeb => Text::ToolSearchWeb,
             Self::Delegate => Text::ToolDelegate,
             Self::Message => Text::ToolMessage,
+            Self::Skill => Text::ToolSkill,
             Self::Other => Text::ToolOther,
         }
     }

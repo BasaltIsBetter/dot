@@ -7,15 +7,13 @@ use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 
-use dot_api::{
-    Cancellation, CatalogError, CatalogFailure, Cause, Credential, Listing, Skill, SkillCatalog,
-};
+use dot_api::{Cancellation, CatalogError, CatalogFailure, Cause, Credential, Skill, SkillCatalog};
 use dot_process::LoginPath;
 
 use crate::claude_code::error::ClaudeCodeError;
 use crate::claude_code::launch::Running;
 use crate::claude_code::listen::{Early, Incoming, QUEUED, read_lines};
-use crate::claude_code::listing::{Inbox, MOST_KEPT, ask, is_a_plain_name};
+use crate::claude_code::listing::{Inbox, ask};
 use crate::claude_code::project::Trust;
 use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE};
 
@@ -55,23 +53,6 @@ impl ClaudeCodeChat {
             home: self.trust.home(),
             login_path: self.login_path.clone(),
         }
-    }
-
-    pub(crate) fn list_skill(&mut self, name: &str, listed: bool) {
-        if !listed {
-            self.named.skills.remove(name);
-            return;
-        }
-        if is_a_plain_name(name) && self.named.skills.len() < MOST_KEPT {
-            self.named.skills.insert(name.to_owned());
-        }
-    }
-
-    pub(crate) fn listed_skills(&self) -> Vec<String> {
-        if self.listings.skills == Listing::Always {
-            return Vec::new();
-        }
-        self.named.skills.iter().cloned().collect()
     }
 }
 

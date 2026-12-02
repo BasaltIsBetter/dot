@@ -10,9 +10,9 @@ use dot_api::{Listing, Tuning};
 use serde::{Deserialize, Serialize};
 
 use self::mentions::{AGENT_PREFIX, Mention, Sigil, mentions};
-use self::offered::{Offered, Typed};
+use self::offered::Typed;
 
-pub(crate) use self::offered::is_a_plain_name;
+pub(crate) use self::offered::{Offered, is_a_plain_name};
 
 pub(crate) use self::exchange::{Inbox, Opening, ask, open};
 pub(crate) use self::mentions::{Rewrite, rewritten};
@@ -34,6 +34,8 @@ pub(crate) struct Named {
     pub(crate) agents: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub(crate) containers: bool,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) loaded: BTreeSet<String>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -64,7 +66,10 @@ impl Listings {
 
 impl Named {
     pub(crate) fn is_empty(&self) -> bool {
-        self.skills.is_empty() && self.agents.is_empty() && !self.containers
+        self.skills.is_empty()
+            && self.agents.is_empty()
+            && !self.containers
+            && self.loaded.is_empty()
     }
 
     pub(crate) fn bounded(self) -> Self {
@@ -79,6 +84,15 @@ impl Named {
             skills: kept(self.skills),
             agents: kept(self.agents),
             containers: self.containers,
+            loaded: kept(self.loaded),
+        }
+    }
+
+    pub(crate) fn only_loaded(&self) -> Self {
+        Self {
+            skills: self.loaded.clone(),
+            loaded: self.loaded.clone(),
+            ..Self::default()
         }
     }
 

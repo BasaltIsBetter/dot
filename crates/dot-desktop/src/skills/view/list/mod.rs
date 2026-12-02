@@ -7,7 +7,7 @@ use dot_api::{Text, Translator};
 use dot_transcript::{Span, index};
 
 use crate::canvas::TextSize;
-use crate::skills::board::{Area, Board, side_of};
+use crate::skills::board::{Area, Board};
 use crate::skills::view::pen::{Pen, truncated};
 use crate::skills::view::text::{as_count, quiet, typed};
 use crate::skills::view::{Facts, Look, Offer};
@@ -84,7 +84,7 @@ impl SkillsPage {
                 .iter()
                 .find(|candidate| &candidate.entry.name == name)
         {
-            let side = side_of(candidate.entry.tokens, &board.column);
+            let side = board.column.square();
             let square = Area {
                 left: x - side / 2.0,
                 top: y - side / 2.0,
@@ -114,13 +114,7 @@ impl SkillsPage {
                 quiet(format!("{BETWEEN}{} / {offered}", board.candidates.len())),
             ];
         }
-        let drag = translator.translate(Text::SkillsDragIntoMap);
-        let shrink = board.shrink.map(|factor| {
-            let shown =
-                format!("{factor:.1}").replace('.', &translator.translate(Text::DecimalSeparator));
-            format!(" · {}", translator.with(Text::SkillsSquaresShrunk, &shown))
-        });
-        vec![quiet(format!("{drag}{}", shrink.unwrap_or_default()))]
+        vec![quiet(translator.translate(Text::SkillsDragIntoMap))]
     }
 }
 

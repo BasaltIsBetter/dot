@@ -661,9 +661,6 @@ texts! {
     SkillsInCatalog = "skills-in-catalog",
     /// Skills page, above the list: what to do with a skill of the list.
     SkillsDragIntoMap = "skills-drag-into-map",
-    /// Skills page, above the list: how much smaller the squares are than the map's scale,
-    /// `{ $value }` the factor.
-    SkillsSquaresShrunk = "skills-squares-shrunk",
     /// Skills page, above the list: the search matches no skill.
     SkillsNoMatch = "skills-no-match",
     /// Skills page, under the list, counted: the skills below the last one shown.

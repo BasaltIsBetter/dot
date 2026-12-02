@@ -29,6 +29,10 @@ pub(crate) enum Icon {
 }
 
 impl Icon {
+    pub(crate) fn width() -> f32 {
+        f32::from(WIDE)
+    }
+
     pub(crate) fn height() -> f32 {
         f32::from(HIGH)
     }

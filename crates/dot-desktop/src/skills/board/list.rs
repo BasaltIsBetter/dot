@@ -1,15 +1,11 @@
-use dot_transcript::to_f32;
-
-use crate::skills::board::counted;
 use crate::skills::stock::{Catalog, Entry, Match, matched, search_order};
 
-pub(crate) const SQUARE_MIN: f32 = 12.0;
-pub(crate) const SQUARE_MAX: f32 = 96.0;
+pub(crate) const SQUARE: f32 = 44.0;
+pub(crate) const STAR_ZONE: f32 = 32.0;
 const LIST_HEAD: f32 = 30.0;
 const SECTION: f32 = 24.0;
 const SECTION_GAP: f32 = 10.0;
 pub(crate) const ROW_GAP: f32 = 14.0;
-const ROW_MIN: f32 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Section {
@@ -29,7 +25,6 @@ pub(crate) struct Candidate<'a> {
 pub(crate) struct Row {
     pub(crate) item: usize,
     pub(crate) top: f32,
-    pub(crate) side: f32,
     pub(crate) height: f32,
 }
 
@@ -45,7 +40,12 @@ pub(crate) struct Column {
     pub(crate) top: f32,
     pub(crate) bottom: f32,
     pub(crate) scale: f32,
-    pub(crate) square_scale: f64,
+}
+
+impl Column {
+    pub(crate) fn square(&self) -> f32 {
+        SQUARE * self.scale
+    }
 }
 
 pub(crate) fn candidates<'a>(
@@ -99,24 +99,18 @@ pub(crate) fn candidates<'a>(
     found.into_iter().map(|(candidate, _)| candidate).collect()
 }
 
-pub(crate) fn side_of(tokens: u64, column: &Column) -> f32 {
-    let side = to_f32((counted(tokens) * column.square_scale).sqrt());
-    side.max(SQUARE_MIN * column.scale)
-}
-
 pub(crate) fn rows(
     candidates: &[Candidate<'_>],
     (scroll, flat): (usize, bool),
     column: &Column,
 ) -> (Vec<Row>, Vec<Header>) {
     let points = |value: f32| value * column.scale;
+    let height = column.square();
     let mut rows = Vec::new();
     let mut headers: Vec<Header> = Vec::new();
     let mut top = column.top + points(LIST_HEAD);
     let mut section = None;
     for (item, candidate) in candidates.iter().enumerate().skip(scroll) {
-        let side = side_of(candidate.entry.tokens, column);
-        let height = side.max(points(ROW_MIN));
         let starts = !flat && section != Some(candidate.section);
         let space = if starts {
             let gap = if headers.is_empty() {
@@ -145,12 +139,7 @@ pub(crate) fn rows(
             top += points(SECTION);
             section = Some(candidate.section);
         }
-        rows.push(Row {
-            item,
-            top,
-            side,
-            height,
-        });
+        rows.push(Row { item, top, height });
         top += height + points(ROW_GAP);
     }
     (rows, headers)

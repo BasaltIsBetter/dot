@@ -32,7 +32,9 @@ pub(crate) fn shared_part(name: &str) -> usize {
     } else {
         WORD_MARK
     };
-    name.find(mark).map_or(0, |at| name[..=at].chars().count())
+    name.find(mark)
+        .filter(|&at| at + mark.len_utf8() < name.len())
+        .map_or(0, |at| name[..=at].chars().count())
 }
 
 pub(crate) fn families_of<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {

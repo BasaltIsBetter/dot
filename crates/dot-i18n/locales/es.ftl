@@ -401,7 +401,6 @@ skills-loaded = { $count ->
 skills-per-request = +{ $value } tokens por petición
 skills-in-catalog = { $count } en el catálogo
 skills-drag-into-map = arrastrar al mapa
-skills-squares-shrunk = cuadrados ÷ { $value }
 skills-no-match = nada coincide · ⌫
 skills-more-below = ↓ { $count } más · rueda · escribir filtra
 skills-more-above = ↑ { $count } más

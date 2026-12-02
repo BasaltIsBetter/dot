@@ -2,7 +2,7 @@ use winit::keyboard::ModifiersState;
 
 use super::*;
 use crate::skills::board::tests::layout;
-use crate::skills::board::{Area, Board, Context, Shown};
+use crate::skills::board::{Area, Board, Context, STAR_ZONE, Shown};
 use crate::skills::stock::Catalog;
 use crate::skills::stock::tests::skill;
 
@@ -132,6 +132,36 @@ fn a_star_marks_the_skill_chosen_and_is_not_searched() {
 }
 
 #[test]
+fn command_f_marks_the_skill_chosen_and_is_not_searched() {
+    let catalog = catalog();
+    let mut page = SkillsPage::default();
+    let board = board(&catalog, &[], &page);
+    page.key(&named(NamedKey::ArrowDown), (&board, &[]));
+    let mut command_f = typed("f");
+    command_f.modifiers = ModifiersState::SUPER;
+
+    assert_eq!(
+        page.key(&command_f, (&board, &[])),
+        Outcome::Star("skill-01".to_owned())
+    );
+    assert_eq!(page.filter(), "");
+    assert_eq!(page.index(), 1);
+}
+
+#[test]
+fn command_f_with_nothing_listed_does_nothing_and_f_alone_searches() {
+    let empty = Catalog::of(Vec::new());
+    let mut page = SkillsPage::default();
+    let board = board(&empty, &[], &page);
+    let mut command_f = typed("f");
+    command_f.modifiers = ModifiersState::SUPER;
+
+    assert_eq!(page.key(&command_f, (&board, &[])), Outcome::Nothing);
+    assert_eq!(page.key(&typed("f"), (&board, &[])), Outcome::Nothing);
+    assert_eq!(page.filter(), "f");
+}
+
+#[test]
 fn shortcuts_and_control_characters_are_not_searched() {
     let catalog = catalog();
     let mut page = SkillsPage::default();
@@ -216,6 +246,27 @@ fn shift_and_a_click_mark_a_favourite() {
 
     assert_eq!(outcome, Outcome::Star("skill-01".to_owned()));
     assert!(page.drag().is_none());
+}
+
+#[test]
+fn a_click_on_the_star_marks_a_favourite_and_a_click_beside_it_does_not() {
+    let catalog = catalog();
+    let mut page = SkillsPage::default();
+    let board = board(&catalog, &[], &page);
+    let row = board.rows[2];
+    let right = board.frame.list[1];
+    let star = [right - 2.0, row.top + row.height / 2.0];
+    let beside = [right - STAR_ZONE - 1.0, star[1]];
+
+    assert_eq!(
+        page.press(star, false, (&board, &[])),
+        Outcome::Star("skill-02".to_owned())
+    );
+    assert!(page.drag().is_none());
+    assert_eq!(page.index(), 2);
+
+    assert_eq!(page.press(beside, false, (&board, &[])), Outcome::Nothing);
+    assert!(page.drag().is_some());
 }
 
 #[test]

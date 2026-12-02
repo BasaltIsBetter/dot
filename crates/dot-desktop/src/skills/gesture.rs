@@ -5,6 +5,7 @@ use crate::skills::SkillsPage;
 use crate::skills::board::{Board, Part};
 
 const STAR: &str = "*";
+const FAVORITE_KEY: &str = "f";
 const DRAG_START: f32 = 6.0;
 const WHEEL_STEP: f32 = 40.0;
 
@@ -66,6 +67,11 @@ impl SkillsPage {
             Key::Named(NamedKey::Backspace) => {
                 self.filter.pop();
             }
+            Key::Character(character)
+                if keystroke.modifiers.super_key() && character == FAVORITE_KEY =>
+            {
+                return selected.map_or(Outcome::Nothing, Outcome::Star);
+            }
             _ => {
                 let typed = keystroke
                     .text
@@ -115,7 +121,7 @@ impl SkillsPage {
         };
         self.index = row.item;
         let name = board.candidates[row.item].entry.name.clone();
-        if shift {
+        if shift || board.is_on_star(at) {
             return Outcome::Star(name);
         }
         self.drag = Some(Drag {

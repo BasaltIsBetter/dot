@@ -6,10 +6,10 @@ use crate::canvas::Paint;
 use crate::fan::float;
 use crate::skills::SkillsPage;
 use crate::skills::board::{Amount, Area, Label, fitted};
-use crate::skills::stock::{Entry, FAVORITES_COLOR, SPRITE_SIDE, Sprite, family_color};
+use crate::skills::stock::{FAVORITES_COLOR, SPRITE_SIDE, Sprite, family_color};
 use crate::skills::view::Facts;
 use crate::skills::view::pen::{Pen, inset, solid, tinted};
-use crate::skills::view::text::{name_spans, tokens};
+use crate::skills::view::text::{own_name, tokens};
 
 pub(super) const TILE_FILL: f64 = 0.3;
 const CHIP_VEIL: f64 = 0.86;
@@ -21,11 +21,10 @@ const SPRITE_SHARE: f32 = 0.6;
 const SPRITE_PIXELS: [f32; 2] = [2.0, 6.0];
 const AMOUNT_GAP: &str = "  ";
 
-struct Chip<'a> {
+struct Chip {
     area: Area,
     label: Label,
     amount: String,
-    entry: Option<&'a Entry>,
 }
 
 impl SkillsPage {
@@ -63,7 +62,7 @@ impl SkillsPage {
         let padding = pen.points(1.0 + TILE_PADDING);
         let room = [area.width, area.height].map(|side| side - pen.points(NAME_ROOM));
         let amount = tokens(cost);
-        let label = fitted(name, &amount, room, pen.layout);
+        let label = fitted(entry.map_or(name, own_name), &amount, room, pen.layout);
         let chip = chip_area(pen, (area, padding), (&label, &amount));
         if facts.sprites {
             let top = chip.bottom();
@@ -77,7 +76,6 @@ impl SkillsPage {
             area: chip,
             label,
             amount,
-            entry,
         };
         draw_chip(pen, &chip, (color, shown));
     }
@@ -129,7 +127,7 @@ fn chip_area(pen: &Pen<'_>, (area, padding): (Area, f32), (label, amount): (&Lab
     }
 }
 
-fn draw_chip(pen: &mut Pen<'_>, chip: &Chip<'_>, (color, shown): ([u8; 3], f64)) {
+fn draw_chip(pen: &mut Pen<'_>, chip: &Chip, (color, shown): ([u8; 3], f64)) {
     let fade = opacity(shown);
     let area = chip.area;
     pen.mark(area, Paint::veil(opacity(CHIP_VEIL)).dimmed(fade));
@@ -144,11 +142,7 @@ fn draw_chip(pen: &mut Pen<'_>, chip: &Chip<'_>, (color, shown): ([u8; 3], f64))
     let left = area.left + pen.points(CHIP_EDGE) + across;
     let mut middle = area.top + down + line / 2.0;
     for (index, text) in label.lines.iter().enumerate() {
-        let mut spans = if label.lines.len() == 1 {
-            name_spans(chip.entry, text, [Ink::Full, Ink::Full])
-        } else {
-            vec![Span::new(text.clone(), Ink::Full)]
-        };
+        let mut spans = vec![Span::new(text.clone(), Ink::Full)];
         if index == 0 && label.amount == Amount::Beside {
             spans.push(Span::new(
                 format!("{AMOUNT_GAP}{}", chip.amount),

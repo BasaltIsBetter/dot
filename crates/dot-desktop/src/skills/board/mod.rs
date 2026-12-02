@@ -11,7 +11,7 @@ use crate::skills::stock::Catalog;
 pub(crate) use self::frame::Frame;
 pub(crate) use self::label::{Amount, Label, fitted};
 pub(crate) use self::list::{
-    Candidate, Column, Header, ROW_GAP, Row, SQUARE_MAX, Section, candidates, rows, side_of,
+    Candidate, Column, Header, ROW_GAP, Row, SQUARE, STAR_ZONE, Section, candidates, rows,
 };
 pub(crate) use self::squarify::{Area, squarify};
 
@@ -59,7 +59,6 @@ pub(crate) struct Board<'a> {
     pub(crate) rows: Vec<Row>,
     pub(crate) headers: Vec<Header>,
     pub(crate) column: Column,
-    pub(crate) shrink: Option<f64>,
 }
 
 impl<'a> Board<'a> {
@@ -81,26 +80,10 @@ impl<'a> Board<'a> {
         let others = system + conversation;
         let values = [system, others * share / (1.0 - share), conversation];
         let blocks = blocks_in(&frame, values, shown);
-
-        let area = f64::from(frame.map.width) * f64::from(frame.map.height);
-        let map_scale = area * (1.0 - share) / others.max(UNKNOWN_SYSTEM);
-        let largest = shown
-            .catalog
-            .and_then(|catalog| catalog.entries().iter().map(|entry| entry.tokens).max())
-            .unwrap_or_default()
-            .max(1);
-        let biggest_square = f64::from(frame.points(SQUARE_MAX)).powi(2) / counted(largest);
-        let square_scale = if known {
-            map_scale.min(biggest_square)
-        } else {
-            biggest_square
-        };
-        let shrink = (known && map_scale > square_scale).then(|| map_scale / square_scale);
         let column = Column {
             top: frame.whole.top,
             bottom: frame.whole.bottom(),
             scale: frame.scale,
-            square_scale,
         };
         let candidates = shown.catalog.map_or_else(Vec::new, |catalog| {
             candidates(catalog, (shown.loaded, shown.favorites), filter)
@@ -113,7 +96,6 @@ impl<'a> Board<'a> {
             rows,
             headers,
             column,
-            shrink,
         }
     }
 
@@ -130,6 +112,10 @@ impl<'a> Board<'a> {
         self.rows
             .iter()
             .find(|row| (row.top - reach..=row.top + row.height + reach).contains(&y))
+    }
+
+    pub(crate) fn is_on_star(&self, [x, _]: [f32; 2]) -> bool {
+        x >= self.frame.list[1] - self.frame.points(STAR_ZONE)
     }
 
     pub(crate) fn holds_in_map(&self, at: [f32; 2]) -> bool {

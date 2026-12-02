@@ -20,7 +20,7 @@ const KEYS: [(Option<&str>, Text); 4] = [
     (None, Text::SettingsClose),
 ];
 const SKILLS_MARK: &str = "◈";
-const STAR_KEY: &str = "*";
+const STAR_KEY: &str = "⌘F";
 const SKILLS_KEYS: [(Option<Text>, Text); 4] = [
     (Some(Text::SkillsKeyDrag), Text::SkillsKeyLoad),
     (Some(Text::SkillsClick), Text::SkillsKeyUnload),

@@ -183,24 +183,16 @@ fn says_what_letting_go_would_do() {
 }
 
 #[test]
-fn dims_the_part_a_family_shares() {
+fn a_family_member_is_named_without_what_its_family_shares() {
     let catalog = Catalog::of(vec![
         crate::skills::stock::tests::skill("rust-router", 1),
         crate::skills::stock::tests::skill("rust-learner", 1),
+        crate::skills::stock::tests::skill("code-review", 1),
+        crate::skills::stock::tests::skill("simplify", 1),
     ]);
-    let entry = catalog.entry("rust-router");
+    let own = |name: &str| catalog.entry(name).map(own_name);
 
-    let spans = name_spans(entry, "rust-router", [Ink::Faint, Ink::Full]);
-
-    assert_eq!(
-        spans
-            .iter()
-            .map(|span| (span.text.as_str(), span.ink))
-            .collect::<Vec<_>>(),
-        [("rust-", Ink::Faint), ("router", Ink::Full)]
-    );
-    assert_eq!(
-        name_spans(None, "gone", [Ink::Faint, Ink::Full]),
-        [Span::new("gone", Ink::Full)]
-    );
+    assert_eq!(own("rust-router"), Some("router"));
+    assert_eq!(own("code-review"), Some("code-review"));
+    assert_eq!(own("simplify"), Some("simplify"));
 }

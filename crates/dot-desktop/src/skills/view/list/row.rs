@@ -1,23 +1,23 @@
 use std::time::Instant;
 
-use dot_transcript::{Ink, Span, index, opacity};
+use dot_transcript::{Ink, OPAQUE, Span, index, opacity};
 
-use crate::canvas::TextSize;
+use crate::canvas::{Icon, Paint, TextSize};
 use crate::skills::SkillsPage;
-use crate::skills::board::{Area, Board, Candidate, Row, SQUARE_MAX};
-use crate::skills::stock::FAVORITES_COLOR;
+use crate::skills::board::{Area, Board, Candidate, Row, SQUARE, STAR_ZONE};
+use crate::skills::stock::{Entry, FAVORITES_COLOR};
 use crate::skills::view::Facts;
 use crate::skills::view::list::section::{color_of, draw_square};
 use crate::skills::view::pen::{Pen, solid, truncated};
-use crate::skills::view::text::{name_spans, tokens};
+use crate::skills::view::text::{own_name, tokens};
 
 const TEXT_GAP: f32 = 12.0;
 const DOT: f32 = 7.0;
 const DOT_GAP: f32 = 7.0;
 const SELECTED_SHIFT: f32 = 9.0;
-const STAR_ROOM: usize = 2;
+const STAR_DOT: f32 = 2.5;
+const COST_GAP: &str = "  ";
 pub(super) const STAR: &str = "★ ";
-pub(super) const HOLLOW_STAR: &str = "☆ ";
 
 impl SkillsPage {
     pub(super) fn draw_row(
@@ -32,14 +32,14 @@ impl SkillsPage {
         let [left, right] = board.frame.list;
         let square = Area {
             left,
-            top: row.top + (row.height - row.side) / 2.0,
-            width: row.side,
-            height: row.side,
+            top: row.top,
+            width: row.height,
+            height: row.height,
         };
         draw_square(pen, square, candidate, (facts, selected));
 
         let color = color_of(candidate, facts);
-        let text_left = left + pen.points(SQUARE_MAX + TEXT_GAP);
+        let text_left = left + pen.points(SQUARE + TEXT_GAP);
         let shift = if selected {
             pen.points(SELECTED_SHIFT)
         } else {
@@ -57,27 +57,24 @@ impl SkillsPage {
             solid(color),
         );
 
-        let name_left = text_left + dot + pen.points(DOT_GAP);
-        let room = index(f64::from(
-            (right - name_left) / pen.advance(TextSize::Regular),
-        ));
-        let (stem, rest) = if selected {
-            (Ink::Receding, Ink::Full)
-        } else {
-            (Ink::Faint, Ink::Receding)
-        };
         let entry = candidate.entry;
-        let mut spans = if self.filter().is_empty() {
-            name_spans(Some(entry), &entry.name, [stem, rest])
-        } else {
-            marked(&entry.shown, &candidate.hits, rest)
-        };
-        trim_to(&mut spans, room.saturating_sub(STAR_ROOM));
-        let width = pen.write([name_left, middle], TextSize::Regular, spans);
         let cost = vec![Span::new(
-            format!("  {}", tokens(entry.tokens)),
+            format!("{COST_GAP}{}", tokens(entry.tokens)),
             if selected { Ink::Secondary } else { Ink::Faint },
         )];
+        let name_left = text_left + dot + pen.points(DOT_GAP);
+        let name_right = right - pen.points(STAR_ZONE) - pen.width_of(&cost, TextSize::Small);
+        let room = index(f64::from(
+            (name_right - name_left) / pen.advance(TextSize::Regular),
+        ));
+        let ink = if selected { Ink::Full } else { Ink::Receding };
+        let mut spans = if self.filter().is_empty() {
+            vec![Span::new(own_name(entry), ink)]
+        } else {
+            marked(entry, &candidate.hits, ink)
+        };
+        trim_to(&mut spans, room);
+        let width = pen.write([name_left, middle], TextSize::Regular, spans);
         pen.write([name_left + width, middle], TextSize::Small, cost);
         self.draw_star(pen, (&entry.name, selected), [right, middle], (facts, now));
 
@@ -111,25 +108,28 @@ impl SkillsPage {
         (facts, now): (&Facts<'_>, Instant),
     ) {
         let favorite = facts.favorites.iter().any(|favorite| favorite == name);
-        let warm = self.star_of(name, now);
-        if !favorite && !selected && warm <= 0.0 {
-            return;
-        }
-        let (glyph, ink) = if favorite {
-            (STAR, Ink::Rgb(FAVORITES_COLOR))
-        } else {
-            (HOLLOW_STAR, Ink::Receding)
-        };
-        let star = vec![Span::new(glyph, ink).heated(opacity(warm))];
-        let width = pen.width_of(&star, TextSize::Regular);
-        pen.write([right - width, middle], TextSize::Regular, star);
+        let (icon, ink) = star_look(favorite, selected);
+        let heat = opacity(self.star_of(name, now));
+        let paint = Paint::shaded(ink, heat, OPAQUE).dimmed(opacity(pen.shown));
+        let dot = pen.points(STAR_DOT).round().max(1.0);
+        let [width, height] = [Icon::width(), Icon::height()].map(|cells| cells * dot);
+        let corner = [(right - width).round(), (middle - height / 2.0).round()];
+        pen.marks.extend(icon.drawn(corner, dot, paint));
     }
 }
 
-fn marked(name: &str, hits: &[usize], ink: Ink) -> Vec<Span> {
+fn star_look(favorite: bool, selected: bool) -> (Icon, Ink) {
+    if favorite {
+        return (Icon::Star, Ink::Rgb(FAVORITES_COLOR));
+    }
+    let ink = if selected { Ink::Full } else { Ink::Receding };
+    (Icon::HollowStar, ink)
+}
+
+fn marked(entry: &Entry, hits: &[usize], ink: Ink) -> Vec<Span> {
     let mut spans: Vec<Span> = Vec::new();
-    for (index, letter) in name.chars().enumerate() {
-        let wanted = if hits.contains(&index) {
+    for (index, letter) in own_name(entry).chars().enumerate() {
+        let wanted = if hits.contains(&(entry.shared + index)) {
             Ink::Live
         } else {
             ink

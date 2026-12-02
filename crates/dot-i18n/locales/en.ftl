@@ -398,7 +398,6 @@ skills-loaded = { $count } loaded
 skills-per-request = +{ $value } tokens per request
 skills-in-catalog = { $count } in the catalog
 skills-drag-into-map = drag into the map
-skills-squares-shrunk = squares ÷ { $value }
 skills-no-match = nothing matches · ⌫
 skills-more-below = ↓ { $count } more · wheel · type to filter
 skills-more-above = ↑ { $count } more

@@ -36,20 +36,13 @@ pub(super) fn typed(text: impl Into<String>) -> Span {
     Span::new(text, Ink::Live)
 }
 
-pub(super) fn name_spans(entry: Option<&Entry>, name: &str, [stem, rest]: [Ink; 2]) -> Vec<Span> {
-    let Some(entry) = entry else {
-        return vec![Span::new(name, rest)];
-    };
-    let split = entry
+pub(super) fn own_name(entry: &Entry) -> &str {
+    let start = entry
         .shown
         .char_indices()
         .nth(entry.shared)
         .map_or(entry.shown.len(), |(at, _)| at);
-    let (shared, own) = entry.shown.split_at(split);
-    [Span::new(shared, stem), Span::new(own, rest)]
-        .into_iter()
-        .filter(|span| !span.text.is_empty())
-        .collect()
+    &entry.shown[start..]
 }
 
 pub(crate) fn summary(facts: &Facts<'_>, translator: &impl Translator) -> String {
@@ -145,12 +138,12 @@ fn hint(facts: &Facts<'_>, block: &Block, translator: &impl Translator) -> Vec<S
         }
         Part::Skill(index) => {
             let name = facts.skills.loaded().get(index).map_or("", String::as_str);
-            let entry = facts
+            let shown = facts
                 .skills
                 .catalog()
-                .and_then(|catalog| catalog.entry(name));
-            let mut spans = name_spans(entry, name, [Ink::Faint, Ink::Faint]);
-            spans.push(quiet(SEPARATOR));
+                .and_then(|catalog| catalog.entry(name))
+                .map_or(name, |entry| entry.shown.as_str());
+            let mut spans = vec![quiet(format!("{shown}{SEPARATOR}"))];
             spans.extend(amount(block.tokens));
             spans.push(bold(click));
             spans.push(quiet(format!(

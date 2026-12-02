@@ -24,6 +24,14 @@ fn the_shared_part_runs_to_the_namespace_or_the_first_dash() {
 }
 
 #[test]
+fn the_shared_part_always_leaves_a_name_of_its_own() {
+    assert_eq!(shared_part("m-"), 0);
+    assert_eq!(shared_part("figma:"), 0);
+    assert_eq!(shared_part("m-x"), 2);
+    assert_eq!(shared_part("été-é"), 4);
+}
+
+#[test]
 fn families_need_two_members_and_go_from_the_largest() {
     let names = [
         "rust-router",

@@ -185,7 +185,7 @@ fn the_skills_page_has_its_own_bar() {
     assert_eq!(text_of(&items[2]), "2 loaded");
     assert_eq!(
         text_of(&items[3]),
-        "skills-key-drag skills-key-load  skills-click skills-key-unload  * skills-key-favorite  skills-key-type skills-key-search  help-stop-key settings-close"
+        "skills-key-drag skills-key-load  skills-click skills-key-unload  ⌘F skills-key-favorite  skills-key-type skills-key-search  help-stop-key settings-close"
     );
     assert!(items.iter().all(|item| item.target.is_none()));
 }

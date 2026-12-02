@@ -5,7 +5,6 @@ const COLUMN: Column = Column {
     top: 100.0,
     bottom: 700.0,
     scale: 1.0,
-    square_scale: 4.0,
 };
 
 fn catalog() -> Catalog {
@@ -58,14 +57,19 @@ fn a_search_that_matches_nothing_lists_nothing() {
 }
 
 #[test]
-fn squares_are_to_scale_but_never_smaller_than_twelve_points() {
-    assert!((side_of(400, &COLUMN) - 40.0).abs() < 0.01);
-    assert!((side_of(1, &COLUMN) - SQUARE_MIN).abs() < 0.01);
+fn every_row_is_one_square_high_whatever_its_tokens() {
+    let catalog = catalog();
+    let listed = candidates(&catalog, (&[], &[]), "");
+
+    let (rows, _) = rows(&listed, (0, false), &COLUMN);
+
+    assert_eq!(rows.len(), listed.len());
+    assert!(rows.iter().all(|row| (row.height - SQUARE).abs() < 0.01));
     let doubled = Column {
         scale: 2.0,
         ..COLUMN
     };
-    assert!((side_of(1, &doubled) - 2.0 * SQUARE_MIN).abs() < 0.01);
+    assert!((doubled.square() - 2.0 * SQUARE).abs() < 0.01);
 }
 
 #[test]
@@ -95,14 +99,14 @@ fn rows_open_a_section_each_time_it_changes() {
 }
 
 #[test]
-fn a_row_is_at_least_forty_points_high() {
+fn a_search_lists_its_rows_without_sections() {
     let catalog = catalog();
     let listed = candidates(&catalog, (&[], &[]), "simplify");
 
     let (rows, headers) = rows(&listed, (0, true), &COLUMN);
 
     assert_eq!(headers, Vec::new());
-    assert!((rows[0].height - ROW_MIN).abs() < 0.01);
+    assert!((rows[0].height - SQUARE).abs() < 0.01);
     assert!((rows[0].top - (COLUMN.top + LIST_HEAD)).abs() < 0.01);
 }
 
@@ -111,7 +115,7 @@ fn rows_stop_at_the_bottom_and_start_at_the_scroll() {
     let catalog = catalog();
     let listed = candidates(&catalog, (&[], &[]), "");
     let short = Column {
-        bottom: COLUMN.top + LIST_HEAD + SECTION + 2.0 * ROW_MIN + ROW_GAP,
+        bottom: COLUMN.top + LIST_HEAD + SECTION + 2.0 * SQUARE + ROW_GAP,
         ..COLUMN
     };
 
@@ -142,7 +146,7 @@ fn rows_and_headers_follow_the_scale() {
 
     assert!((headers[0].top - (COLUMN.top + 2.0 * LIST_HEAD)).abs() < 0.01);
     assert!((rows[0].top - (headers[0].top + 2.0 * SECTION)).abs() < 0.01);
-    assert!((rows[0].height - 2.0 * ROW_MIN).abs() < 0.01);
+    assert!((rows[0].height - 2.0 * SQUARE).abs() < 0.01);
 }
 
 #[test]

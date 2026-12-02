@@ -62,7 +62,6 @@ fn an_unknown_context_shows_the_system_alone_over_the_whole_map() {
     assert_eq!(board.blocks.len(), 1);
     assert_eq!(board.blocks[0].part, Part::System);
     assert!((surface(board.blocks[0].area) - surface(board.frame.map)).abs() < 1.0);
-    assert_eq!(board.shrink, None);
 }
 
 #[test]
@@ -147,25 +146,6 @@ fn a_skill_unknown_to_the_catalog_costs_nothing() {
 }
 
 #[test]
-fn squares_shrink_only_when_the_map_would_make_them_too_large() {
-    let catalog = catalog();
-    let small = Context {
-        used: 2_000,
-        base: 1_000,
-        window: 1_000_000,
-    };
-
-    let large = Board::of(&layout(), &shown(&catalog, &[], small, 1), ("", 0));
-    let usual = Board::of(&layout(), &shown(&catalog, &[], WINDOW, 1), ("", 0));
-
-    let factor = large.shrink.unwrap();
-    assert!(factor > 1.0);
-    let largest = side_of(300, &large.column);
-    assert!((largest - SQUARE_MAX).abs() < 0.01);
-    assert_eq!(usual.shrink, None);
-}
-
-#[test]
 fn finds_the_block_and_the_row_under_a_point() {
     let catalog = catalog();
     let board = Board::of(&layout(), &shown(&catalog, &[], WINDOW, 3), ("", 0));
@@ -192,6 +172,9 @@ fn finds_the_block_and_the_row_under_a_point() {
         board.row_at([board.frame.list[1] + 1.0, row.top + 1.0]),
         None
     );
+    let star = board.frame.list[1] - STAR_ZONE;
+    assert!(board.is_on_star([star, row.top + 1.0]));
+    assert!(!board.is_on_star([star - 1.0, row.top + 1.0]));
     assert!(board.holds_in_map([system.left, system.top]));
     assert!(!board.holds_in_map([board.frame.list[0], system.top]));
 }
@@ -201,30 +184,6 @@ fn a_share_of_nothing_is_nothing_and_never_beyond_the_whole() {
     assert!(whole_share(10, 0).abs() < f32::EPSILON);
     assert!((whole_share(250, 1_000) - 0.25).abs() < f32::EPSILON);
     assert!((whole_share(2_000, 1_000) - 1.0).abs() < f32::EPSILON);
-}
-
-#[test]
-fn squares_shrink_by_how_much_larger_the_map_would_draw_them() {
-    let catalog = catalog();
-    let small = Context {
-        used: 2_000,
-        base: 1_000,
-        window: 1_000_000,
-    };
-    let loaded = ["simplify".to_owned()];
-
-    let board = Board::of(&layout(), &shown(&catalog, &loaded, small, 1), ("", 0));
-
-    let map = f64::from(board.frame.map.width) * f64::from(board.frame.map.height);
-    let share = zone_share(1);
-    assert!(share > 0.0);
-    let map_scale = map * (1.0 - share) / counted(2_000);
-    let biggest = f64::from(SQUARE_MAX).powi(2) / counted(300);
-    let factor = board.shrink.unwrap();
-    assert!(
-        (factor - map_scale / biggest).abs() < 1e-6 * factor,
-        "{factor}"
-    );
 }
 
 #[test]

@@ -58,7 +58,10 @@ impl<P: Parts> DesktopApp<'_, P> {
         let Some(fan) = self.fan.as_mut() else {
             return false;
         };
-        fan.move_to(at, now);
+        let outcome = fan.move_to(at, now);
+        if outcome != Outcome::Kept {
+            self.follow_fan(outcome, now);
+        }
         true
     }
 
@@ -95,15 +98,17 @@ impl<P: Parts> DesktopApp<'_, P> {
         let cursor = self.window.cursor?;
         let chatting = self.screen == Screen::Chat;
         let conversation = &self.sessions.active().conversation;
+        let browsing = self.skills_page.is_open();
         let over_text = chatting
             && !self.editing.is_open()
             && !self.settings_screen.is_open()
+            && !browsing
             && conversation.is_over_text([to_f32(cursor.x), to_f32(cursor.y)], layout, now);
         let opened = self.fan.is_some();
         if over_text && !opened {
             return None;
         }
-        let live = opened || (chatting && conversation.is_dragging());
+        let live = opened || browsing || (chatting && conversation.is_dragging());
         let scale = to_f32(self.window.scale_factor) * self.size();
         Some(Pointer::at(cursor, scale, live))
     }
@@ -115,6 +120,7 @@ impl<P: Parts> DesktopApp<'_, P> {
             .is_some_and(|[left, right]| (left..right).contains(&x));
         self.screen == Screen::Chat
             && !self.settings_screen.is_open()
+            && !self.skills_page.is_open()
             && !self.editing.is_open()
             && self.renaming.is_none()
             && !self.sessions.active().conversation.is_viewing_agent()
@@ -132,6 +138,11 @@ impl<P: Parts> DesktopApp<'_, P> {
                 opened.replies.clear();
             }
             Outcome::Model(_) | Outcome::Effort(_) => self.tune_from_fan(outcome, now),
+            Outcome::Skills => {
+                self.fan = None;
+                self.open_skills(now);
+                return;
+            }
         }
         self.fan = None;
     }
@@ -151,7 +162,7 @@ impl<P: Parts> DesktopApp<'_, P> {
                 self.settings.tuning.effort = effort;
                 self.effort_tuned = tuned;
             }
-            Outcome::Kept | Outcome::Closed | Outcome::Clear => return,
+            Outcome::Kept | Outcome::Closed | Outcome::Clear | Outcome::Skills => return,
         }
         self.apply(&before, now);
     }

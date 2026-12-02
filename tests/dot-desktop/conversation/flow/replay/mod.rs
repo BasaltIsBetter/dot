@@ -397,3 +397,19 @@ fn nothing_joins_a_reply_once_it_was_stopped() {
     assert!(shows(&texts, "reply-stopped"), "{texts:?}");
     assert!(!shows(&texts, "late"), "{texts:?}");
 }
+
+#[test]
+fn tells_the_last_prompt_and_comes_back_to_it() {
+    let mut conversation = Conversation::default();
+    assert_eq!(conversation.last_opening(), "");
+    let start = Instant::now();
+    type_text(&mut conversation, "Lance les tests", start);
+    press_return(&mut conversation, start);
+
+    assert_eq!(conversation.last_opening(), "Lance les tests");
+    let resting = conversation.reader;
+    conversation.reader.scroll_by(-3.0);
+    assert_ne!(conversation.reader, resting);
+    conversation.come_back();
+    assert_eq!(conversation.reader, resting);
+}

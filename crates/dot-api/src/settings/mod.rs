@@ -51,6 +51,9 @@ pub struct Settings {
     /// Whether the status bar shows along the bottom of the window; off, it shows only while
     /// the settings are open, where their search is written.
     pub status_bar: Toggle,
+    /// Whether each skill of the skills page wears a small drawing of its own, besides the
+    /// colour of its family.
+    pub skill_sprites: Toggle,
 }
 
 /// The system refused to keep the settings, with its own words.
@@ -95,6 +98,28 @@ pub trait Preferences: Send + Sync {
     ///
     /// Returns a [`PreferencesError`] when the folders cannot be written.
     fn keep_trusted_projects(&self, _folders: &[String]) -> Result<(), PreferencesError> {
+        Ok(())
+    }
+
+    /// Returns the names of the skills the user marked as favourites, in the order they were
+    /// kept; none when nothing is kept or it cannot be read.
+    ///
+    /// Reads the disk: call it off the interface thread. None for [`Preferences`] that leave
+    /// this method alone.
+    fn favorite_skills(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Keeps `names` as the user's favourite skills for the next launch, in place of those kept
+    /// before.
+    ///
+    /// Writes the disk: call it off the interface thread. Keeps nothing for [`Preferences`]
+    /// that leave this method alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreferencesError`] when the favourites cannot be written.
+    fn keep_favorite_skills(&self, _names: &[String]) -> Result<(), PreferencesError> {
         Ok(())
     }
 }

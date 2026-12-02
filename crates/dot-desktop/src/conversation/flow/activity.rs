@@ -46,6 +46,7 @@ impl Conversation {
             gauge_fill: None,
             name: None,
             name_tint: None,
+            skills: 0,
         }
     }
 

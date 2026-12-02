@@ -9,11 +9,14 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use dot_api::{Archive, Hue, KeptId, Opening, PermissionMode, Prompt, Session, Translator, Tuning};
+use dot_api::{
+    Archive, Chat, Hue, KeptId, Opening, PermissionMode, Prompt, Session, Translator, Tuning,
+};
 
 use crate::app::Parts;
 use crate::conversation::{Conversation, Recall};
 use crate::reply::{Clock, Recorder, Replies, Trusted};
+use crate::skills::SessionSkills;
 use crate::worker::join;
 
 use self::identity::{Dice, Identity, fresh_hue};
@@ -57,6 +60,7 @@ pub(crate) struct WindowSession<P: Parts> {
     pub(crate) identity: Identity,
     pub(crate) folder: Option<PathBuf>,
     pub(crate) tuning: Tuning,
+    pub(crate) skills: SessionSkills,
     unseen: Option<Unseen>,
 }
 
@@ -331,6 +335,7 @@ impl<P: Parts> Sessions<P> {
         let session = Arc::new(session);
         let tagged = Tagged::new(mailbox.clone(), key);
         let recorder = Recorder::new(self.archive.journal(kept), clock);
+        let skills = SessionSkills::new(chat.skill_catalog());
         let mut replies = Replies::new(
             (Arc::clone(connector), Arc::clone(&self.wakefulness)),
             Arc::clone(&session),
@@ -351,6 +356,7 @@ impl<P: Parts> Sessions<P> {
             identity: Identity::new(hue),
             folder: None,
             tuning,
+            skills,
             unseen: None,
         }
     }

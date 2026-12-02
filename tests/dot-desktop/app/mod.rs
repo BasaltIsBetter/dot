@@ -120,6 +120,7 @@ pub(crate) fn choices_with(preferences: MemoryPreferences) -> Choices<MemoryPref
         folder: None,
         seed: 7,
         trusted: Vec::new(),
+        favorites: Vec::new(),
     }
 }
 

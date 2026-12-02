@@ -19,6 +19,14 @@ const KEYS: [(Option<&str>, Text); 4] = [
     (Some("⌫"), Text::SettingsReset),
     (None, Text::SettingsClose),
 ];
+const SKILLS_MARK: &str = "◈";
+const STAR_KEY: &str = "*";
+const SKILLS_KEYS: [(Option<Text>, Text); 4] = [
+    (Some(Text::SkillsKeyDrag), Text::SkillsKeyLoad),
+    (Some(Text::SkillsClick), Text::SkillsKeyUnload),
+    (None, Text::SkillsKeyFavorite),
+    (Some(Text::SkillsKeyType), Text::SkillsKeySearch),
+];
 const LIMIT_PERCENT_MAX: u8 = 100;
 const PERCENT: u16 = 100;
 const PER_MILLE: u16 = 1_000;
@@ -47,8 +55,13 @@ pub(crate) enum Field {
     Project,
     FiveHourLimit,
     WeeklyLimit,
+    Skills,
     SettingsSaved,
     SettingsKeys,
+    SkillsTitle,
+    SkillsQuery,
+    SkillsSummary,
+    SkillsKeys,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +91,13 @@ pub(crate) struct Activity {
     pub(crate) gauge_fill: Option<u16>,
     pub(crate) name: Option<String>,
     pub(crate) name_tint: Option<[u8; 3]>,
+    pub(crate) skills: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Browsing {
+    pub(crate) query: String,
+    pub(crate) summary: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -92,18 +112,25 @@ impl Field {
         match self {
             Self::Model
             | Self::Effort
+            | Self::Skills
             | Self::State
             | Self::SettingsTitle
-            | Self::SettingsQuery => Zone::Left,
-            Self::Project | Self::Branch | Self::Lines | Self::Sessions | Self::SettingsSaved => {
-                Zone::Middle
-            }
+            | Self::SettingsQuery
+            | Self::SkillsTitle
+            | Self::SkillsQuery => Zone::Left,
+            Self::Project
+            | Self::Branch
+            | Self::Lines
+            | Self::Sessions
+            | Self::SettingsSaved
+            | Self::SkillsSummary => Zone::Middle,
             Self::FiveHourLimit
             | Self::WeeklyLimit
             | Self::Context
             | Self::Cost
             | Self::Gear
-            | Self::SettingsKeys => Zone::Right,
+            | Self::SettingsKeys
+            | Self::SkillsKeys => Zone::Right,
         }
     }
 }
@@ -163,6 +190,11 @@ pub(crate) fn items(
             ],
         )
         .aiming(Target::Effort),
+        Item::plain(
+            Field::Skills,
+            vec![unit(skills_count(activity.skills, translator))],
+        )
+        .aiming(Target::Skills),
     ];
     if let Some(text) = activity.text.as_deref().filter(|text| !text.is_empty()) {
         let ink = if activity.live { LIVE } else { UNIT };
@@ -223,6 +255,44 @@ pub(crate) fn searching_items(searching: &Searching, translator: &impl Translato
     keys.push(value(SETTINGS_MARK));
     items.push(Item::plain(Field::SettingsKeys, keys).aiming(Target::Settings));
     items
+}
+
+pub(crate) fn browsing_items(browsing: &Browsing, translator: &impl Translator) -> Vec<Item> {
+    let title = format!("{SKILLS_MARK} {}", translator.translate(Text::SkillsTitle));
+    let mut items = vec![Item::plain(Field::SkillsTitle, vec![value(title)])];
+    if !browsing.query.is_empty() {
+        let query = format!("{QUERY_MARK}{}{QUERY_CARET}", browsing.query);
+        items.push(Item::plain(
+            Field::SkillsQuery,
+            vec![Span::new(query, LIVE)],
+        ));
+    }
+    items.push(Item::plain(
+        Field::SkillsSummary,
+        vec![unit(browsing.summary.as_str())],
+    ));
+    let mut keys = Vec::new();
+    for (key, text) in SKILLS_KEYS {
+        let key = key.map_or(STAR_KEY.into(), |key| translator.translate(key));
+        keys.push(value(format!("{key} ")));
+        keys.push(unit(format!("{}  ", translator.translate(text))));
+    }
+    let close = translator.translate(Text::HelpStopKey);
+    keys.push(value(format!("{close} ")));
+    keys.push(unit(translator.translate(Text::SettingsClose)));
+    items.push(Item::plain(Field::SkillsKeys, keys));
+    items
+}
+
+fn skills_count(loaded: usize, translator: &impl Translator) -> String {
+    let named = match loaded {
+        0 => translator.translate(Text::StatusSkills),
+        count => translator.count(
+            Text::StatusSkillsListed,
+            u64::try_from(count).unwrap_or(u64::MAX),
+        ),
+    };
+    format!("{SKILLS_MARK} {named}")
 }
 
 fn limits<'a>(

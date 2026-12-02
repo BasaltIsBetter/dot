@@ -27,6 +27,10 @@ impl<P: Parts> DesktopApp<'_, P> {
                 conversation.ask(&permission, now, translator);
                 return;
             }
+            News::Listed(listed) => {
+                opened.skills.hear(listed.through, &listed.skills);
+                return;
+            }
             News::Ended(Ok(reply)) => conversation.end_reply(None, Some(reply.output_tokens), now),
             News::Ended(Err(problem)) => {
                 tracing::warn!(

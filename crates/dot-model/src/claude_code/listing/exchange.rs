@@ -111,7 +111,7 @@ pub(crate) fn open(
     rewrites
 }
 
-fn ask(
+pub(crate) fn ask(
     inbox: &mut impl Inbox,
     (id, subtype): (&str, &str),
     settings: Option<Value>,

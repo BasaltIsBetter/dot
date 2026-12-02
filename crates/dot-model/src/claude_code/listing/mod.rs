@@ -10,13 +10,15 @@ use dot_api::{Listing, Tuning};
 use serde::{Deserialize, Serialize};
 
 use self::mentions::{AGENT_PREFIX, Mention, Sigil, mentions};
-use self::offered::{Offered, Typed, is_a_plain_name};
+use self::offered::{Offered, Typed};
 
-pub(crate) use self::exchange::{Inbox, Opening, open};
+pub(crate) use self::offered::is_a_plain_name;
+
+pub(crate) use self::exchange::{Inbox, Opening, ask, open};
 pub(crate) use self::mentions::{Rewrite, rewritten};
 
 pub(crate) const PATIENCE: Duration = Duration::from_secs(20);
-const MOST_KEPT: usize = 1_024;
+pub(crate) const MOST_KEPT: usize = 1_024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Listings {

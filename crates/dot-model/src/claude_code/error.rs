@@ -10,6 +10,8 @@ pub(crate) enum ClaudeCodeError {
     Missing,
     #[error("Dot has no folder to run Claude Code in")]
     NoWorkspace,
+    #[error("Claude Code did not say which skills it has")]
+    Unanswered,
     #[error("Claude Code stopped without a result, with {0}")]
     NoResult(ExitStatus),
     #[error("Claude Code stopped without a result, with {0}: {1}")]

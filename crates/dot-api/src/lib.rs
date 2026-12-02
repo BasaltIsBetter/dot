@@ -18,8 +18,9 @@ pub use crate::archive::{
 };
 pub use crate::cancellation::{CancelGuard, Cancellation};
 pub use crate::chat::{
-    AgentEvent, Chat, Image, ImageError, ImageFormat, LIVE_OUTPUT_LINES, Memory, Prompt, Recalled,
-    Reply, ReplyError, ReplyEvent, ReplyFailure,
+    AgentEvent, CatalogError, CatalogFailure, Chat, Image, ImageError, ImageFormat,
+    LIVE_OUTPUT_LINES, Memory, Prompt, Recalled, Reply, ReplyError, ReplyEvent, ReplyFailure,
+    Skill, SkillCatalog,
 };
 pub use crate::compaction::{
     CUT_OUTPUT_NOTE, Compactor, Origin, RAW_OUTPUT_MARK, WHOLE_OUTPUTS_FOLDER,

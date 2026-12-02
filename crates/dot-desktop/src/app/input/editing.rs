@@ -169,6 +169,7 @@ impl<P: Parts> DesktopApp<'_, P> {
             gauge_fill: None,
             name: None,
             name_tint: None,
+            skills: 0,
         };
         let blink = self.editing.blink.next_change(now).filter(|_| focused);
         let opening = editor.is_opening(now).then_some(now);

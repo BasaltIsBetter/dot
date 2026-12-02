@@ -105,6 +105,14 @@ impl Transcript {
         self.push(Entry::new(Kind::Notice, text, now, self.width), now);
     }
 
+    /// Returns the text of the prompt or the note that opened the last exchange, as the user
+    /// wrote it; `None` before the first one.
+    #[must_use]
+    pub fn last_opening(&self) -> Option<&str> {
+        let position = *self.prompts.last()?;
+        self.entries.get(position).map(|entry| entry.text.as_str())
+    }
+
     /// Hands over the rows added above rows already shown since the last call, oldest first,
     /// for whoever keeps the view still to move along.
     pub fn take_insertions(&mut self) -> Vec<Insertion> {

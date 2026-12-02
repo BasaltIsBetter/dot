@@ -33,6 +33,7 @@ pub(crate) enum Setting {
     Caret,
     SessionsColumn,
     StatusBar,
+    SkillSprites,
     Output(OutputPart),
     Account,
     ApiKey,
@@ -46,7 +47,7 @@ pub(crate) enum Kind {
     Action,
 }
 
-pub(crate) const ENTRIES: [Entry; 29] = [
+pub(crate) const ENTRIES: [Entry; 30] = [
     Entry::Section(Text::SettingsConversation),
     Entry::Setting(Setting::Model),
     Entry::Setting(Setting::Effort),
@@ -66,6 +67,7 @@ pub(crate) const ENTRIES: [Entry; 29] = [
     Entry::Setting(Setting::Caret),
     Entry::Setting(Setting::SessionsColumn),
     Entry::Setting(Setting::StatusBar),
+    Entry::Setting(Setting::SkillSprites),
     Entry::Section(Text::SettingsOutputs),
     Entry::Setting(Setting::Output(OutputPart::Cleaning)),
     Entry::Setting(Setting::Output(OutputPart::Rewriting)),
@@ -103,6 +105,7 @@ impl Setting {
             Self::Caret => Text::SettingCaret,
             Self::SessionsColumn => Text::SettingSessionsColumn,
             Self::StatusBar => Text::SettingStatusBar,
+            Self::SkillSprites => Text::SettingSkillSprites,
             Self::Output(part) => part.label(),
             Self::Folder => Text::SettingFolder,
             Self::Account => Text::SettingAccount,
@@ -128,6 +131,7 @@ impl Setting {
             Self::Caret => Text::SettingCaretHint,
             Self::SessionsColumn => Text::SettingSessionsColumnHint,
             Self::StatusBar => Text::SettingStatusBarHint,
+            Self::SkillSprites => Text::SettingSkillSpritesHint,
             Self::Output(part) => part.hint(),
             Self::Folder => Text::SettingFolderHint,
             Self::Account => Text::SettingAccountHint,
@@ -152,7 +156,9 @@ impl Setting {
             Self::Listed(_) => Listed::options(),
             Self::Permissions => PERMISSIONS.len(),
             Self::Color => Hue::ALL.len(),
-            Self::StateColors | Self::ToolColors | Self::StatusBar => TOGGLES.len(),
+            Self::StateColors | Self::ToolColors | Self::StatusBar | Self::SkillSprites => {
+                TOGGLES.len()
+            }
             Self::Language => Language::ALL.len(),
             Self::Size => InterfaceSize::ALL.len(),
             Self::Column => COLUMNS.len(),
@@ -181,6 +187,7 @@ impl Setting {
             Self::Caret => position(&CARETS, &settings.caret),
             Self::SessionsColumn => position(&SESSIONS_COLUMNS, &settings.sessions_column),
             Self::StatusBar => position(&TOGGLES, &settings.status_bar),
+            Self::SkillSprites => position(&TOGGLES, &settings.skill_sprites),
             Self::Output(part) => part.chosen(settings.tuning.compaction),
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => 0,
         }
@@ -206,6 +213,7 @@ impl Setting {
             Self::Caret => settings.caret = CARETS[option],
             Self::SessionsColumn => settings.sessions_column = SESSIONS_COLUMNS[option],
             Self::StatusBar => settings.status_bar = TOGGLES[option],
+            Self::SkillSprites => settings.skill_sprites = TOGGLES[option],
             Self::Output(part) => part.choose(option, &mut settings.tuning.compaction),
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => {}
         }
@@ -251,7 +259,7 @@ impl Setting {
                 PermissionMode::Ask => Text::PermissionsAsk,
             }),
             Self::Color => Hue::ALL.get(option).map(|hue| hue_text(*hue)),
-            Self::StateColors | Self::ToolColors | Self::StatusBar => {
+            Self::StateColors | Self::ToolColors | Self::StatusBar | Self::SkillSprites => {
                 TOGGLES.get(option).map(|toggle| match toggle {
                     Toggle::On => Text::ToggleOn,
                     Toggle::Off => Text::ToggleOff,

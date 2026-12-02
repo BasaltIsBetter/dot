@@ -1,9 +1,11 @@
 use std::io;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use dot_api::{
     Cancellation, Chat, Compactor, Credential, Instructions, Memory, Neighbours, Permissions,
-    Prompt, Reading, Recalled, Reply, ReplyError, ReplyEvent, Summaries, Toolbox, Tuning,
+    Prompt, Reading, Recalled, Reply, ReplyError, ReplyEvent, SkillCatalog, Summaries, Toolbox,
+    Tuning,
 };
 use dot_process::LoginPath;
 use serde::Serialize;
@@ -32,7 +34,9 @@ const CLAUDE_CODE: &str = "claude-code";
 /// the reply's [`Permissions`] first.
 ///
 /// Through Claude Code, the [`Tuning`] says which of the user's skills and agents Claude is told
-/// of, since each one it is told of is read again with every request. With
+/// of, since each one it is told of is read again with every request. [`Chat::skill_catalog`]
+/// asks Claude Code which skills Dot may list or hide, and [`Chat::list_skill`] lists one or
+/// hides it again, as if a prompt had named it. With
 /// [`Listing::WhenNamed`](dot_api::Listing::WhenNamed), before each prompt Dot asks Claude Code
 /// which skills and agents it has, then has it hide all of them but those a prompt of the
 /// conversation named: `/name` for a skill, `@name` for an agent of Claude Code, an agent that
@@ -295,6 +299,18 @@ impl<T: Toolbox, C: Compactor> Chat for ClaudeChat<T, C> {
             self.claude_code.take_up(kept);
         }
         self.messages.take_up(memory.history);
+    }
+
+    fn skill_catalog(&self) -> Option<Arc<dyn SkillCatalog>> {
+        Some(Arc::new(self.claude_code.catalog(self.toolbox.folder())))
+    }
+
+    fn list_skill(&mut self, name: &str, listed: bool) {
+        self.claude_code.list_skill(name, listed);
+    }
+
+    fn listed_skills(&self) -> Vec<String> {
+        self.claude_code.listed_skills()
     }
 }
 

@@ -108,6 +108,7 @@ impl<P: Parts> DesktopApp<'_, P> {
             Target::Effort => self.open_settings(Some(Setting::Effort), false, now),
             Target::Settings if self.settings_screen.is_open() => self.close_settings(now),
             Target::Settings => self.open_settings(None, false, now),
+            Target::Skills => self.open_skills(now),
         }
     }
 

@@ -9,13 +9,14 @@ pub(crate) use self::fine::Fine;
 
 use crate::canvas::layout::{Layout, TextSize};
 use crate::canvas::mark::shape::{Paint, Rectangle};
+use crate::canvas::mark::star;
 
 const WIDE: u8 = 9;
 const HIGH: u8 = 7;
 const CELLS: f32 = 2.0;
 const DOT: u8 = b'#';
 
-type Dots = [&'static str; HIGH as usize];
+pub(in crate::canvas::mark) type Dots = [&'static str; HIGH as usize];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Icon {
@@ -23,6 +24,8 @@ pub(crate) enum Icon {
     Tool(Glyph),
     Back,
     Forward,
+    Star,
+    HollowStar,
 }
 
 impl Icon {
@@ -72,6 +75,8 @@ impl Icon {
             Self::Tool(glyph) => tool::tool(glyph),
             Self::Back => arrow::BACK,
             Self::Forward => arrow::FORWARD,
+            Self::Star => star::FILLED,
+            Self::HollowStar => star::HOLLOW,
         }
     }
 }

@@ -46,6 +46,10 @@ impl Trust {
         }
     }
 
+    pub(crate) fn home(&self) -> Option<PathBuf> {
+        self.home.clone()
+    }
+
     pub(crate) fn sources(
         &mut self,
         folder: &Path,

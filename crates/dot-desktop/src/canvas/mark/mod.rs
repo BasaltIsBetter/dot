@@ -3,6 +3,7 @@ mod icon;
 mod pictogram;
 mod shape;
 mod silhouette;
+mod star;
 mod strip;
 
 pub(crate) use self::figure::{Arc, Figure, Outline, Pointer, Ring};

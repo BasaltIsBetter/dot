@@ -154,10 +154,12 @@ fn draws_nothing_outside_what_its_line_shows() {
 
 #[test]
 fn knows_each_pictogram_the_font_lacks() {
-    let known: Vec<Option<Drawing>> = ['▤', '⌕', '✎', '✚', '⧉', '↶', '↷', '↗', '↵', '⌘', 'a']
-        .into_iter()
-        .map(glyph_of)
-        .collect();
+    let known: Vec<Option<Drawing>> = [
+        '▤', '⌕', '✎', '✚', '⧉', '↶', '↷', '↗', '↵', '★', '☆', '⌘', 'a',
+    ]
+    .into_iter()
+    .map(glyph_of)
+    .collect();
 
     assert_eq!(
         known,
@@ -171,6 +173,8 @@ fn knows_each_pictogram_the_font_lacks() {
             Some(Drawing::Dots(Icon::Forward)),
             Some(Drawing::Fine(Fine::Opens)),
             Some(Drawing::Fine(Fine::Enter)),
+            Some(Drawing::Dots(Icon::Star)),
+            Some(Drawing::Dots(Icon::HollowStar)),
             None,
             None,
         ]

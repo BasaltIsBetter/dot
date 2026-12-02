@@ -9,10 +9,13 @@ use dot_api::{
 
 use super::*;
 use crate::keeping::tests::{MemoryArchive, MemoryJournal};
+use crate::reply::Listed;
 use crate::reply::RecordingWakefulness;
+use crate::reply::listed::LISTED;
 use crate::reply::recorder::Clock;
 use crate::reply::tests::{ScriptedChat, Settling, asked, connected, unkept, wait_until};
 use crate::sign_in::FakeConnector;
+use crate::skills::Change;
 use crate::status_bar::FixedSession;
 
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -466,4 +469,95 @@ fn keeps_a_fresh_start_and_the_forgotten_memory() {
     });
 
     assert_eq!(kept_by(&archive), [Happened::StartedOver]);
+}
+
+fn listed_news(received: &Receiver<ReplyNews>) -> Listed {
+    loop {
+        let news = received.recv_timeout(PATIENCE).unwrap();
+        if let News::Listed(listed) = news.news {
+            return listed;
+        }
+    }
+}
+
+fn change(name: &str, listed: bool, sequence: u64) -> Job {
+    Job::List(Change {
+        name: name.to_owned(),
+        listed,
+        sequence,
+    })
+}
+
+#[test]
+fn lists_a_skill_for_claude_and_says_what_claude_is_told_of() {
+    let chat = ScriptedChat::default();
+    let listed = Arc::clone(&chat.listed);
+    let (runner, _session, received) = started(chat);
+
+    runner.send(change("simplify", true, 1));
+    let first = listed_news(&received);
+    runner.send(change("rust-router", true, 2));
+    runner.send(change("simplify", false, 3));
+    let second = listed_news(&received);
+    let third = listed_news(&received);
+
+    assert_eq!(
+        (first.through, first.skills),
+        (1, vec!["simplify".to_owned()])
+    );
+    assert_eq!(second.through, 2);
+    assert_eq!(
+        (third.through, third.skills),
+        (3, vec!["rust-router".to_owned()])
+    );
+    assert_eq!(*listed.lock().unwrap(), ["rust-router"]);
+}
+
+#[test]
+fn says_what_claude_is_told_of_when_asked() {
+    let chat = ScriptedChat {
+        names: vec!["named".to_owned()],
+        ..ScriptedChat::default()
+    };
+    let (runner, _session, received) = started(chat);
+
+    runner.send(Job::Report);
+    runner.send(Job::Report);
+
+    assert_eq!(listed_news(&received).skills, ["named"]);
+    assert_eq!(listed_news(&received).skills, ["named"]);
+}
+
+#[test]
+fn after_a_reply_says_only_what_changed() {
+    let chat = ScriptedChat {
+        names: vec!["named".to_owned()],
+        ..ScriptedChat::default()
+    };
+    let (runner, _session, received) = started(chat);
+    let cancellation = Cancellation::new();
+
+    runner.send(reply(1, &cancellation));
+    runner.send(reply(2, &cancellation));
+    runner.send(change("simplify", true, 1));
+
+    let mut lists = Vec::new();
+    loop {
+        let news = received.recv_timeout(PATIENCE).unwrap();
+        if let News::Listed(listed) = news.news {
+            assert_eq!(news.id, LISTED);
+            let done = listed.through == 1;
+            lists.push(listed.skills);
+            if done {
+                break;
+            }
+        }
+    }
+    assert_eq!(
+        lists,
+        [
+            vec!["named".to_owned()],
+            vec!["named".to_owned(), "simplify".to_owned()]
+        ]
+    );
 }

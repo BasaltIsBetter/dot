@@ -14,6 +14,7 @@ pub(crate) enum Choice {
     Clear,
     Effort,
     Model,
+    Skills,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +37,7 @@ impl Choice {
             Self::Clear => "⌫",
             Self::Effort => "◇",
             Self::Model => "◆",
+            Self::Skills => "◈",
         }
     }
 
@@ -44,6 +46,7 @@ impl Choice {
             Self::Clear => Text::FanClear,
             Self::Effort => Text::FanEffort,
             Self::Model => Text::FanModel,
+            Self::Skills => Text::FanSkills,
         }
     }
 
@@ -52,12 +55,13 @@ impl Choice {
             Self::Clear => -90.0,
             Self::Effort => 60.0,
             Self::Model => 120.0,
+            Self::Skills => 180.0,
         }
     }
 }
 
-pub(crate) fn sectors(clearing: Option<Text>) -> [Sector; 3] {
-    [Choice::Clear, Choice::Effort, Choice::Model].map(|choice| Sector {
+pub(crate) fn sectors(clearing: Option<Text>) -> [Sector; 4] {
+    [Choice::Clear, Choice::Effort, Choice::Model, Choice::Skills].map(|choice| Sector {
         choice,
         degrees: choice.degrees(),
         refusal: clearing.filter(|_| choice == Choice::Clear),

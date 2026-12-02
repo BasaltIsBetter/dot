@@ -65,6 +65,7 @@ fn main() -> ExitCode {
     };
     let settings = preferences.load(&defaults);
     let trusted = preferences.trusted_projects();
+    let favorites = preferences.favorite_skills();
     let translator = FluentTranslator::new(settings.language);
 
     let path = env::var_os("PATH");
@@ -122,6 +123,7 @@ fn main() -> ExitCode {
             folder: launched_in,
             seed: RandomState::new().hash_one(()),
             trusted,
+            favorites,
         };
         dot_desktop::run(&translator, connector, open, (files, choices, keep))
     });
@@ -149,6 +151,7 @@ const fn defaults(language: Language) -> Settings {
         caret: CaretBlink::Blinking,
         sessions_column: SessionsColumn::Auto,
         status_bar: Toggle::On,
+        skill_sprites: Toggle::On,
     }
 }
 

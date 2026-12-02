@@ -7,6 +7,7 @@ mod agent;
 mod command;
 mod conversation;
 mod keeping;
+mod skills;
 mod text;
 mod tool;
 
@@ -29,6 +30,7 @@ use crate::worker::Mailbox;
 pub use self::command::CommandBench;
 pub use self::conversation::{ConversationBench, ReplyBench, TintBench};
 pub use self::keeping::{RecorderBench, ReplayBench};
+pub use self::skills::SkillsBench;
 pub use self::text::TextBench;
 pub use self::tool::ToolBench;
 
@@ -83,6 +85,7 @@ impl StripBench {
                 gauge_fill: None,
                 name: None,
                 name_tint: None,
+                skills: 0,
             },
         }
     }

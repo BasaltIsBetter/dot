@@ -101,6 +101,14 @@ impl Conversation {
         u64::try_from(self.transcript.exchanges()).unwrap_or(u64::MAX)
     }
 
+    pub(crate) fn last_opening(&self) -> &str {
+        self.transcript.last_opening().unwrap_or_default()
+    }
+
+    pub(crate) const fn come_back(&mut self) {
+        self.reader.come_back();
+    }
+
     pub(crate) fn is_untouched(&self) -> bool {
         !self.has_exchanges()
             && !self.transcript.is_live()

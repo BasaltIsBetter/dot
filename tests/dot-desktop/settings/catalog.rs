@@ -4,7 +4,7 @@ use super::*;
 use crate::app::tests::IdTranslator;
 use crate::settings::tests::test_settings;
 
-const EVERY_SETTING: [Setting; 25] = [
+const EVERY_SETTING: [Setting; 26] = [
     Setting::Model,
     Setting::Effort,
     Setting::Summaries,
@@ -22,6 +22,7 @@ const EVERY_SETTING: [Setting; 25] = [
     Setting::Caret,
     Setting::SessionsColumn,
     Setting::StatusBar,
+    Setting::SkillSprites,
     Setting::Output(OutputPart::Cleaning),
     Setting::Output(OutputPart::Rewriting),
     Setting::Output(OutputPart::Progress),
@@ -45,8 +46,8 @@ fn lists_every_setting_once_under_its_section() {
     assert_eq!(listed, EVERY_SETTING);
     assert_eq!(ENTRIES[0], Entry::Section(Text::SettingsConversation));
     assert_eq!(ENTRIES[8], Entry::Section(Text::SettingsDisplay));
-    assert_eq!(ENTRIES[19], Entry::Section(Text::SettingsOutputs));
-    assert_eq!(ENTRIES[25], Entry::Section(Text::SettingsConnection));
+    assert_eq!(ENTRIES[20], Entry::Section(Text::SettingsOutputs));
+    assert_eq!(ENTRIES[26], Entry::Section(Text::SettingsConnection));
 }
 
 #[test]
@@ -232,5 +233,24 @@ fn turns_the_status_bar_off_and_on() {
     assert_eq!(
         Setting::StatusBar.option_name(1, &IdTranslator),
         Text::ToggleOff.id()
+    );
+}
+
+#[test]
+fn turns_the_pixel_art_of_the_skills_off_and_on() {
+    let mut settings = test_settings();
+
+    Setting::SkillSprites.choose(1, &mut settings);
+    assert_eq!(settings.skill_sprites, Toggle::Off);
+    assert_eq!(Setting::SkillSprites.chosen(&settings), 1);
+
+    Setting::SkillSprites.choose(0, &mut settings);
+    assert_eq!(settings.skill_sprites, Toggle::On);
+    assert_eq!(Setting::SkillSprites.label(), Text::SettingSkillSprites);
+    assert_eq!(Setting::SkillSprites.hint(), Text::SettingSkillSpritesHint);
+    assert_eq!(Setting::SkillSprites.options(), 2);
+    assert_eq!(
+        Setting::SkillSprites.option_name(0, &IdTranslator),
+        Text::ToggleOn.id()
     );
 }

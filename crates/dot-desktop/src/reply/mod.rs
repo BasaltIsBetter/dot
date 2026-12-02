@@ -1,5 +1,6 @@
 mod asking;
 mod awake;
+mod listed;
 mod recorder;
 mod runner;
 
@@ -12,6 +13,7 @@ use dot_api::{
 };
 
 use crate::error::Problem;
+use crate::skills::Change;
 use crate::worker::Mailbox;
 
 use self::asking::Asking;
@@ -19,6 +21,7 @@ pub(crate) use self::asking::{Answer, Trusted};
 #[cfg(test)]
 pub(crate) use self::awake::tests::RecordingWakefulness;
 pub(crate) use self::awake::{SystemWakefulness, Wakefulness};
+pub(crate) use self::listed::Listed;
 pub(crate) use self::recorder::{Clock, Opened, Recorder};
 use self::runner::{Crew, Job, Runner};
 
@@ -53,6 +56,7 @@ pub(crate) enum News {
     Piece(ReplyEvent),
     Asked(Permission),
     Ended(Result<Reply, Problem>),
+    Listed(Listed),
 }
 
 struct Live {
@@ -148,6 +152,9 @@ where
     }
 
     pub(crate) fn hear(&mut self, news: ReplyNews) -> Option<News> {
+        if let News::Listed(_) = news.news {
+            return Some(news.news);
+        }
         if self.live.as_ref()?.id != news.id {
             return None;
         }
@@ -157,9 +164,21 @@ where
                 self.live = None;
                 self.asked = None;
             }
-            News::Piece(_) => {}
+            News::Piece(_) | News::Listed(_) => {}
         }
         Some(news.news)
+    }
+
+    pub(crate) fn list_skill(&mut self, change: Change) {
+        if let Some(runner) = self.runner() {
+            runner.send(Job::List(change));
+        }
+    }
+
+    pub(crate) fn report_skills(&mut self) {
+        if let Some(runner) = self.runner() {
+            runner.send(Job::Report);
+        }
     }
 
     pub(crate) fn trusting(mut self, trusted: Trusted) -> Self {

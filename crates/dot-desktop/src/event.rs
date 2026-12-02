@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::skills::SkillsNews;
 use crate::status_bar::StatusNews;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -67,6 +68,13 @@ pub(crate) enum Delivery {
     Settings(SettingsNews),
     Folder(ChosenFolder),
     Kept(KeptNews),
+    Skills(SkillsNews),
+}
+
+impl From<SkillsNews> for Delivery {
+    fn from(news: SkillsNews) -> Self {
+        Self::Skills(news)
+    }
 }
 
 impl From<KeptNews> for Delivery {

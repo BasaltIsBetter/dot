@@ -20,7 +20,6 @@ const COUNTED: &str = " ×";
 const MORE: &str = "… +";
 const KEY_GAP: &str = ", ";
 const GAP: &str = "  ";
-const ARGUMENT_GAP: char = ' ';
 const LINE_END: &str = "\n";
 const CUT: char = '…';
 const SPACE: char = ' ';
@@ -160,7 +159,7 @@ fn started_by(server: &Value) -> String {
         server.get(COMMAND).map_or_else(String::new, text_of)
     );
     for argument in arguments(server) {
-        started.push(ARGUMENT_GAP);
+        started.push(SPACE);
         started.push_str(&argument);
     }
     started

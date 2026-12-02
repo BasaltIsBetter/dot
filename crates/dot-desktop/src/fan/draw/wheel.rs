@@ -123,7 +123,7 @@ impl Fan {
                 let further = translator.translate(Text::FanPullFurther);
                 vec![plain(format!("{name}{SEPARATOR}{further}"))]
             }
-            Choice::Effort | Choice::Model => {
+            Choice::Effort | Choice::Model | Choice::Skills => {
                 let circle = translator.translate(Text::FanPassTheCircle);
                 vec![plain(format!("{name}{SEPARATOR}{circle}"))]
             }

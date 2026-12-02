@@ -16,6 +16,7 @@ pub(crate) struct MemoryPreferences {
     pub(crate) saved: Arc<Mutex<Vec<Settings>>>,
     pub(crate) trusted: Arc<Mutex<Vec<Vec<String>>>>,
     pub(crate) refuses: bool,
+    pub(crate) favorites: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
 impl Preferences for MemoryPreferences {
@@ -43,6 +44,23 @@ impl Preferences for MemoryPreferences {
         self.trusted.lock().unwrap().push(folders.to_vec());
         Ok(())
     }
+
+    fn favorite_skills(&self) -> Vec<String> {
+        self.favorites
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn keep_favorite_skills(&self, names: &[String]) -> Result<(), PreferencesError> {
+        if self.refuses {
+            return Err(PreferencesError(REFUSED.to_owned()));
+        }
+        self.favorites.lock().unwrap().push(names.to_vec());
+        Ok(())
+    }
 }
 
 pub(crate) const fn test_settings() -> Settings {
@@ -66,6 +84,7 @@ pub(crate) const fn test_settings() -> Settings {
         caret: CaretBlink::Blinking,
         sessions_column: SessionsColumn::Auto,
         status_bar: Toggle::On,
+        skill_sprites: Toggle::On,
     }
 }
 
@@ -510,7 +529,7 @@ fn counts_every_setting_found_by_a_search() {
     let mut screen = opened(now);
     let mut settings = test_settings();
 
-    assert_eq!(screen.matching(&IdTranslator), 25);
+    assert_eq!(screen.matching(&IdTranslator), 26);
     press(
         &mut screen,
         Gesture::Type("zzz".to_owned()),

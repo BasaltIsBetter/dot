@@ -665,7 +665,7 @@ fn hands_every_conversation_the_compaction_chosen_and_keeps_it() {
     let tunings = Arc::clone(&chat.tunings);
     let (mut app, _receiver) = keeping_in(preferences.clone(), chat);
     act(&mut app, command(","));
-    for _ in 0..20 {
+    for _ in 0..21 {
         act(&mut app, named(NamedKey::ArrowDown));
     }
     assert!(matches!(app.settings_screen.focus(), Setting::Output(_)));

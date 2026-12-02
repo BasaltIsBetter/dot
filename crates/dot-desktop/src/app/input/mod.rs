@@ -30,6 +30,10 @@ impl<P: Parts> DesktopApp<'_, P> {
             return;
         }
         let layout = self.layout(now);
+        if self.skills_input(&action, &layout, now) {
+            self.request_frame();
+            return;
+        }
         match action {
             WindowAction::Rescale(scale_factor) => self.window.scale_factor = scale_factor,
             WindowAction::Focus => {
@@ -117,6 +121,15 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
         if self.screen == Screen::Chat && self.settings_screen.is_open() {
             self.settings_key(keystroke, now);
+            return;
+        }
+        if self.screen == Screen::Chat && self.skills_page.is_open() {
+            let layout = self.layout(now);
+            self.skills_key(keystroke, &layout, now);
+            return;
+        }
+        if self.screen == Screen::Chat && Self::toggles_skills(keystroke) {
+            self.open_skills(now);
             return;
         }
         if self.screen == Screen::Chat && Self::toggles_settings(keystroke) {
@@ -216,6 +229,10 @@ impl<P: Parts> DesktopApp<'_, P> {
             .strip
             .as_ref()
             .and_then(|strip| strip.target_at(layout, at));
+        if self.skills_page.is_open() {
+            self.skills_press(at, layout, now);
+            return;
+        }
         if let Some(target) = target {
             self.strip_target(target, now);
             return;
@@ -263,7 +280,7 @@ impl<P: Parts> DesktopApp<'_, P> {
     }
 }
 
-fn settings_pixels(wheel: Wheel) -> f32 {
+pub(super) fn settings_pixels(wheel: Wheel) -> f32 {
     match wheel {
         Wheel::Lines(lines) => -lines * WHEEL_LINE,
         Wheel::Pixels(pixels) => -to_f32(pixels),

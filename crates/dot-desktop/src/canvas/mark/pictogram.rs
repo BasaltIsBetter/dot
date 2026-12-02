@@ -4,13 +4,15 @@ use crate::canvas::mark::shape::{Paint, Rectangle};
 use crate::canvas::scene::{Pane, Scene};
 use dot_transcript::{Glyph, Placed};
 
-const PICTOGRAMS: [(char, Icon); 6] = [
+const PICTOGRAMS: [(char, Icon); 8] = [
     ('▤', Icon::Tool(Glyph::Read)),
     ('⌕', Icon::Tool(Glyph::Search)),
     ('✎', Icon::Tool(Glyph::Edit)),
     ('⧉', Icon::Tool(Glyph::Agents)),
     ('↶', Icon::Back),
     ('↷', Icon::Forward),
+    ('★', Icon::Star),
+    ('☆', Icon::HollowStar),
 ];
 const FINE: [(char, Fine); 3] = [('↗', Fine::Opens), ('↵', Fine::Enter), ('✚', Fine::Create)];
 const IN_THEIR_PLACE: char = ' ';

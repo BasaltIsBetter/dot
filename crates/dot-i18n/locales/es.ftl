@@ -289,7 +289,9 @@ setting-summaries-hint = Dot resume la conversación cuando releerla cuesta más
 summaries-when-they-pay = cuando compensa
 summaries-left-to-claude = contexto lleno
 setting-skills = Skills
-setting-skills-hint = Con una suscripción de Claude, Claude solo ve un skill cuando lo nombras, /nombre o @nombre, durante el resto de la conversación; siempre: todos, releídos en cada petición.
+setting-skills-hint = Con una suscripción de Claude, Claude solo ve un skill cuando lo nombras, /nombre o @nombre, o lo cargas en la página de skills ({ -command-sign }K), durante el resto de la conversación; siempre: todos, releídos en cada petición.
+setting-skill-sprites = Pixel art de los skills
+setting-skill-sprites-hint = Un pequeño dibujo en el centro de cada skill del mapa, además del color de su familia.
 setting-agents = Agentes
 setting-agents-hint = Con una suscripción de Claude, Claude solo ve un agente, de Claude Code o de un contenedor, cuando lo nombras con @nombre, durante el resto de la conversación; siempre: todos, en cada petición.
 listing-when-named = al nombrarlos
@@ -387,3 +389,59 @@ fan-exchanges = { $count ->
 }
 fan-all = todo
 fan-current = actual
+fan-skills = skills
+
+## Skills page: the map of the context and the skills to load
+
+skills-title = Skills
+skills-loaded = { $count ->
+    [one] { $count } cargado
+   *[other] { $count } cargados
+}
+skills-per-request = +{ $value } tokens por petición
+skills-in-catalog = { $count } en el catálogo
+skills-drag-into-map = arrastrar al mapa
+skills-squares-shrunk = cuadrados ÷ { $value }
+skills-no-match = nada coincide · ⌫
+skills-more-below = ↓ { $count } más · rueda · escribir filtra
+skills-more-above = ↑ { $count } más
+skills-favorites = favoritos
+skills-others = otros
+skills-reading = leyendo los skills de Claude Code…
+skills-only-through-claude-code = los skills pasan por Claude Code: conéctate con un plan de Claude
+skills-claude-code-silent = Claude Code no dijo qué skills tiene
+skills-stopped = lectura de los skills detenida
+skills-always-listed = ajuste Skills: siempre · Claude los lee todos
+skills-none-installed = ningún skill que cargar
+skills-system = sistema
+skills-conversation = conversación
+skills-exchanges = { $count ->
+    [one] { $count } intercambio
+   *[other] { $count } intercambios
+}
+skills-last-prompt = último: { $value }
+skills-tokens = tokens
+skills-always-there = siempre ahí
+skills-click = clic
+skills-or-drag-out-unloads = o arrastrar fuera descarga
+skills-goes-to-last-exchange = va al último intercambio
+skills-drag-out = arrastrar fuera
+skills-forgets-it-all = la olvida entera
+skills-used-of = usados de { $value }
+skills-area-note = el área vale los tokens, salvo los skills, agrandados para atraparlos
+skills-drop-to-load = soltar: cargar { $value }
+skills-drop-to-unload = soltar: descargar { $value }
+skills-drop-to-forget = soltar: olvidar toda la conversación
+skills-drag-into-map-to-load = arrastrar al mapa para cargar
+skills-wait-to-forget = espera a que termine la respuesta para olvidarla
+skills-key-drag = arrastrar
+skills-key-load = cargar
+skills-key-unload = descargar
+skills-key-favorite = favorito
+skills-key-type = escribir
+skills-key-search = buscar
+status-skills = skills
+status-skills-listed = { $count ->
+    [one] { $count } skill
+   *[other] { $count } skills
+}

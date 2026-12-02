@@ -24,6 +24,7 @@ pub(crate) fn defaults() -> Settings {
         caret: CaretBlink::Blinking,
         sessions_column: SessionsColumn::Auto,
         status_bar: Toggle::On,
+        skill_sprites: Toggle::On,
     }
 }
 
@@ -54,6 +55,7 @@ fn everything_changed() -> Settings {
         caret: CaretBlink::Steady,
         sessions_column: SessionsColumn::Never,
         status_bar: Toggle::Off,
+        skill_sprites: Toggle::Off,
     }
 }
 
@@ -103,6 +105,7 @@ fn names_every_value_it_writes() {
         "\"output-progress\":\"off\"",
         "\"contents-cut\":\"never\"",
         "\"outputs-cut\":\"early\"",
+        "\"skill-sprites\":\"off\"",
     ] {
         assert!(text.contains(name), "{name} manque dans {text}");
     }
@@ -296,13 +299,23 @@ fn any_settings() -> impl Strategy<Value = Settings> {
             prop::sample::select(CutLevel::ALL.to_vec()),
             prop::sample::select(InterfaceSize::ALL.to_vec()),
             prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
+            prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
         ),
     )
         .prop_map(
             |(
                 (model, effort, summaries, permissions, color, skills, agents),
                 (states, tools, language, column, reading_line, caret, sessions_column),
-                (cleaning, rewriting, progress, contents_cut, outputs_cut, size, status_bar),
+                (
+                    cleaning,
+                    rewriting,
+                    progress,
+                    contents_cut,
+                    outputs_cut,
+                    size,
+                    status_bar,
+                    skill_sprites,
+                ),
             )| Settings {
                 tuning: Tuning {
                     model,
@@ -329,6 +342,7 @@ fn any_settings() -> impl Strategy<Value = Settings> {
                 caret,
                 sessions_column,
                 status_bar,
+                skill_sprites,
             },
         )
 }

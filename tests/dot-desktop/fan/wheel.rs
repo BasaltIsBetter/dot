@@ -7,13 +7,13 @@ fn toward(degrees: f32, distance: f32) -> [f32; 2] {
 }
 
 #[test]
-fn the_sectors_keep_their_places_clear_up_effort_and_model_below() {
+fn the_sectors_keep_their_places_clear_up_effort_and_model_below_skills_left() {
     let degrees: Vec<f32> = sectors(None).iter().map(|sector| sector.degrees).collect();
 
-    assert_eq!(degrees, [-90.0, 60.0, 120.0]);
+    assert_eq!(degrees, [-90.0, 60.0, 120.0, 180.0]);
     assert_eq!(
         sectors(None).map(|sector| sector.choice),
-        [Choice::Clear, Choice::Effort, Choice::Model]
+        [Choice::Clear, Choice::Effort, Choice::Model, Choice::Skills]
     );
 }
 
@@ -24,6 +24,7 @@ fn only_clearing_carries_the_refusal() {
     assert_eq!(refused[0].refusal, Some(Text::FanNothingToClear));
     assert_eq!(refused[1].refusal, None);
     assert_eq!(refused[2].refusal, None);
+    assert_eq!(refused[3].refusal, None);
 }
 
 #[test]
@@ -85,7 +86,27 @@ fn the_nearest_sector_within_45_degrees_is_aimed_at() {
         Some(0)
     );
     assert_eq!(aim(&sectors, ORIGIN, toward(-44.0, 50.0), 1.0).sector, None);
-    assert_eq!(aim(&sectors, ORIGIN, toward(180.0, 50.0), 1.0).sector, None);
+    assert_eq!(
+        aim(&sectors, ORIGIN, toward(180.0, 50.0), 1.0).sector,
+        Some(3)
+    );
+    assert_eq!(
+        aim(&sectors, ORIGIN, toward(-136.0, 50.0), 1.0).sector,
+        Some(3)
+    );
+    assert_eq!(
+        aim(&sectors, ORIGIN, toward(160.0, 50.0), 1.0).sector,
+        Some(3)
+    );
+    assert_eq!(
+        aim(&sectors, ORIGIN, toward(140.0, 50.0), 1.0).sector,
+        Some(2)
+    );
+    assert_eq!(
+        aim(&sectors, ORIGIN, toward(30.0, 50.0), 1.0).sector,
+        Some(1)
+    );
+    assert_eq!(aim(&sectors, ORIGIN, toward(10.0, 50.0), 1.0).sector, None);
 }
 
 #[test]

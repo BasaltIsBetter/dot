@@ -6,7 +6,9 @@ use dot_api::{Session, SessionStatus, Spending, Translator, Tuning};
 use crate::canvas::{Layout, Strip};
 use crate::sessions::SessionKey;
 use crate::status_bar::arrange::arrange;
-use crate::status_bar::view::{Activity, Searching, items, searching_items};
+use crate::status_bar::view::{
+    Activity, Browsing, Searching, browsing_items, items, searching_items,
+};
 use crate::worker::{Mailbox, Workers};
 use dot_transcript::{Glide, Ink, Motion, Palette, SETTLE, opacity};
 
@@ -184,6 +186,16 @@ impl<M: Mailbox<StatusNews>> StatusBar<M> {
             columns,
             middle_shown,
         )
+    }
+
+    pub(crate) fn browsing(
+        translator: &impl Translator,
+        layout: &Layout,
+        browsing: &Browsing,
+    ) -> Strip {
+        let columns = layout.strip_columns();
+        let middle_shown = layout.has_room_for_the_middle_zone();
+        arrange(browsing_items(browsing, translator), columns, middle_shown)
     }
 
     pub(crate) fn stop(&mut self) {

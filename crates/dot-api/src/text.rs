@@ -649,6 +649,99 @@ texts! {
     FanAll = "fan-all",
     /// Wheel, after a model or an effort: the one the session has now.
     FanCurrent = "fan-current",
+    /// Wheel: the sector that opens the skills page.
+    FanSkills = "fan-skills",
+    /// Skills page: its name, after `◈`.
+    SkillsTitle = "skills-title",
+    /// Skills page, counted: the skills Claude is told of in this conversation.
+    SkillsLoaded = "skills-loaded",
+    /// Skills page: what the loaded skills add to each request, `{ $value }` the tokens.
+    SkillsPerRequest = "skills-per-request",
+    /// Skills page, counted: the skills that may be loaded.
+    SkillsInCatalog = "skills-in-catalog",
+    /// Skills page, above the list: what to do with a skill of the list.
+    SkillsDragIntoMap = "skills-drag-into-map",
+    /// Skills page, above the list: how much smaller the squares are than the map's scale,
+    /// `{ $value }` the factor.
+    SkillsSquaresShrunk = "skills-squares-shrunk",
+    /// Skills page, above the list: the search matches no skill.
+    SkillsNoMatch = "skills-no-match",
+    /// Skills page, under the list, counted: the skills below the last one shown.
+    SkillsMoreBelow = "skills-more-below",
+    /// Skills page, above the list, counted: the skills above the first one shown.
+    SkillsMoreAbove = "skills-more-above",
+    /// Skills page: the section of the user's favourite skills.
+    SkillsFavorites = "skills-favorites",
+    /// Skills page: the section of the skills of no family.
+    SkillsOthers = "skills-others",
+    /// Skills page: Claude Code has not said yet which skills it has.
+    SkillsReading = "skills-reading",
+    /// Skills page: only Claude Code has skills, and Dot reaches Claude another way.
+    SkillsOnlyThroughClaudeCode = "skills-only-through-claude-code",
+    /// Skills page: Claude Code did not say which skills it has.
+    SkillsClaudeCodeSilent = "skills-claude-code-silent",
+    /// Skills page: reading the skills was stopped.
+    SkillsStopped = "skills-stopped",
+    /// Skills page: the skills setting tells Claude of every skill, so none is loaded by hand.
+    SkillsAlwaysListed = "skills-always-listed",
+    /// Skills page: Claude Code has no skill Dot may load.
+    SkillsNoneInstalled = "skills-none-installed",
+    /// Skills page: the block of what Claude reads before the conversation.
+    SkillsSystem = "skills-system",
+    /// Skills page: the block of the conversation.
+    SkillsConversation = "skills-conversation",
+    /// Skills page, counted: the exchanges of the conversation.
+    SkillsExchanges = "skills-exchanges",
+    /// Skills page: the last prompt of the conversation, `{ $value }` its beginning.
+    SkillsLastPrompt = "skills-last-prompt",
+    /// Skills page: after a number of tokens.
+    SkillsTokens = "skills-tokens",
+    /// Skills page: what the system block does: nothing, it stays.
+    SkillsAlwaysThere = "skills-always-there",
+    /// Skills page: the gesture that acts on a block or a skill.
+    SkillsClick = "skills-click",
+    /// Skills page: what a click or a drag out does to a loaded skill.
+    SkillsOrDragOutUnloads = "skills-or-drag-out-unloads",
+    /// Skills page: what a click on the conversation does.
+    SkillsGoesToLastExchange = "skills-goes-to-last-exchange",
+    /// Skills page: the gesture that forgets the conversation.
+    SkillsDragOut = "skills-drag-out",
+    /// Skills page: what dragging the conversation out does.
+    SkillsForgetsItAll = "skills-forgets-it-all",
+    /// Skills page: after the tokens in the context, `{ $value }` the size of the window.
+    SkillsUsedOf = "skills-used-of",
+    /// Skills page: how to read the map.
+    SkillsAreaNote = "skills-area-note",
+    /// Skills page, while a skill of the list is dragged into the map, `{ $value }` its name.
+    SkillsDropToLoad = "skills-drop-to-load",
+    /// Skills page, while a loaded skill is dragged out of the map, `{ $value }` its name.
+    SkillsDropToUnload = "skills-drop-to-unload",
+    /// Skills page, while the conversation is dragged out of the map.
+    SkillsDropToForget = "skills-drop-to-forget",
+    /// Skills page, while a skill of the list is dragged outside the map.
+    SkillsDragIntoMapToLoad = "skills-drag-into-map-to-load",
+    /// Skills page: why the conversation cannot be forgotten now.
+    SkillsWaitToForget = "skills-wait-to-forget",
+    /// Status bar, skills page open: the gesture that loads.
+    SkillsKeyDrag = "skills-key-drag",
+    /// Status bar, skills page open: what dragging does.
+    SkillsKeyLoad = "skills-key-load",
+    /// Status bar, skills page open: what a click on a loaded skill does.
+    SkillsKeyUnload = "skills-key-unload",
+    /// Status bar, skills page open: what `*` does.
+    SkillsKeyFavorite = "skills-key-favorite",
+    /// Status bar, skills page open: the gesture that searches.
+    SkillsKeyType = "skills-key-type",
+    /// Status bar, skills page open: what typing does.
+    SkillsKeySearch = "skills-key-search",
+    /// Status bar: the skills page, when no skill is loaded.
+    StatusSkills = "status-skills",
+    /// Status bar, counted: the skills loaded in the conversation.
+    StatusSkillsListed = "status-skills-listed",
+    /// Setting: whether each skill of the skills page wears a drawing.
+    SettingSkillSprites = "setting-skill-sprites",
+    /// Setting: what the skill drawings setting does.
+    SettingSkillSpritesHint = "setting-skill-sprites-hint",
 }
 
 /// Translates [`Text`]s into the user's language.

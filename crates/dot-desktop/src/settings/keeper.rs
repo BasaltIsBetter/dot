@@ -20,6 +20,8 @@ pub(crate) struct Keeper<F, M> {
     latest: u64,
     trusted_written: Arc<Mutex<u64>>,
     latest_trusted: u64,
+    favorites_written: Arc<Mutex<u64>>,
+    latest_favorites: u64,
 }
 
 impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
@@ -32,6 +34,8 @@ impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
             latest: 0,
             trusted_written: Arc::default(),
             latest_trusted: 0,
+            favorites_written: Arc::default(),
+            latest_favorites: 0,
         }
     }
 
@@ -64,6 +68,21 @@ impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
             move |_| {
                 saved_unless_outdated(&written, generation, || {
                     preferences.keep_trusted_projects(&folders)
+                })
+            },
+            || Some(fell()),
+        );
+    }
+
+    pub(crate) fn keep_favorites(&mut self, names: Vec<String>) {
+        self.latest_favorites += 1;
+        let generation = self.latest_favorites;
+        let preferences = Arc::clone(&self.preferences);
+        let written = Arc::clone(&self.favorites_written);
+        self.workers.spawn(
+            move |_| {
+                saved_unless_outdated(&written, generation, || {
+                    preferences.keep_favorite_skills(&names)
                 })
             },
             || Some(fell()),

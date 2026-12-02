@@ -67,7 +67,7 @@ struct Field {
     set: fn(&mut Settings, &str) -> Option<()>,
 }
 
-const FIELDS: [Field; 21] = [
+const FIELDS: [Field; 22] = [
     Field {
         key: "model",
         name: |settings| settings.tuning.model.id,
@@ -233,6 +233,14 @@ const FIELDS: [Field; 21] = [
         name: |settings| named(&TOGGLES, settings.status_bar),
         set: |settings, name| {
             settings.status_bar = by_name(&TOGGLES, name)?;
+            Some(())
+        },
+    },
+    Field {
+        key: "skill-sprites",
+        name: |settings| named(&TOGGLES, settings.skill_sprites),
+        set: |settings, name| {
+            settings.skill_sprites = by_name(&TOGGLES, name)?;
             Some(())
         },
     },

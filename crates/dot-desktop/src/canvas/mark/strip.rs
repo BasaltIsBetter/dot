@@ -27,6 +27,7 @@ pub(crate) enum Target {
     Model,
     Effort,
     Settings,
+    Skills,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

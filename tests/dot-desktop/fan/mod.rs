@@ -219,3 +219,22 @@ fn an_unknown_model_opens_its_scale_on_the_first_one() {
 
     assert_eq!(fan.menu.unwrap().0.current, 0);
 }
+
+#[test]
+fn passing_the_circle_toward_the_skills_opens_their_page() {
+    let mut fan = opened(Instant::now());
+    let [x, y] = ORIGIN;
+
+    assert_eq!(fan.move_to([x - 50.0, y], Instant::now()), Outcome::Kept);
+    assert_eq!(fan.move_to([x - 100.0, y], Instant::now()), Outcome::Skills);
+    assert!(fan.menu.is_none());
+}
+
+#[test]
+fn moving_without_passing_a_circle_keeps_the_wheel() {
+    let mut fan = opened(Instant::now());
+    let [x, y] = ORIGIN;
+
+    assert_eq!(fan.move_to([x, y - 100.0], Instant::now()), Outcome::Kept);
+    assert_eq!(fan.move_to([x + 100.0, y], Instant::now()), Outcome::Kept);
+}

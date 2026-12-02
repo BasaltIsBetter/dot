@@ -70,6 +70,7 @@ pub(crate) fn writing() -> Activity {
         gauge_fill: None,
         name: None,
         name_tint: None,
+        skills: 0,
     }
 }
 
@@ -106,6 +107,7 @@ fn lists_each_value_from_left_to_right() {
         [
             Field::Model,
             Field::Effort,
+            Field::Skills,
             Field::Project,
             Field::Branch,
             Field::Lines,
@@ -129,9 +131,70 @@ fn places_each_field_in_its_zone() {
         (Field::WeeklyLimit, Zone::Right),
         (Field::Context, Zone::Right),
         (Field::Cost, Zone::Right),
+        (Field::Skills, Zone::Left),
+        (Field::SkillsTitle, Zone::Left),
+        (Field::SkillsQuery, Zone::Left),
+        (Field::SkillsSummary, Zone::Middle),
+        (Field::SkillsKeys, Zone::Right),
     ] {
         assert_eq!(field.zone(), zone, "{field:?}");
     }
+}
+
+#[test]
+fn counts_the_skills_loaded_and_opens_their_page() {
+    let none = items(&status(), &Activity::default(), &ShortTranslator);
+    let three = items(
+        &status(),
+        &Activity {
+            skills: 3,
+            ..Activity::default()
+        },
+        &ShortTranslator,
+    );
+
+    let skills = item_of(&none, Field::Skills);
+    assert_eq!(text_of(&skills), "◈ status-skills");
+    assert_eq!(skills.target, Some(Target::Skills));
+    assert_eq!(
+        text_of(&item_of(&three, Field::Skills)),
+        "◈ status-skills-listed"
+    );
+}
+
+#[test]
+fn the_skills_page_has_its_own_bar() {
+    let browsing = Browsing {
+        query: "rou".to_owned(),
+        summary: "2 loaded".to_owned(),
+    };
+
+    let items = browsing_items(&browsing, &ShortTranslator);
+
+    assert_eq!(
+        fields(&items),
+        [
+            Field::SkillsTitle,
+            Field::SkillsQuery,
+            Field::SkillsSummary,
+            Field::SkillsKeys
+        ]
+    );
+    assert_eq!(text_of(&items[0]), "◈ skills-title");
+    assert_eq!(text_of(&items[1]), "⌕ rou_");
+    assert_eq!(text_of(&items[2]), "2 loaded");
+    assert_eq!(
+        text_of(&items[3]),
+        "skills-key-drag skills-key-load  skills-click skills-key-unload  * skills-key-favorite  skills-key-type skills-key-search  help-stop-key settings-close"
+    );
+    assert!(items.iter().all(|item| item.target.is_none()));
+}
+
+#[test]
+fn the_skills_page_bar_shows_no_search_before_typing() {
+    let items = browsing_items(&Browsing::default(), &ShortTranslator);
+
+    assert!(items.iter().all(|item| item.field != Field::SkillsQuery));
 }
 
 #[test]
@@ -277,6 +340,7 @@ fn says_what_claude_does_in_orange_while_it_replies() {
             gauge_fill: None,
             name: None,
             name_tint: None,
+            skills: 0,
         },
         &ShortTranslator,
     );
@@ -292,6 +356,7 @@ fn says_what_claude_does_in_orange_while_it_replies() {
             gauge_fill: None,
             name: None,
             name_tint: None,
+            skills: 0,
         },
         &ShortTranslator,
     );
@@ -303,7 +368,7 @@ fn says_what_claude_does_in_orange_while_it_replies() {
     );
     assert_eq!(item_of(&quiet, Field::State).spans[0].ink, Ink::Secondary);
     assert!(!fields(&empty).contains(&Field::State));
-    assert_eq!(fields(&live)[2], Field::State);
+    assert_eq!(fields(&live)[3], Field::State);
 }
 
 #[test]
@@ -366,6 +431,7 @@ fn aims_the_model_the_effort_and_the_gear_at_the_settings() {
         [
             (Field::Model, Target::Model),
             (Field::Effort, Target::Effort),
+            (Field::Skills, Target::Skills),
             (Field::Gear, Target::Settings),
         ]
     );

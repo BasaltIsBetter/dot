@@ -39,7 +39,7 @@ fn starts_on_the_model() {
 
     assert_eq!(reel.focus(), Setting::Model);
     assert_eq!(reel.focus_index(), 1);
-    assert_eq!(reel.rank(), (1, 25));
+    assert_eq!(reel.rank(), (1, 26));
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn steps_over_the_section_titles() {
 
     assert_eq!(reel.focus(), Setting::Color);
     assert_eq!(reel.focus_index(), 9);
-    assert_eq!(reel.rank(), (8, 25));
+    assert_eq!(reel.rank(), (8, 26));
     reel.step(Step::Up, &Labels, now);
     assert_eq!(reel.focus(), Setting::Folder);
 }
@@ -68,7 +68,7 @@ fn stays_on_the_first_and_the_last_setting() {
         reel.step(Step::Down, &Labels, now);
     }
     assert_eq!(reel.focus(), Setting::SignOut);
-    assert_eq!(reel.rank(), (25, 25));
+    assert_eq!(reel.rank(), (26, 26));
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn finds_every_setting_of_a_section_by_the_section_s_name() {
     reel.type_query("affich", &Labels, now);
 
     assert_eq!(reel.focus(), Setting::Color);
-    assert_eq!(reel.matching(&Labels), 10);
+    assert_eq!(reel.matching(&Labels), 11);
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn erases_the_search_one_character_at_a_time() {
     assert_eq!(reel.query(), "e");
     assert!(reel.erase_query(&Labels, now));
     assert!(!reel.erase_query(&Labels, now));
-    assert_eq!(reel.matching(&Labels), 25);
+    assert_eq!(reel.matching(&Labels), 26);
 }
 
 #[test]
@@ -308,9 +308,10 @@ fn places_each_setting_in_the_list() {
     assert_eq!(place_of(Setting::Folder), 7);
     assert_eq!(place_of(Setting::Color), 9);
     assert_eq!(place_of(Setting::SessionsColumn), 17);
-    assert_eq!(place_of(Setting::Output(OutputPart::Cleaning)), 20);
+    assert_eq!(place_of(Setting::Output(OutputPart::Cleaning)), 21);
     assert_eq!(place_of(Setting::StatusBar), 18);
-    assert_eq!(place_of(Setting::SignOut), 28);
+    assert_eq!(place_of(Setting::SkillSprites), 19);
+    assert_eq!(place_of(Setting::SignOut), 29);
 }
 
 #[test]

@@ -289,7 +289,9 @@ setting-summaries-hint = Dot résume la conversation quand la relire coûte plus
 summaries-when-they-pay = quand il paie
 summaries-left-to-claude = contexte plein
 setting-skills = Skills
-setting-skills-hint = Avec un abonnement Claude, Claude ne voit un skill qu'une fois nommé, /nom ou @nom, pour le reste de la conversation ; toujours : tous, relus à chaque requête.
+setting-skills-hint = Avec un abonnement Claude, Claude ne voit un skill qu'une fois nommé, /nom ou @nom, ou chargé dans la page des skills ({ -command-sign }K), pour le reste de la conversation ; toujours : tous, relus à chaque requête.
+setting-skill-sprites = Pixel art des skills
+setting-skill-sprites-hint = Un petit dessin au centre de chaque skill de la carte, en plus de la couleur de sa famille.
 setting-agents = Agents
 setting-agents-hint = Avec un abonnement Claude, Claude ne voit un agent, de Claude Code ou d'un conteneur, qu'une fois nommé avec @nom, pour le reste de la conversation ; toujours : tous, à chaque requête.
 listing-when-named = quand nommés
@@ -387,3 +389,59 @@ fan-exchanges = { $count ->
 }
 fan-all = tout
 fan-current = actuel
+fan-skills = skills
+
+## Skills page: the map of the context and the skills to load
+
+skills-title = Skills
+skills-loaded = { $count ->
+    [one] { $count } chargé
+   *[other] { $count } chargés
+}
+skills-per-request = +{ $value } jetons par requête
+skills-in-catalog = { $count } au catalogue
+skills-drag-into-map = à glisser dans la carte
+skills-squares-shrunk = carrés ÷ { $value }
+skills-no-match = rien ne correspond · ⌫
+skills-more-below = ↓ { $count } de plus · molette · taper filtre
+skills-more-above = ↑ { $count } de plus
+skills-favorites = favoris
+skills-others = autres
+skills-reading = lecture des skills de Claude Code…
+skills-only-through-claude-code = les skills passent par Claude Code : connecte-toi avec un abonnement Claude
+skills-claude-code-silent = Claude Code n'a pas dit quels skills il a
+skills-stopped = lecture des skills arrêtée
+skills-always-listed = réglage Skills : toujours · Claude les lit tous
+skills-none-installed = aucun skill à charger
+skills-system = système
+skills-conversation = conversation
+skills-exchanges = { $count ->
+    [one] { $count } échange
+   *[other] { $count } échanges
+}
+skills-last-prompt = dernier : { $value }
+skills-tokens = jetons
+skills-always-there = toujours là
+skills-click = clic
+skills-or-drag-out-unloads = ou glisser dehors décharge
+skills-goes-to-last-exchange = va au dernier échange
+skills-drag-out = glisser dehors
+skills-forgets-it-all = l'oublie entière
+skills-used-of = utilisés sur { $value }
+skills-area-note = l'aire vaut les jetons, sauf les skills, agrandis pour les attraper
+skills-drop-to-load = lâcher : charger { $value }
+skills-drop-to-unload = lâcher : décharger { $value }
+skills-drop-to-forget = lâcher : oublier toute la conversation
+skills-drag-into-map-to-load = glisser dans la carte pour charger
+skills-wait-to-forget = attend la fin de la réponse pour l'oublier
+skills-key-drag = glisser
+skills-key-load = charger
+skills-key-unload = décharger
+skills-key-favorite = favori
+skills-key-type = taper
+skills-key-search = chercher
+status-skills = skills
+status-skills-listed = { $count ->
+    [one] { $count } skill
+   *[other] { $count } skills
+}

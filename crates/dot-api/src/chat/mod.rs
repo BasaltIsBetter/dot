@@ -1,10 +1,12 @@
 mod event;
 mod memory;
 mod prompt;
+mod skill;
 
 use std::error::Error;
 use std::fmt;
 use std::io;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +20,7 @@ use crate::tool::Permissions;
 pub use self::event::{AgentEvent, LIVE_OUTPUT_LINES, ReplyEvent};
 pub use self::memory::{Memory, Recalled};
 pub use self::prompt::{Image, ImageError, ImageFormat, Prompt};
+pub use self::skill::{CatalogError, CatalogFailure, Skill, SkillCatalog};
 
 /// What a reply has consumed, whether Claude finished it or not.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +149,32 @@ pub trait Chat: Send {
     /// the next prompt starts a new one. Does nothing for a [`Chat`] that leaves this method
     /// alone.
     fn recall(&mut self, _memory: Recalled) {}
+
+    /// Returns where Dot learns which skills it may tell Claude of in the folder of this
+    /// conversation.
+    ///
+    /// Called once, before the first reply, on the interface thread: it must not block. `None`
+    /// for a [`Chat`] that leaves this method alone, which has no skills.
+    fn skill_catalog(&self) -> Option<Arc<dyn SkillCatalog>> {
+        None
+    }
+
+    /// Tells Claude of the skill `name` from the next prompt on when `listed` is true, as if a
+    /// prompt had named it; hides it again when `listed` is false, even if a prompt named it.
+    ///
+    /// Lasts until the conversation starts over. A skill hidden in the middle of a conversation
+    /// stays in what Claude already read. Does nothing for a [`Chat`] that leaves this method
+    /// alone.
+    fn list_skill(&mut self, _name: &str, _listed: bool) {}
+
+    /// Returns the skills Claude is told of in this conversation besides those it always is:
+    /// those [`Chat::list_skill`] listed and those a prompt named, in the order of their names.
+    ///
+    /// Empty for a [`Chat`] that leaves this method alone, and for one that tells Claude of every
+    /// skill anyway.
+    fn listed_skills(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 impl ReplyFailure {

@@ -61,10 +61,11 @@ fn draws_the_gauge_where_the_context_starts() {
 }
 
 #[test]
-fn says_what_claude_does_after_the_effort() {
+fn says_what_claude_does_after_the_effort_and_the_skills() {
     let strip = strip_of(&status(), &writing(), WIDE, true);
 
-    assert_eq!(slice(&text_of(&strip), 19, 13), "Claude writes");
+    assert_eq!(slice(&text_of(&strip), 19, 15), "◈ status-skills");
+    assert_eq!(slice(&text_of(&strip), 35, 10), "Claude wr…");
 }
 
 #[test]
@@ -79,12 +80,13 @@ fn cuts_what_claude_does_to_the_room_left_of_the_middle_zone() {
         gauge_fill: None,
         name: None,
         name_tint: None,
+        skills: 0,
     };
 
     let text = text_of(&strip_of(&status(), &long, WIDE, true));
 
-    let state = slice(&text, 19, 26);
-    assert_eq!(state, "Claude runs cargo test -p…");
+    let state = slice(&text, 35, 10);
+    assert_eq!(state, "Claude ru…");
     assert_eq!(slice(&text, 46, 2), "  ");
 }
 
@@ -193,7 +195,7 @@ proptest! {
         columns in 0_u16..300,
         middle in any::<bool>(),
     ) {
-        let activity = Activity { text: state, live: true, sessions: None, model_heat: 0, effort_heat: 0, gauge_tint: None, gauge_fill: None, name: None, name_tint: None };
+        let activity = Activity { text: state, live: true, sessions: None, model_heat: 0, effort_heat: 0, gauge_tint: None, gauge_fill: None, name: None, name_tint: None, skills: 0 };
 
         let strip = strip_of(&status, &activity, columns, middle);
 

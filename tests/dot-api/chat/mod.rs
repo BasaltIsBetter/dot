@@ -115,6 +115,16 @@ fn a_chat_that_keeps_no_memory_remembers_nothing() {
 }
 
 #[test]
+fn a_chat_without_skills_lists_none_and_has_no_catalog() {
+    let mut forgetful = Forgetful;
+
+    forgetful.list_skill("rust-router", true);
+
+    assert_eq!(forgetful.listed_skills(), Vec::<String>::new());
+    assert!(forgetful.skill_catalog().is_none());
+}
+
+#[test]
 fn keeps_what_a_reply_spent_under_stable_names() {
     let reply = Reply {
         context_tokens: 1,

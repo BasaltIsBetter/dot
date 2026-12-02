@@ -26,7 +26,7 @@ fn inks(drawn: &crate::fan::draw::Drawn) -> Vec<(String, Ink)> {
 }
 
 #[test]
-fn draws_a_backdrop_two_circles_the_centre_and_three_labels() {
+fn draws_a_backdrop_two_circles_the_centre_and_four_labels() {
     let now = Instant::now();
 
     let shown = drawn(&fan_at(now, None), settled(now));
@@ -54,7 +54,7 @@ fn draws_a_backdrop_two_circles_the_centre_and_three_labels() {
     assert_eq!(shown.figures[0].color, Paint::veil(230));
     assert_eq!(
         texts(&shown),
-        ["⌫ fan-clear", "◇ fan-effort", "◆ fan-model"]
+        ["⌫ fan-clear", "◇ fan-effort", "◆ fan-model", "◈ fan-skills"]
     );
 }
 
@@ -158,7 +158,7 @@ fn a_refused_sector_is_faint_has_no_arc_and_says_why() {
 #[test]
 fn the_readout_says_what_each_gesture_will_do() {
     let now = Instant::now();
-    let readout = |fan: &Fan| texts(&drawn(fan, settled(now))).get(3).cloned();
+    let readout = |fan: &Fan| texts(&drawn(fan, settled(now))).get(4).cloned();
     let mut fan = fan_at(now, None);
     assert_eq!(readout(&fan), None);
 
@@ -180,6 +180,12 @@ fn the_readout_says_what_each_gesture_will_do() {
         readout(&fan).as_deref(),
         Some("◇ fan-effort · fan-pass-the-circle")
     );
+
+    fan.move_to(point_at(ORIGIN, 180.0, 50.0), now);
+    assert_eq!(
+        readout(&fan).as_deref(),
+        Some("◈ fan-skills · fan-pass-the-circle")
+    );
 }
 
 #[test]
@@ -190,7 +196,7 @@ fn the_count_of_what_clearing_forgets_is_in_full_ink() {
     fan.move_to(point_at(ORIGIN, -90.0, 120.0), now);
     let shown = drawn(&fan, settled(now));
 
-    let readout = &shown.overlay[3].lines[0].line.spans;
+    let readout = &shown.overlay[4].lines[0].line.spans;
     assert_eq!(readout[0].ink, Ink::Full);
     assert_eq!(readout[1].ink, Ink::Secondary);
     let plate = shown

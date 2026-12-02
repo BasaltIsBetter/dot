@@ -38,6 +38,9 @@ pub(crate) struct ScriptedChat {
     pub(crate) settle_stopped: Arc<std::sync::atomic::AtomicBool>,
     pub(crate) remembers: Vec<u8>,
     pub(crate) recalled: Arc<Mutex<Vec<Vec<u8>>>>,
+    pub(crate) listed: Arc<Mutex<Vec<String>>>,
+    pub(crate) names: Vec<String>,
+    pub(crate) catalog: Option<Arc<dyn dot_api::SkillCatalog>>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -107,6 +110,25 @@ impl Chat for ScriptedChat {
 
     fn recall(&mut self, memory: dot_api::Recalled) {
         self.recalled.lock().unwrap().push(memory.state);
+    }
+
+    fn skill_catalog(&self) -> Option<Arc<dyn dot_api::SkillCatalog>> {
+        self.catalog.clone()
+    }
+
+    fn list_skill(&mut self, name: &str, listed: bool) {
+        let mut names = self.listed.lock().unwrap();
+        names.retain(|kept| kept != name);
+        if listed {
+            names.push(name.to_owned());
+        }
+    }
+
+    fn listed_skills(&self) -> Vec<String> {
+        let mut listed = self.listed.lock().unwrap().clone();
+        listed.extend(self.names.iter().cloned());
+        listed.sort();
+        listed
     }
 
     fn settle(&mut self, cancellation: &Cancellation) {
@@ -709,4 +731,33 @@ fn tunes_the_conversation_on_its_thread_once_it_has_replied() {
     wait_until("the tuning reaches the conversation", || {
         *tunings.lock().unwrap() == [tuning]
     });
+}
+
+#[test]
+fn hands_what_claude_is_told_of_even_without_a_reply() {
+    let chat = ScriptedChat {
+        names: vec!["named".to_owned()],
+        ..ScriptedChat::default()
+    };
+    let listed = Arc::clone(&chat.listed);
+    let (mut replies, receiver) = replies(connected(), chat);
+
+    replies.list_skill(crate::skills::Change {
+        name: "simplify".to_owned(),
+        listed: true,
+        sequence: 1,
+    });
+    let news = receiver.recv_timeout(PATIENCE).unwrap();
+
+    assert_eq!(
+        replies.hear(news),
+        Some(News::Listed(Listed {
+            through: 1,
+            skills: vec!["named".to_owned(), "simplify".to_owned()],
+        }))
+    );
+    assert_eq!(*listed.lock().unwrap(), ["simplify"]);
+    replies.report_skills();
+    let again = receiver.recv_timeout(PATIENCE).unwrap();
+    assert!(matches!(replies.hear(again), Some(News::Listed(_))));
 }

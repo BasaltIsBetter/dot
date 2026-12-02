@@ -1100,3 +1100,35 @@ fn alone_claude_gets_no_message_tool() {
     assert!(!names.contains(&"message_session"));
     assert_eq!(request["messages"][0]["content"], "go");
 }
+
+#[test]
+fn lists_the_skills_through_claude_code() {
+    let mut tuning = tuned(Model::OPUS_5_5, Effort::High);
+    tuning.skills = dot_api::Listing::WhenNamed;
+    let mut chat = chat_with("http://127.0.0.1:9/v1/messages");
+    chat.tune(tuning);
+
+    chat.list_skill("simplify", true);
+    chat.list_skill("rust-router", true);
+    chat.list_skill("simplify", false);
+
+    assert_eq!(chat.listed_skills(), ["rust-router"]);
+}
+
+#[test]
+fn has_a_catalog_that_asks_claude_code_only() {
+    let chat = chat_with("http://127.0.0.1:9/v1/messages");
+    let key = Credential::ApiKey(ApiKey::parse("sk-ant-api03-0123456789abcdef").unwrap());
+
+    let catalog = chat.skill_catalog().expect("Claude Code has a catalog");
+    let refused = catalog.skills(&key, &Cancellation::new()).unwrap_err();
+
+    assert_eq!(
+        refused.failure(),
+        dot_api::CatalogFailure::NotThroughClaudeCode
+    );
+    let missing = catalog
+        .skills(&Credential::ClaudeCode, &Cancellation::new())
+        .unwrap_err();
+    assert_eq!(missing.failure(), dot_api::CatalogFailure::ClaudeCodeSilent);
+}

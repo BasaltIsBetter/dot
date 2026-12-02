@@ -4,8 +4,8 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use dot_desktop::bench::{
-    CommandBench, ConversationBench, RecorderBench, ReplayBench, ReplyBench, StripBench, TextBench,
-    TintBench, ToolBench, cut_draft,
+    CommandBench, ConversationBench, RecorderBench, ReplayBench, ReplyBench, SkillsBench,
+    StripBench, TextBench, TintBench, ToolBench, cut_draft,
 };
 
 const KEPT_CHANGES: usize = 32 * 1_024 * 1_024;
@@ -123,6 +123,16 @@ fn strip_of_the_status_bar(criterion: &mut Criterion) {
     });
 }
 
+fn page_of_the_skills(criterion: &mut Criterion) {
+    let mut page = SkillsBench::new();
+    criterion.bench_function("skills/page_frame", |bench| {
+        bench.iter(|| black_box(page.frame()));
+    });
+    criterion.bench_function("skills/catalog_read", |bench| {
+        bench.iter(|| black_box(page.read()));
+    });
+}
+
 fn colours_of_meaning(criterion: &mut Criterion) {
     let frame = TintBench::with_tools(HISTORY_WITH_TOOLS, TOOLS_PER_REPLY);
     criterion.bench_function("tint/frame_of_tools", |bench| {
@@ -201,6 +211,7 @@ criterion_group!(
     command_of_a_reply,
     keeping_a_session,
     strip_of_the_status_bar,
+    page_of_the_skills,
     colours_of_meaning,
     draft_of_a_million_characters,
     text_kept_shaped

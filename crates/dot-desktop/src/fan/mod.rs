@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use dot_api::{Effort, Model, Text};
 
 pub(crate) use self::draw::Look;
+pub(crate) use self::scale::float;
 use self::scale::{Dial, Scale};
 use self::wheel::{Aim, Choice, DEAD_ZONE, Sector, aim, sectors};
 
@@ -23,7 +24,7 @@ pub(crate) struct Fan {
     sticky: bool,
     room: [f32; 2],
     scale: f32,
-    sectors: [Sector; 3],
+    sectors: [Sector; 4],
     tuning: [usize; 2],
     menu: Option<(Scale, Instant)>,
 }
@@ -45,6 +46,7 @@ pub(crate) enum Outcome {
     Clear,
     Model(Model),
     Effort(Effort),
+    Skills,
 }
 
 impl Fan {
@@ -66,25 +68,26 @@ impl Fan {
         }
     }
 
-    pub(crate) fn move_to(&mut self, hand: [f32; 2], now: Instant) {
+    pub(crate) fn move_to(&mut self, hand: [f32; 2], now: Instant) -> Outcome {
         self.hand = hand;
         if self.menu.is_some() {
-            return;
+            return Outcome::Kept;
         }
         let aim = self.aim();
-        let dial =
-            aim.sector
-                .filter(|_| aim.passed)
-                .and_then(|index| match self.sectors[index].choice {
-                    Choice::Clear => None,
-                    Choice::Effort => Some(Dial::Effort),
-                    Choice::Model => Some(Dial::Model),
-                });
-        if let Some(dial) = dial {
-            let current = self.tuning[usize::from(dial == Dial::Effort)];
-            let scale = Scale::open(dial, hand, current, (self.room, self.scale));
-            self.menu = Some((scale, now));
-        }
+        let passed = aim
+            .sector
+            .filter(|_| aim.passed)
+            .map(|index| self.sectors[index].choice);
+        let dial = match passed {
+            Some(Choice::Skills) => return Outcome::Skills,
+            Some(Choice::Effort) => Dial::Effort,
+            Some(Choice::Model) => Dial::Model,
+            Some(Choice::Clear) | None => return Outcome::Kept,
+        };
+        let current = self.tuning[usize::from(dial == Dial::Effort)];
+        let scale = Scale::open(dial, hand, current, (self.room, self.scale));
+        self.menu = Some((scale, now));
+        Outcome::Kept
     }
 
     pub(crate) fn release(&mut self) -> Outcome {

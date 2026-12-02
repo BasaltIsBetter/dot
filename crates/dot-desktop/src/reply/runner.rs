@@ -13,8 +13,10 @@ use dot_api::{
 use crate::error::Problem;
 use crate::reply::asking::{Asker, Asking};
 use crate::reply::awake::{Vigil, Wakefulness};
+use crate::reply::listed::Reporter;
 use crate::reply::recorder::{Opened, Recorder};
 use crate::reply::{News, ReplyNews};
+use crate::skills::Change;
 use crate::worker::{Mailbox, join};
 
 pub(crate) struct Runner {
@@ -33,6 +35,8 @@ pub(crate) enum Job {
     Reset,
     Clear,
     Tune(Tuning),
+    List(Change),
+    Report,
 }
 
 pub(crate) struct Crew<K, S, M, W> {
@@ -105,6 +109,7 @@ fn serve<K, S, H, M, J, W>(
     W: Wakefulness,
 {
     recorder.recall_into(&mut chat);
+    let mut skills = Reporter::default();
     for job in jobs {
         match job {
             Job::Reset => {
@@ -118,6 +123,17 @@ fn serve<K, S, H, M, J, W>(
                 recorder.remember(&chat);
             }
             Job::Tune(tuning) => chat.tune(tuning),
+            Job::List(change) => {
+                chat.list_skill(&change.name, change.listed);
+                skills.listed_through(change.sequence);
+                skills.report(&chat, &crew.mailbox, true);
+                recorder.remember(&chat);
+                continue;
+            }
+            Job::Report => {
+                skills.report(&chat, &crew.mailbox, true);
+                continue;
+            }
             Job::Reply {
                 id,
                 prompt,
@@ -141,6 +157,7 @@ fn serve<K, S, H, M, J, W>(
                 recorder.remember(&chat);
             }
         }
+        skills.report(&chat, &crew.mailbox, false);
     }
 }
 

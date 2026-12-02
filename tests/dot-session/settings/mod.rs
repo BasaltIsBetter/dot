@@ -226,3 +226,66 @@ fn trusts_nothing_and_keeps_nothing_without_a_folder() {
             .is_err()
     );
 }
+
+#[test]
+fn keeps_the_favourite_skills_beside_the_settings() {
+    let folder = ScratchFolder::new("settings-favourites");
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+    let favourites = vec!["simplify".to_owned(), "rust-router".to_owned()];
+
+    assert_eq!(preferences.favorite_skills(), Vec::<String>::new());
+    preferences.keep_favorite_skills(&favourites).unwrap();
+
+    assert_eq!(preferences.favorite_skills(), favourites);
+    assert_eq!(preferences.load(&defaults()), defaults());
+    let mode = fs::metadata(folder.path().join(SKILLS_FILE_NAME))
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, PRIVATE_FILE);
+}
+
+#[test]
+fn without_a_folder_keeps_no_favourite_and_says_so() {
+    let preferences = FilePreferences::new(None);
+
+    assert_eq!(preferences.favorite_skills(), Vec::<String>::new());
+    assert!(
+        preferences
+            .keep_favorite_skills(&["simplify".to_owned()])
+            .is_err()
+    );
+}
+
+#[test]
+fn favourites_too_large_to_read_are_none() {
+    let folder = ScratchFolder::new("settings-favourites-large");
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+    let large = format!(
+        "{{\"favorites\":[\"{}\"]}}",
+        "a".repeat(usize::try_from(LARGEST_SKILLS_FILE).unwrap())
+    );
+    fs::write(folder.path().join(SKILLS_FILE_NAME), large).unwrap();
+
+    assert_eq!(preferences.favorite_skills(), Vec::<String>::new());
+}
+
+#[test]
+fn reads_back_a_thousand_long_favourites() {
+    let folder = ScratchFolder::new("settings-favourites-many");
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+    let favourites: Vec<String> = (0..1_024)
+        .map(|index| format!("{index:04}-{}", "x".repeat(200)))
+        .collect();
+
+    preferences.keep_favorite_skills(&favourites).unwrap();
+
+    assert!(
+        fs::metadata(folder.path().join(SKILLS_FILE_NAME))
+            .unwrap()
+            .len()
+            > 200_000
+    );
+    assert_eq!(preferences.favorite_skills(), favourites);
+}

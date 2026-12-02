@@ -104,6 +104,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         activity.name.clone_from(&active.identity.name);
         let heat = active.identity.name_heat(now);
         activity.name_tint = (heat > 0).then(|| self.palette().shade(Ink::Full, heat, OPAQUE));
+        activity.skills = active.skills.loaded().len();
         let window = self.sessions.tuning().model.context_window;
         let colour = self
             .settings
@@ -151,6 +152,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
         self.wake_at = wake_at.into_iter().chain(self.pacing_wake(now)).min();
         self.settings_over(&mut scene, layout, now);
+        self.skills_over(&mut scene, layout, now);
         self.fan_over(&mut scene, layout, now);
         [activity.model_heat, activity.effort_heat] = self.tuned_heats(now);
         scene.strip = if self.settings_screen.is_open() {
@@ -159,6 +161,8 @@ impl<P: Parts> DesktopApp<'_, P> {
                 layout,
                 &self.searching(now),
             ))
+        } else if self.skills_page.is_open() {
+            Some(self.skills_strip(layout))
         } else {
             let tuning = self.sessions.tuning();
             self.status_bar

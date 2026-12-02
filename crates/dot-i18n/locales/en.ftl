@@ -289,7 +289,9 @@ setting-summaries-hint = Dot summarizes the conversation when reading it again c
 summaries-when-they-pay = when it pays
 summaries-left-to-claude = context full
 setting-skills = Skills
-setting-skills-hint = With a Claude plan, Claude sees a skill only once you name it, /name or @name, for the rest of the conversation; always: all of them, read again at every request.
+setting-skills-hint = With a Claude plan, Claude sees a skill only once you name it, /name or @name, or load it in the skills page ({ -command-sign }K), for the rest of the conversation; always: all of them, read again at every request.
+setting-skill-sprites = Skill pixel art
+setting-skill-sprites-hint = A small drawing at the centre of each skill of the map, besides the colour of its family.
 setting-agents = Agents
 setting-agents-hint = With a Claude plan, Claude sees an agent, of Claude Code or of a container, only once you name it with @name, for the rest of the conversation; always: all of them, at every request.
 listing-when-named = when named
@@ -387,3 +389,56 @@ fan-exchanges = { $count ->
 }
 fan-all = all
 fan-current = current
+fan-skills = skills
+
+## Skills page: the map of the context and the skills to load
+
+skills-title = Skills
+skills-loaded = { $count } loaded
+skills-per-request = +{ $value } tokens per request
+skills-in-catalog = { $count } in the catalog
+skills-drag-into-map = drag into the map
+skills-squares-shrunk = squares ÷ { $value }
+skills-no-match = nothing matches · ⌫
+skills-more-below = ↓ { $count } more · wheel · type to filter
+skills-more-above = ↑ { $count } more
+skills-favorites = favorites
+skills-others = others
+skills-reading = reading Claude Code's skills…
+skills-only-through-claude-code = skills go through Claude Code: sign in with a Claude plan
+skills-claude-code-silent = Claude Code did not say which skills it has
+skills-stopped = reading the skills stopped
+skills-always-listed = Skills setting: always · Claude reads them all
+skills-none-installed = no skill to load
+skills-system = system
+skills-conversation = conversation
+skills-exchanges = { $count ->
+    [one] { $count } exchange
+   *[other] { $count } exchanges
+}
+skills-last-prompt = last: { $value }
+skills-tokens = tokens
+skills-always-there = always there
+skills-click = click
+skills-or-drag-out-unloads = or drag out unloads
+skills-goes-to-last-exchange = goes to the last exchange
+skills-drag-out = drag out
+skills-forgets-it-all = forgets all of it
+skills-used-of = used of { $value }
+skills-area-note = the area is the tokens, but for the skills, enlarged to grab them
+skills-drop-to-load = drop: load { $value }
+skills-drop-to-unload = drop: unload { $value }
+skills-drop-to-forget = drop: forget the whole conversation
+skills-drag-into-map-to-load = drag into the map to load
+skills-wait-to-forget = waits for the reply to end to forget it
+skills-key-drag = drag
+skills-key-load = load
+skills-key-unload = unload
+skills-key-favorite = favorite
+skills-key-type = type
+skills-key-search = search
+status-skills = skills
+status-skills-listed = { $count ->
+    [one] { $count } skill
+   *[other] { $count } skills
+}

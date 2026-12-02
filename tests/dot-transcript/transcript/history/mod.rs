@@ -277,3 +277,17 @@ fn a_prompt_sent_is_never_fresh_but_a_notice_is() {
     assert!(!after_the_prompt);
     assert!(transcript.is_fresh(after(start, 30)));
 }
+
+#[test]
+fn tells_what_opened_the_last_exchange() {
+    let now = Instant::now();
+    let mut transcript = Transcript::default();
+    assert_eq!(transcript.last_opening(), None);
+
+    transcript.append("first question", now);
+    transcript.notice("a notice", now);
+    assert_eq!(transcript.last_opening(), Some("first question"));
+
+    transcript.note("a note slipped in", now);
+    assert_eq!(transcript.last_opening(), Some("a note slipped in"));
+}

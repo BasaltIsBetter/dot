@@ -22,6 +22,7 @@ mod sessions;
 mod settings;
 mod shell;
 mod sign_in;
+mod skills;
 mod status_bar;
 mod worker;
 
@@ -57,6 +58,9 @@ pub struct Choices<F> {
     /// usually those kept from the last launch; each folder the user comes to trust is kept
     /// through `preferences` at once.
     pub trusted: Vec<String>,
+    /// The names of the skills the user marked as favourites, usually those kept from the last
+    /// launch; each change is kept through `preferences` at once.
+    pub favorites: Vec<String>,
 }
 
 /// Where Dot keeps, between two launches, the sessions of its window and the prompts sent.

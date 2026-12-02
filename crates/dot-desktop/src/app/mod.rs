@@ -5,6 +5,7 @@ mod handler;
 mod input;
 mod kept;
 mod settings;
+mod skills;
 
 use std::marker::PhantomData;
 use std::path::PathBuf;
@@ -31,8 +32,9 @@ use crate::sessions::{NameField, SessionKey, Sessions};
 use crate::settings::{Keeper, SettingsNews, SettingsScreen};
 use crate::shell::ChosenFolder;
 use crate::sign_in::{Report, SignIn};
+use crate::skills::{SkillsNews, SkillsPage};
 use crate::status_bar::{StatusBar, StatusNews};
-use crate::worker::Mailbox;
+use crate::worker::{Mailbox, Workers};
 use crate::{Choices, Keep};
 use dot_transcript::{Glide, to_f32};
 
@@ -52,7 +54,8 @@ pub(crate) trait Parts {
         + Mailbox<DiskNews>
         + Mailbox<SettingsNews>
         + Mailbox<ChosenFolder>
-        + Mailbox<KeptNews>;
+        + Mailbox<KeptNews>
+        + Mailbox<SkillsNews>;
     type Canvas: Canvas;
 }
 
@@ -85,6 +88,9 @@ pub(crate) struct DesktopApp<'a, P: Parts> {
     keeping: Keeping<P::Archive, P::Prompts, P::Mailbox>,
     recall: Recall,
     settings_screen: SettingsScreen,
+    skills_page: SkillsPage,
+    favorites: Vec<String>,
+    skill_readers: Workers<P::Mailbox>,
     fan: Option<Fan>,
     model_tuned: Option<(SessionKey, Instant)>,
     effort_tuned: Option<(SessionKey, Instant)>,
@@ -161,6 +167,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             folder,
             seed,
             trusted,
+            favorites,
         } = choices;
         let answering = (settings.permissions, settings.tuning);
         let mut sessions = Sessions::new(
@@ -186,6 +193,9 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             keeping: Keeping::new(archive, keep.prompts, mailbox.clone()),
             recall: Recall::default(),
             settings_screen: SettingsScreen::new(),
+            skills_page: SkillsPage::default(),
+            favorites,
+            skill_readers: Workers::new(mailbox.clone()),
             fan: None,
             model_tuned: None,
             effort_tuned: None,
@@ -277,6 +287,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
                 self.kept_news(news, now);
                 self.keep_what_changed(now);
             }
+            Delivery::Skills(news) => self.skills_news(news),
         }
         self.request_frame();
     }

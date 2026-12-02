@@ -187,3 +187,54 @@ fn numbers_the_trusted_projects_apart_from_the_settings() {
     assert_eq!((keeper.latest, keeper.latest_trusted), (1, 2));
     keeper.stop();
 }
+
+#[test]
+fn keeps_the_favourite_skills_off_the_interface_thread() {
+    let preferences = MemoryPreferences::default();
+    let (mut keeper, receiver) = keeper(preferences.clone());
+
+    keeper.keep_favorites(vec!["simplify".to_owned()]);
+
+    assert_eq!(receiver.recv_timeout(PATIENCE), Ok(SettingsNews::Saved));
+    assert_eq!(
+        *preferences.favorites.lock().unwrap(),
+        [vec!["simplify".to_owned()]]
+    );
+    keeper.stop();
+}
+
+#[test]
+fn says_why_the_favourites_were_not_kept() {
+    let preferences = MemoryPreferences {
+        refuses: true,
+        ..MemoryPreferences::default()
+    };
+    let (mut keeper, receiver) = keeper(preferences);
+
+    keeper.keep_favorites(vec!["simplify".to_owned()]);
+
+    assert_eq!(
+        receiver.recv_timeout(PATIENCE),
+        Ok(SettingsNews::Unsaved(PreferencesError(REFUSED.to_owned())))
+    );
+    keeper.stop();
+}
+
+#[test]
+fn an_older_list_of_favourites_never_overwrites_a_newer_one() {
+    let preferences = MemoryPreferences::default();
+    let (mut keeper, receiver) = keeper(preferences.clone());
+
+    for count in 1..=20 {
+        keeper.keep_favorites((0..count).map(|index| format!("skill-{index}")).collect());
+    }
+    for _ in 1..=20 {
+        assert_eq!(receiver.recv_timeout(PATIENCE), Ok(SettingsNews::Saved));
+    }
+
+    let kept = preferences.favorites.lock().unwrap();
+    assert_eq!(kept.last().map(Vec::len), Some(20));
+    assert!(kept.windows(2).all(|pair| pair[0].len() < pair[1].len()));
+    drop(kept);
+    keeper.stop();
+}

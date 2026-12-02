@@ -1,3 +1,4 @@
+mod catalog;
 mod control;
 mod error;
 mod launch;

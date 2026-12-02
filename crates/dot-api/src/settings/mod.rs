@@ -74,6 +74,29 @@ pub trait Preferences: Send + Sync {
     ///
     /// Returns a [`PreferencesError`] when the settings cannot be written.
     fn save(&self, settings: &Settings, defaults: &Settings) -> Result<(), PreferencesError>;
+
+    /// Returns the folders whose own Claude Code settings the user always lets Claude Code
+    /// start with ([`Action::TrustProject`](crate::Action::TrustProject)), as the system
+    /// resolves them; none when nothing is kept or it cannot be read.
+    ///
+    /// Reads the disk: call it at launch, before the window opens, or off the interface thread.
+    /// None for [`Preferences`] that leave this method alone.
+    fn trusted_projects(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Keeps `folders` as the projects the user trusts, for the next launch, in place of those
+    /// kept before.
+    ///
+    /// Writes the disk: call it off the interface thread. Keeps nothing for [`Preferences`]
+    /// that leave this method alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreferencesError`] when the folders cannot be written.
+    fn keep_trusted_projects(&self, _folders: &[String]) -> Result<(), PreferencesError> {
+        Ok(())
+    }
 }
 
 impl PreferencesError {

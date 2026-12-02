@@ -64,6 +64,7 @@ fn main() -> ExitCode {
         prompts: FilePromptHistory::new(workspace.clone()),
     };
     let settings = preferences.load(&defaults);
+    let trusted = preferences.trusted_projects();
     let translator = FluentTranslator::new(settings.language);
 
     let path = env::var_os("PATH");
@@ -102,6 +103,9 @@ fn main() -> ExitCode {
             .instructions(INSTRUCTIONS)
             .login_path(login_path.clone())
             .among(neighbour.clone());
+            if let Some(home) = home.clone() {
+                chat = chat.home(home);
+            }
             if let Some((program, described_in)) = agents.clone() {
                 chat = chat.agents(program, described_in);
             }
@@ -117,6 +121,7 @@ fn main() -> ExitCode {
             defaults,
             folder: launched_in,
             seed: RandomState::new().hash_one(()),
+            trusted,
         };
         dot_desktop::run(&translator, connector, open, (files, choices, keep))
     });

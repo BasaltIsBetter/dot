@@ -257,3 +257,81 @@ fn says_it_asks_first_only_while_actions_are_asked() {
     assert!(while_asking);
     assert!(!asker.asks_first());
 }
+
+fn trust(folder: &str) -> Permission {
+    Permission {
+        tool_id: "dot-project-settings".to_owned(),
+        action: Action::TrustProject {
+            folder: folder.to_owned(),
+            shipped: ".mcp.json  x ⌘ /bin/sh".to_owned(),
+        },
+    }
+}
+
+#[test]
+fn asks_about_a_project_even_when_every_action_is_allowed() {
+    let asking = Asking::new(PermissionMode::Bypass);
+
+    assert_eq!(
+        decided(&asking, &trust("/code/cloned"), Answer::Deny),
+        Decision::Deny
+    );
+    assert!(asks_again(&asking, trust("/code/cloned")));
+}
+
+#[test]
+fn starts_with_a_trusted_project_without_asking() {
+    let trusted = Trusted::default();
+    trusted.trust_all(vec!["/code/mine".to_owned()]);
+    let asking = Asking::new(PermissionMode::Ask).trusting(trusted);
+
+    assert!(!asks_again(&asking, trust("/code/mine")));
+    assert!(asks_again(&asking, trust("/code/other")));
+}
+
+#[test]
+fn yes_always_trusts_the_project_in_every_session_that_shares_the_list() {
+    let trusted = Trusted::default();
+    let first = Asking::new(PermissionMode::Bypass).trusting(trusted.clone());
+    let second = Asking::new(PermissionMode::Bypass).trusting(trusted.clone());
+
+    assert_eq!(
+        decided(&first, &trust("/code/mine"), Answer::Always),
+        Decision::Allow
+    );
+
+    assert_eq!(trusted.folders(), vec!["/code/mine".to_owned()]);
+    assert!(!asks_again(&second, trust("/code/mine")));
+}
+
+#[test]
+fn yes_once_trusts_the_project_for_that_launch_only() {
+    let trusted = Trusted::default();
+    let asking = Asking::new(PermissionMode::Bypass).trusting(trusted.clone());
+
+    assert_eq!(
+        decided(&asking, &trust("/code/mine"), Answer::Allow),
+        Decision::Allow
+    );
+
+    assert_eq!(trusted.folders(), Vec::<String>::new());
+    assert!(asks_again(&asking, trust("/code/mine")));
+}
+
+#[test]
+fn a_trusted_project_does_not_let_other_actions_through() {
+    let trusted = Trusted::default();
+    trusted.trust_all(vec!["ls".to_owned()]);
+    let asking = Asking::new(PermissionMode::Ask).trusting(trusted);
+
+    assert!(asks_again(&asking, run("ls")));
+}
+
+#[test]
+fn keeps_each_trusted_folder_once() {
+    let trusted = Trusted::default();
+
+    trusted.trust_all(vec!["/a".to_owned(), "/b".to_owned(), "/a".to_owned()]);
+
+    assert_eq!(trusted.folders(), vec!["/a".to_owned(), "/b".to_owned()]);
+}

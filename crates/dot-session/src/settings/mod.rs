@@ -1,4 +1,5 @@
 mod stored;
+mod trusted;
 
 use std::path::PathBuf;
 
@@ -10,6 +11,8 @@ pub(crate) use self::stored::{hue_name, hue_named};
 
 const FILE_NAME: &str = "settings.json";
 const LARGEST_FILE: u64 = 64 * 1_024;
+const TRUSTED_FILE_NAME: &str = "trusted.json";
+const LARGEST_TRUSTED_FILE: u64 = 5 * 1_024 * 1_024;
 const NO_FOLDER: &str = "Dot has no folder to keep its settings in";
 
 /// [`Preferences`] kept in `settings.json`, in Dot's own folder of this Mac.
@@ -21,7 +24,11 @@ const NO_FOLDER: &str = "Dot has no folder to keep its settings in";
 /// setting is unknown, makes Claude ask before it acts
 /// ([`PermissionMode::Ask`](dot_api::PermissionMode::Ask)).
 ///
-/// The file is written whole under a name of the writing process, then put in place: two Dots
+/// The projects the user trusts are kept beside it, in `trusted.json`: 1,024 folders at most,
+/// each once, absolute, of 4,096 bytes at most and without control characters; a damaged file
+/// trusts none.
+///
+/// Each file is written whole under a name of the writing process, then put in place: two Dots
 /// that save at once each leave a whole file, the last one's.
 #[derive(Clone, Debug)]
 pub struct FilePreferences {
@@ -59,6 +66,31 @@ impl Preferences for FilePreferences {
             .ok_or_else(|| PreferencesError(NO_FOLDER.to_owned()))?;
         write_shared(folder, FILE_NAME, |file| {
             file.write_all(&stored::written(settings, defaults))
+        })
+        .map_err(|error| PreferencesError(error.to_string()))
+    }
+
+    fn trusted_projects(&self) -> Vec<String> {
+        let Some(folder) = &self.folder else {
+            return Vec::new();
+        };
+        match read_kept(&folder.join(TRUSTED_FILE_NAME), LARGEST_TRUSTED_FILE) {
+            Ok(None) => Vec::new(),
+            Ok(Some(written)) => trusted::read(&written),
+            Err(error) => {
+                tracing::warn!(%error, "the trusted projects cannot be read: none is trusted");
+                Vec::new()
+            }
+        }
+    }
+
+    fn keep_trusted_projects(&self, folders: &[String]) -> Result<(), PreferencesError> {
+        let folder = self
+            .folder
+            .as_ref()
+            .ok_or_else(|| PreferencesError(NO_FOLDER.to_owned()))?;
+        write_shared(folder, TRUSTED_FILE_NAME, |file| {
+            file.write_all(&trusted::written(folders))
         })
         .map_err(|error| PreferencesError(error.to_string()))
     }

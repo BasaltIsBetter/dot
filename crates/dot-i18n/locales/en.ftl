@@ -257,6 +257,7 @@ permission-read-outside = Read this, outside the project?
 permission-fetch = Open this page?
 permission-search-web = Search the web?
 permission-use = Use this tool?
+permission-trust-project = Start Claude Code with this project's own settings? Its hooks and servers run programs; refused, Claude works with your settings only.
 permission-allow = return allow
 permission-deny = esc refuse
 grant-command = tab always this command
@@ -265,6 +266,7 @@ grant-file = tab always this one
 grant-host = tab always this site
 grant-search-web = tab always the web
 grant-tool = tab always this tool
+grant-project = tab always this project
 
 ## Settings
 settings-title = Settings

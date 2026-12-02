@@ -67,6 +67,16 @@ pub enum Action {
         /// only; empty for a tool every use of which one "yes, always" may cover.
         input: String,
     },
+    /// Start Claude Code with the settings the project brings along: its own Claude Code
+    /// settings, hooks, MCP servers, skills, agents and commands, which can run programs as soon
+    /// as Claude Code starts. Never allowed by [`PermissionMode::Bypass`]; refused, Claude Code
+    /// starts with the user's own settings only.
+    TrustProject {
+        /// The project's folder, as the system resolves it.
+        folder: String,
+        /// What the project brings along, one line per hook, server or file.
+        shipped: String,
+    },
 }
 
 /// The user's answer to a [`Permission`].
@@ -117,6 +127,8 @@ pub enum Grant {
         /// Its input, in JSON.
         input: String,
     },
+    /// The settings this project's folder brings along, whatever they hold.
+    Project(String),
 }
 
 /// Asks the user whether Claude may go ahead with what it wants to do.
@@ -157,6 +169,7 @@ impl Action {
                 tool: tool.clone(),
                 input: input.clone(),
             },
+            Self::TrustProject { folder, .. } => Grant::Project(folder.clone()),
         };
         Some(grant)
     }
@@ -172,11 +185,12 @@ impl Action {
             Self::Fetch { .. } => Text::PermissionFetch,
             Self::SearchWeb { .. } => Text::PermissionSearchWeb,
             Self::Use { .. } => Text::PermissionUse,
+            Self::TrustProject { .. } => Text::PermissionTrustProject,
         }
     }
 
     /// Returns what the action works on, as the user reads it: a tool given an input shows its
-    /// name, then its input cut after 400 characters.
+    /// name, then its input cut after 400 characters; a project, what it brings along.
     #[must_use]
     pub fn subject(&self) -> Cow<'_, str> {
         match self {
@@ -188,6 +202,7 @@ impl Action {
             Self::SearchWeb { query } => Cow::Borrowed(query),
             Self::Use { tool, input } if input.is_empty() => Cow::Borrowed(tool),
             Self::Use { tool, input } => Cow::Owned(format!("{tool} {}", shortened(input))),
+            Self::TrustProject { shipped, .. } => Cow::Borrowed(shipped),
         }
     }
 }
@@ -207,6 +222,7 @@ impl Grant {
             Self::Host(_) => Text::GrantHost,
             Self::SearchWeb => Text::GrantSearchWeb,
             Self::Tool(_) => Text::GrantTool,
+            Self::Project(_) => Text::GrantProject,
         }
     }
 }

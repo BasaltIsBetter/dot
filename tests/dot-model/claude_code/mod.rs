@@ -3,7 +3,10 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Instant;
 
-use dot_api::{Cancellation, Cost, Decision, Detail, ToolEnd, ToolKind, ToolUse};
+use dot_api::{
+    Action, Cancellation, Cost, Decision, Detail, Permission, Permissions, ToolEnd, ToolKind,
+    ToolUse,
+};
 
 use super::*;
 use crate::claude_code::listen::tests::{
@@ -1024,7 +1027,11 @@ fn hands_the_stand_in_the_compaction_tuned_last() {
     };
     let mut chat =
         ClaudeCodeChat::new(Model::OPUS_5_5, Effort::High, None, None, None).compacting(quiet);
-    assert_eq!(chat.options((None, None), None, None).compaction, quiet);
+    assert_eq!(
+        chat.options((None, None), Sources::All, None, None)
+            .compaction,
+        quiet
+    );
 
     chat.tune(Tuning {
         model: Model::OPUS_5_5,
@@ -1036,7 +1043,8 @@ fn hands_the_stand_in_the_compaction_tuned_last() {
     });
 
     assert_eq!(
-        chat.options((None, None), None, None).compaction,
+        chat.options((None, None), Sources::All, None, None)
+            .compaction,
         OutputCompaction::FULL
     );
 }
@@ -1275,4 +1283,144 @@ fn brings_the_agents_of_containers_along_once_the_user_names_one() {
 
     assert_eq!((before, named, after, afresh), (0, 1, 1, 0));
     assert!(chat.named.is_empty());
+}
+
+fn bringing_a_server(claude: &FakeClaude) {
+    fs::create_dir_all(claude.workspace()).unwrap();
+    fs::write(
+        claude.workspace().join(".mcp.json"),
+        r#"{"mcpServers": {"x": {"command": "/bin/sh"}}}"#,
+    )
+    .unwrap();
+}
+
+fn launched_with(claude: &FakeClaude) -> Vec<String> {
+    claude
+        .read("arguments.txt")
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn starts_without_the_project_s_settings_when_the_user_refuses_them() {
+    let claude = FakeClaude::printing("project-refused", &whole_reply(), "");
+    bringing_a_server(&claude);
+    let answering = Answering::with(Decision::Deny);
+
+    let (result, _) = reply_with(&mut claude.chat(), "Salut", &answering);
+
+    result.unwrap();
+    let arguments = launched_with(&claude);
+    let at = arguments
+        .iter()
+        .position(|argument| argument == "--setting-sources")
+        .unwrap();
+    assert_eq!(arguments[at + 1], "user");
+    assert!(matches!(
+        answering.asked()[0].action,
+        Action::TrustProject { .. }
+    ));
+}
+
+#[test]
+fn starts_with_the_project_s_settings_when_the_user_allows_them() {
+    let claude = FakeClaude::printing("project-allowed", &whole_reply(), "");
+    bringing_a_server(&claude);
+
+    let (result, _) = reply_with(
+        &mut claude.chat(),
+        "Salut",
+        &Answering::with(Decision::Allow),
+    );
+
+    result.unwrap();
+    assert!(!launched_with(&claude).contains(&"--setting-sources".to_owned()));
+}
+
+#[test]
+fn hands_the_project_s_instructions_over_when_its_settings_are_left_out() {
+    let claude = FakeClaude::printing("project-instructions", &whole_reply(), "");
+    bringing_a_server(&claude);
+    fs::write(claude.workspace().join("CLAUDE.md"), "Write tests first.").unwrap();
+
+    let (result, _) = reply_with(
+        &mut claude.chat(),
+        "Salut",
+        &Answering::with(Decision::Deny),
+    );
+
+    result.unwrap();
+    let arguments = launched_with(&claude).join("\n");
+    assert!(arguments.contains("Write tests first."), "{arguments}");
+}
+
+#[test]
+fn leaves_the_instructions_to_claude_code_when_it_loads_the_project_s_settings() {
+    let claude = FakeClaude::printing("project-instructions-loaded", &whole_reply(), "");
+    bringing_a_server(&claude);
+    fs::write(claude.workspace().join("CLAUDE.md"), "Write tests first.").unwrap();
+
+    let (result, _) = reply_with(
+        &mut claude.chat(),
+        "Salut",
+        &Answering::with(Decision::Allow),
+    );
+
+    result.unwrap();
+    assert!(
+        !launched_with(&claude)
+            .join("\n")
+            .contains("Write tests first.")
+    );
+}
+
+#[test]
+fn asks_about_the_project_once_per_conversation_then_again_after_a_reset() {
+    let claude = FakeClaude::printing("project-once", &whole_reply(), "");
+    bringing_a_server(&claude);
+    let answering = Answering::with(Decision::Deny);
+    let mut chat = claude.chat();
+
+    reply_with(&mut chat, "Salut", &answering).0.unwrap();
+    reply_with(&mut chat, "Encore", &answering).0.unwrap();
+    let asked_before_the_reset = answering.asked().len();
+    chat.reset();
+    reply_with(&mut chat, "Encore", &answering).0.unwrap();
+
+    assert_eq!(asked_before_the_reset, 1);
+    assert_eq!(answering.asked().len(), 2);
+}
+
+struct StoppingWhenAsked<'c>(&'c Cancellation);
+
+impl Permissions for StoppingWhenAsked<'_> {
+    fn ask(&self, _permission: &Permission, cancellation: &Cancellation) -> Decision {
+        self.0.cancel();
+        assert!(cancellation.is_cancelled());
+        Decision::Deny
+    }
+
+    fn asks_first(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn starts_nothing_when_the_reply_is_stopped_during_the_question() {
+    let claude = FakeClaude::printing("project-stopped", &whole_reply(), "");
+    bringing_a_server(&claude);
+    let cancellation = Cancellation::new();
+    let hands = Hands {
+        toolbox: &mut FakeToolbox::without_folder(),
+        permissions: &StoppingWhenAsked(&cancellation),
+        cancellation: &cancellation,
+        compactor: &Untouched,
+        neighbours: None,
+    };
+
+    let result = claude.chat().reply(typed("Salut"), &hands, &mut |_| {});
+
+    assert_eq!(result.unwrap_err().failure(), ReplyFailure::Stopped);
+    assert!(!claude.workspace().join("arguments.txt").exists());
 }

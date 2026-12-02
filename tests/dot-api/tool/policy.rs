@@ -205,3 +205,28 @@ fn keeps_what_was_granted_always_across_a_switch() {
     assert_eq!(policy.judge(&run("make")), Verdict::Allow);
     assert_eq!(policy.judge(&run("rm -rf target")), Verdict::Ask);
 }
+
+fn trust(folder: &str) -> Action {
+    Action::TrustProject {
+        folder: folder.to_owned(),
+        shipped: ".mcp.json".to_owned(),
+    }
+}
+
+#[test]
+fn bypass_never_starts_claude_code_with_a_project_s_own_settings() {
+    let policy = Policy::new(PermissionMode::Bypass);
+
+    assert_eq!(policy.judge(&trust("/code/cloned")), Verdict::Ask);
+    assert_eq!(policy.judge(&run("rm -rf target")), Verdict::Allow);
+}
+
+#[test]
+fn yes_always_trusts_that_project_alone() {
+    let mut policy = Policy::new(PermissionMode::Bypass);
+
+    policy.grant_always(&trust("/code/mine"));
+
+    assert_eq!(policy.judge(&trust("/code/mine")), Verdict::Allow);
+    assert_eq!(policy.judge(&trust("/code/cloned")), Verdict::Ask);
+}

@@ -8,10 +8,12 @@ use winit::keyboard::NamedKey;
 
 use super::*;
 use crate::app::tests::{
-    TestApp, act, chatting, deliver, flow_texts, named, settled, shown_strip, typed, until_replied,
+    TestApp, act, chatting, chatting_with_choices, choices_with, deliver, flow_texts, named,
+    settled, shown_strip, typed, until_replied,
 };
 use crate::event::{Delivery, WindowAction};
 use crate::reply::tests::ScriptedChat;
+use crate::settings::tests::MemoryPreferences;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -363,4 +365,120 @@ fn a_piece_of_the_shown_session_asks_for_a_frame_at_once() {
     assert!(crate::app::tests::canvas_of(&app).frames_requested > 0);
     assert_ne!(app.wake_at, Some(now + Duration::from_millis(100)));
     app.sessions.stop_all();
+}
+
+const CLONED: &str = "/code/cloned";
+
+fn trusting_chat() -> ScriptedChat {
+    ScriptedChat {
+        asks: vec![Permission {
+            tool_id: "dot-project-settings".to_owned(),
+            action: Action::TrustProject {
+                folder: CLONED.to_owned(),
+                shipped: ".mcp.json  x ⌘ /bin/sh".to_owned(),
+            },
+        }],
+        ..ScriptedChat::default()
+    }
+}
+
+fn until_trusted_are_kept(
+    app: &mut TestApp,
+    receiver: &Receiver<Delivery>,
+    preferences: &MemoryPreferences,
+) {
+    for _ in 0..500 {
+        if !preferences.trusted.lock().unwrap().is_empty() {
+            return;
+        }
+        if let Ok(delivery) = receiver.recv_timeout(Duration::from_millis(10)) {
+            deliver(app, delivery, Instant::now());
+        }
+    }
+    panic!("the trusted projects were never kept");
+}
+
+#[test]
+fn tab_trusts_the_project_for_good_and_keeps_it() {
+    let chat = trusting_chat();
+    let decisions = Arc::clone(&chat.decisions);
+    let preferences = MemoryPreferences::default();
+    let (mut app, receiver) = chatting_with_choices(chat, choices_with(preferences.clone()));
+    let asked_at = asked(&mut app, &receiver);
+    let question = flow_texts(&app);
+
+    app.handle(named(NamedKey::Tab), asked_at + Duration::from_millis(300));
+    until_trusted_are_kept(&mut app, &receiver, &preferences);
+    until_replied(&mut app, &receiver);
+
+    assert!(
+        question.contains(&"› permission-trust-project".to_owned()),
+        "{question:?}"
+    );
+    assert!(question.iter().any(|line| line.contains("grant-project")));
+    assert_eq!(*decisions.lock().unwrap(), [Decision::Allow]);
+    assert_eq!(app.sessions.trusted().folders(), [CLONED.to_owned()]);
+    assert_eq!(
+        *preferences.trusted.lock().unwrap(),
+        [vec![CLONED.to_owned()]]
+    );
+}
+
+#[test]
+fn return_trusts_the_project_once_and_keeps_nothing() {
+    let chat = trusting_chat();
+    let decisions = Arc::clone(&chat.decisions);
+    let preferences = MemoryPreferences::default();
+    let (mut app, receiver) = chatting_with_choices(chat, choices_with(preferences.clone()));
+    let asked_at = asked(&mut app, &receiver);
+
+    app.handle(
+        named(NamedKey::Enter),
+        asked_at + Duration::from_millis(300),
+    );
+    until_replied(&mut app, &receiver);
+
+    assert_eq!(*decisions.lock().unwrap(), [Decision::Allow]);
+    assert_eq!(app.sessions.trusted().folders(), Vec::<String>::new());
+    assert_eq!(
+        *preferences.trusted.lock().unwrap(),
+        Vec::<Vec<String>>::new()
+    );
+}
+
+#[test]
+fn tab_on_another_question_trusts_no_project() {
+    let preferences = MemoryPreferences::default();
+    let (mut app, receiver) =
+        chatting_with_choices(asking_chat(), choices_with(preferences.clone()));
+    let asked_at = asked(&mut app, &receiver);
+
+    app.handle(named(NamedKey::Tab), asked_at + Duration::from_millis(300));
+    until_replied(&mut app, &receiver);
+
+    assert_eq!(app.sessions.trusted().folders(), Vec::<String>::new());
+    assert_eq!(
+        *preferences.trusted.lock().unwrap(),
+        Vec::<Vec<String>>::new()
+    );
+}
+
+#[test]
+fn a_project_trusted_at_launch_starts_without_a_question() {
+    let chat = trusting_chat();
+    let decisions = Arc::clone(&chat.decisions);
+    let mut choices = choices_with(MemoryPreferences::default());
+    choices.trusted = vec![CLONED.to_owned()];
+    let (mut app, receiver) = chatting_with_choices(chat, choices);
+
+    act(&mut app, typed("fix it"));
+    act(&mut app, named(NamedKey::Enter));
+    until_replied(&mut app, &receiver);
+
+    assert_eq!(*decisions.lock().unwrap(), [Decision::Allow]);
+    assert!(
+        !flow_texts(&app)
+            .iter()
+            .any(|line| line.contains("permission-trust-project"))
+    );
 }

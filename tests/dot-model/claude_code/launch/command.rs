@@ -22,6 +22,7 @@ const NOTHING_MORE: Options<'static> = Options {
     reading: Reading::ByClaude,
     instructions: None,
     servers: None,
+    sources: Sources::All,
 };
 
 fn launched(options: Options<'_>) -> Command {
@@ -331,4 +332,20 @@ fn hands_the_project_s_instructions_over_after_the_note_with_their_settings() {
         Some(handed.settings.as_str())
     );
     assert_eq!(after(&arguments(&launch(None)), "--settings"), None);
+}
+
+#[test]
+fn starts_with_the_user_s_settings_only_when_the_project_is_not_trusted() {
+    let launched = launched(Options {
+        sources: Sources::UserOnly,
+        ..NOTHING_MORE
+    });
+
+    let given = arguments(&launched);
+    let at = given
+        .iter()
+        .position(|&argument| argument == "--setting-sources")
+        .unwrap();
+    assert_eq!(given[at + 1], "user");
+    assert!(!arguments(&self::launched(NOTHING_MORE)).contains(&"--setting-sources"));
 }

@@ -12,6 +12,7 @@ pub(crate) use self::output::parse;
 #[cfg(feature = "bench")]
 pub(crate) use self::prompt_id::PromptId as BenchPromptId;
 mod output;
+mod project;
 mod prompt_id;
 mod summary;
 mod tools;
@@ -33,6 +34,7 @@ use crate::claude_code::launch::{
 use crate::claude_code::listen::{Asking, Heard, Listened, Listener, live_outputs};
 use crate::claude_code::listing::{Named, Opening, names_a_container};
 use crate::claude_code::output::Compaction;
+use crate::claude_code::project::{Sources, Trust};
 use crate::claude_code::prompt_id::PromptId;
 use crate::context::Ledger;
 use crate::messages::Hands;
@@ -58,6 +60,7 @@ pub(crate) struct ClaudeCodeChat {
     reading: Reading,
     instructions: Instructions,
     agents: Option<AgentServer>,
+    trust: Trust,
     listings: Listings,
     named: Named,
     session: Option<SessionId>,
@@ -87,6 +90,7 @@ impl ClaudeCodeChat {
             reading: Reading::ByClaude,
             instructions: Instructions::LoadedByClaudeCode,
             agents: None,
+            trust: Trust::default(),
             listings: Listings::ALWAYS,
             named: Named::default(),
             session: None,
@@ -111,6 +115,11 @@ impl ClaudeCodeChat {
             program,
             described_in,
         });
+        self
+    }
+
+    pub(crate) fn home(mut self, home: PathBuf) -> Self {
+        self.trust = Trust::new(Some(home));
         self
     }
 
@@ -163,18 +172,23 @@ impl ClaudeCodeChat {
             .program
             .as_deref()
             .ok_or_else(|| failed(ClaudeCodeError::Missing))?;
-        let folder = self.folder(hands.toolbox.folder())?;
+        let folder = self.folder(hands.toolbox.folder())?.to_path_buf();
+        let folder = folder.as_path();
+        let sources = self.trust.sources(folder, hands.permissions, cancellation);
+        if cancellation.is_cancelled() {
+            return Err(ReplyError::new(ReplyFailure::Stopped));
+        }
 
         let live = self
             .shell
             .as_ref()
             .and_then(|_| live_outputs(self.workspace.as_deref()));
-        let handed = self.handed(folder);
+        let handed = self.handed(folder, sources);
         let typed_text = prompt.text.get(..typed).unwrap_or_default();
         let agents = self.agents_of(hands.toolbox.folder(), typed_text);
         let servers = servers(agents, hands.neighbours.is_some());
         let told = (handed.as_ref(), servers.as_deref());
-        let options = self.options(told, self.summary_window(), live.as_ref());
+        let options = self.options(told, sources, self.summary_window(), live.as_ref());
         let launch = command(program, folder, self.model.id, self.effort, options);
         let (running, pipes) = Running::start(launch, cancellation).map_err(failed)?;
 
@@ -236,6 +250,7 @@ impl ClaudeCodeChat {
 
     pub(crate) fn reset(&mut self) {
         self.forget_the_session();
+        self.trust.forget();
     }
 
     fn forget_the_session(&mut self) {
@@ -249,6 +264,7 @@ impl ClaudeCodeChat {
     fn options<'a>(
         &'a self,
         (handed, servers): (Option<&'a Handed>, Option<&'a str>),
+        sources: Sources,
         summary_window: Option<u64>,
         live: Option<&'a LiveOutputs>,
     ) -> Options<'a> {
@@ -262,6 +278,7 @@ impl ClaudeCodeChat {
             reading: self.reading,
             instructions: handed,
             servers,
+            sources,
         }
     }
 
@@ -274,10 +291,10 @@ impl ClaudeCodeChat {
         wanted.then(|| server.configuration(project?)).flatten()
     }
 
-    fn handed(&self, folder: &Path) -> Option<Handed> {
-        match self.instructions {
-            Instructions::LoadedByClaudeCode => None,
-            Instructions::HandedByDot => handed(folder),
+    fn handed(&self, folder: &Path, sources: Sources) -> Option<Handed> {
+        match (self.instructions, sources) {
+            (Instructions::LoadedByClaudeCode, Sources::All) => None,
+            (Instructions::HandedByDot, _) | (_, Sources::UserOnly) => handed(folder),
         }
     }
 

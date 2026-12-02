@@ -53,6 +53,10 @@ pub struct Choices<F> {
     /// Where the colours of new sessions start being drawn from: each new session takes one no
     /// other session has, picked from this seed; the first takes `settings.color`.
     pub seed: u64,
+    /// The folders whose own Claude Code settings the user always lets Claude Code start with,
+    /// usually those kept from the last launch; each folder the user comes to trust is kept
+    /// through `preferences` at once.
+    pub trusted: Vec<String>,
 }
 
 /// Where Dot keeps, between two launches, the sessions of its window and the prompts sent.

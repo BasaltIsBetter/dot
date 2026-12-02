@@ -11,7 +11,9 @@ const DOT: char = '.';
 /// Built from the [`PermissionMode`] of the user's settings, it gathers the "yes, always"
 /// answers the user gives along the way. Changes to what makes code run later in the folder (git hooks and
 /// settings, Claude Code, Cargo and editor settings, `.envrc`) are protected: a "yes, always" on
-/// the folder's changes does not cover them, each asks for itself.
+/// the folder's changes does not cover them, each asks for itself. Starting Claude Code with the
+/// settings a project brings along ([`Action::TrustProject`]) is never allowed by
+/// [`PermissionMode::Bypass`]: only a "yes, always" for that project covers it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Policy {
     mode: PermissionMode,
@@ -55,7 +57,11 @@ impl Policy {
     #[must_use]
     pub fn judge(&self, action: &Action) -> Verdict {
         let granted = |grant: Grant| self.grants.contains(&grant);
-        if self.mode == PermissionMode::Bypass || action.grant().is_some_and(granted) {
+        if action.grant().is_some_and(granted) {
+            return Verdict::Allow;
+        }
+        let bypassed = self.mode == PermissionMode::Bypass;
+        if bypassed && !matches!(action, Action::TrustProject { .. }) {
             return Verdict::Allow;
         }
         Verdict::Ask

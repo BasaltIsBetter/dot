@@ -119,6 +119,7 @@ pub(crate) fn choices_with(preferences: MemoryPreferences) -> Choices<MemoryPref
         defaults: test_settings(),
         folder: None,
         seed: 7,
+        trusted: Vec::new(),
     }
 }
 
@@ -137,12 +138,20 @@ pub(crate) fn app_chatting_with(
     connector: FakeConnector,
     chat: ScriptedChat,
 ) -> (TestApp, Receiver<Delivery>) {
+    app_choosing(connector, chat, choices_with(MemoryPreferences::default()))
+}
+
+pub(crate) fn app_choosing(
+    connector: FakeConnector,
+    chat: ScriptedChat,
+    choices: Choices<MemoryPreferences>,
+) -> (TestApp, Receiver<Delivery>) {
     let (sender, receiver) = mpsc::channel();
     let mut app = DesktopApp::new(
         &IdTranslator,
         connector,
         opener(chat),
-        (choices_with(MemoryPreferences::default()), test_keep()),
+        (choices, test_keep()),
         (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
     );
     app.canvas = Some(RecordingCanvas::default());
@@ -211,7 +220,14 @@ pub(crate) fn connected_with_status() -> TestApp {
 }
 
 pub(crate) fn chatting(chat: ScriptedChat) -> (TestApp, Receiver<Delivery>) {
-    let (mut app, receiver) = app_chatting_with(crate::reply::tests::connected(), chat);
+    chatting_with_choices(chat, choices_with(MemoryPreferences::default()))
+}
+
+pub(crate) fn chatting_with_choices(
+    chat: ScriptedChat,
+    choices: Choices<MemoryPreferences>,
+) -> (TestApp, Receiver<Delivery>) {
+    let (mut app, receiver) = app_choosing(crate::reply::tests::connected(), chat, choices);
     deliver(
         &mut app,
         Delivery::SignIn(Report::Checked(Ok(Some(Connection::ApiKey)))),

@@ -400,6 +400,8 @@ texts! {
     PermissionSearchWeb = "permission-search-web",
     /// Prompter: asks whether Claude may use another tool.
     PermissionUse = "permission-use",
+    /// Prompter: asks whether Claude Code may start with the settings the project brings along.
+    PermissionTrustProject = "permission-trust-project",
     /// Prompter: the key that lets Claude go ahead once.
     PermissionAllow = "permission-allow",
     /// Prompter: the key that refuses.
@@ -416,6 +418,8 @@ texts! {
     GrantSearchWeb = "grant-search-web",
     /// Prompter: the key that always lets Claude use this tool.
     GrantTool = "grant-tool",
+    /// Prompter: the key that always lets Claude Code start with this project's settings.
+    GrantProject = "grant-project",
     /// Help: the gesture that opens the settings.
     HelpSettingsKey = "help-settings-key",
     /// Help: what that gesture does.

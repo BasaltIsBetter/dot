@@ -14,6 +14,7 @@ pub(crate) const REFUSED: &str = "the disk is full";
 #[derive(Clone, Default)]
 pub(crate) struct MemoryPreferences {
     pub(crate) saved: Arc<Mutex<Vec<Settings>>>,
+    pub(crate) trusted: Arc<Mutex<Vec<Vec<String>>>>,
     pub(crate) refuses: bool,
 }
 
@@ -32,6 +33,14 @@ impl Preferences for MemoryPreferences {
             return Err(PreferencesError(REFUSED.to_owned()));
         }
         self.saved.lock().unwrap().push(*settings);
+        Ok(())
+    }
+
+    fn keep_trusted_projects(&self, folders: &[String]) -> Result<(), PreferencesError> {
+        if self.refuses {
+            return Err(PreferencesError(REFUSED.to_owned()));
+        }
+        self.trusted.lock().unwrap().push(folders.to_vec());
         Ok(())
     }
 }

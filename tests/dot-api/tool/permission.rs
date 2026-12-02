@@ -259,3 +259,19 @@ fn finds_the_host_a_browser_would_reach_behind_a_backslash_or_spaces() {
         );
     }
 }
+
+#[test]
+fn a_project_grants_its_folder_and_shows_what_it_brings() {
+    let action = Action::TrustProject {
+        folder: owned("/code/cloned"),
+        shipped: owned(".mcp.json  x ⌘ /bin/sh"),
+    };
+
+    assert_eq!(action.grant(), Some(Grant::Project(owned("/code/cloned"))));
+    assert_eq!(action.text(), Text::PermissionTrustProject);
+    assert_eq!(action.subject(), ".mcp.json  x ⌘ /bin/sh");
+    assert_eq!(
+        action.grant().map(|grant| grant.text()),
+        Some(Text::GrantProject)
+    );
+}

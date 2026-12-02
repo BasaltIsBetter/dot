@@ -170,3 +170,59 @@ fn asking(settings: Settings) -> Settings {
         ..settings
     }
 }
+
+#[test]
+fn trusts_no_project_without_a_file() {
+    let folder = ScratchFolder::new("trusted-none");
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+
+    assert_eq!(preferences.trusted_projects(), Vec::<String>::new());
+}
+
+#[test]
+fn keeps_the_trusted_projects_for_the_next_launch() {
+    let folder = ScratchFolder::new("trusted-kept");
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+    let trusted = vec!["/Users/me/dot".to_owned(), "/Users/me/web".to_owned()];
+
+    preferences.keep_trusted_projects(&trusted).unwrap();
+
+    assert_eq!(preferences.trusted_projects(), trusted);
+    let mode = fs::metadata(folder.path().join(TRUSTED_FILE_NAME))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, PRIVATE_FILE);
+}
+
+#[test]
+fn reads_back_a_thousand_long_trusted_projects() {
+    let folder = ScratchFolder::new("trusted-many");
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+    let trusted: Vec<String> = (0..1_024).map(|index| format!("/{index:0>4095}")).collect();
+
+    preferences.keep_trusted_projects(&trusted).unwrap();
+
+    assert_eq!(preferences.trusted_projects(), trusted);
+}
+
+#[test]
+fn trusts_none_from_a_file_it_cannot_read() {
+    let folder = ScratchFolder::new("trusted-unreadable");
+    fs::create_dir(folder.path().join(TRUSTED_FILE_NAME)).unwrap();
+    let preferences = FilePreferences::new(Some(folder.path().to_path_buf()));
+
+    assert_eq!(preferences.trusted_projects(), Vec::<String>::new());
+}
+
+#[test]
+fn trusts_nothing_and_keeps_nothing_without_a_folder() {
+    let preferences = FilePreferences::new(None);
+
+    assert_eq!(preferences.trusted_projects(), Vec::<String>::new());
+    assert!(
+        preferences
+            .keep_trusted_projects(&["/a".to_owned()])
+            .is_err()
+    );
+}

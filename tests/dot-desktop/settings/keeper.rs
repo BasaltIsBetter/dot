@@ -1,3 +1,4 @@
+use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
@@ -95,7 +96,9 @@ fn never_writes_older_settings_over_newer_ones() {
     let preferences = MemoryPreferences::default();
     let written = Mutex::new(5);
 
-    let news = save_unless_outdated(&preferences, (&narrow(), &test_settings()), &written, 4);
+    let news = saved_unless_outdated(&written, 4, || {
+        preferences.save(&narrow(), &test_settings())
+    });
 
     assert_eq!(news, SettingsNews::Saved);
     assert!(preferences.saved.lock().unwrap().is_empty());
@@ -107,13 +110,12 @@ fn writes_the_settings_of_the_same_or_a_newer_change() {
     let preferences = MemoryPreferences::default();
     let written = Mutex::new(5);
 
-    save_unless_outdated(&preferences, (&narrow(), &test_settings()), &written, 5);
-    save_unless_outdated(
-        &preferences,
-        (&test_settings(), &test_settings()),
-        &written,
-        6,
-    );
+    saved_unless_outdated(&written, 5, || {
+        preferences.save(&narrow(), &test_settings())
+    });
+    saved_unless_outdated(&written, 6, || {
+        preferences.save(&test_settings(), &test_settings())
+    });
 
     assert_eq!(
         *preferences.saved.lock().unwrap(),
@@ -138,5 +140,50 @@ fn numbers_each_change_it_keeps() {
     keeper.keep(narrow());
 
     assert_eq!(keeper.latest, 3);
+    keeper.stop();
+}
+
+#[test]
+fn keeps_the_trusted_projects_off_the_interface_thread() {
+    let preferences = MemoryPreferences::default();
+    let (mut keeper, receiver) = keeper(preferences.clone());
+
+    keeper.keep_trusted(vec!["/code/mine".to_owned()]);
+
+    assert_eq!(receiver.recv_timeout(PATIENCE), Ok(SettingsNews::Saved));
+    assert_eq!(
+        *preferences.trusted.lock().unwrap(),
+        [vec!["/code/mine".to_owned()]]
+    );
+    assert!(preferences.saved.lock().unwrap().is_empty());
+    keeper.stop();
+}
+
+#[test]
+fn says_why_the_trusted_projects_were_not_kept() {
+    let preferences = MemoryPreferences {
+        refuses: true,
+        ..MemoryPreferences::default()
+    };
+    let (mut keeper, receiver) = keeper(preferences);
+
+    keeper.keep_trusted(vec!["/code/mine".to_owned()]);
+
+    assert_eq!(
+        receiver.recv_timeout(PATIENCE),
+        Ok(SettingsNews::Unsaved(PreferencesError(REFUSED.to_owned())))
+    );
+    keeper.stop();
+}
+
+#[test]
+fn numbers_the_trusted_projects_apart_from_the_settings() {
+    let (mut keeper, _receiver) = keeper(MemoryPreferences::default());
+
+    keeper.keep(narrow());
+    keeper.keep_trusted(Vec::new());
+    keeper.keep_trusted(Vec::new());
+
+    assert_eq!((keeper.latest, keeper.latest_trusted), (1, 2));
     keeper.stop();
 }

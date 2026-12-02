@@ -2,7 +2,9 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use dot_api::{Cancellation, Decision, Permission, PermissionMode, Permissions, Policy, Verdict};
+use dot_api::{
+    Action, Cancellation, Decision, Permission, PermissionMode, Permissions, Policy, Verdict,
+};
 
 use crate::reply::awake::{Vigil, Wakefulness};
 use crate::reply::{News, ReplyNews};
@@ -17,7 +19,13 @@ pub(crate) enum Answer {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Asking(Arc<Mutex<Shared>>);
+pub(crate) struct Asking {
+    shared: Arc<Mutex<Shared>>,
+    trusted: Trusted,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Trusted(Arc<Mutex<Vec<String>>>);
 
 #[derive(Debug)]
 struct Shared {
@@ -34,10 +42,18 @@ pub(crate) struct Asker<'d, W: Wakefulness> {
 
 impl Asking {
     pub(crate) fn new(mode: PermissionMode) -> Self {
-        Self(Arc::new(Mutex::new(Shared {
-            waiting: None,
-            policy: Policy::new(mode),
-        })))
+        Self {
+            shared: Arc::new(Mutex::new(Shared {
+                waiting: None,
+                policy: Policy::new(mode),
+            })),
+            trusted: Trusted::default(),
+        }
+    }
+
+    pub(crate) fn trusting(mut self, trusted: Trusted) -> Self {
+        self.trusted = trusted;
+        self
     }
 
     pub(crate) fn switch_to(&self, mode: PermissionMode) {
@@ -51,6 +67,9 @@ impl Asking {
         };
         if answer == Answer::Always {
             shared.policy.grant_always(&permission.action);
+            if let Action::TrustProject { folder, .. } = &permission.action {
+                self.trusted.trust(folder);
+            }
         }
         let decision = match answer {
             Answer::Allow | Answer::Always => Decision::Allow,
@@ -60,6 +79,37 @@ impl Asking {
     }
 
     fn shared(&self) -> MutexGuard<'_, Shared> {
+        self.shared.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn trusts(&self, action: &Action) -> bool {
+        matches!(action, Action::TrustProject { folder, .. } if self.trusted.holds(folder))
+    }
+}
+
+impl Trusted {
+    pub(crate) fn trust_all(&self, folders: Vec<String>) {
+        for folder in folders {
+            self.trust(&folder);
+        }
+    }
+
+    pub(crate) fn folders(&self) -> Vec<String> {
+        self.list().clone()
+    }
+
+    fn trust(&self, folder: &str) {
+        let mut folders = self.list();
+        if !folders.iter().any(|trusted| trusted == folder) {
+            folders.push(folder.to_owned());
+        }
+    }
+
+    fn holds(&self, folder: &str) -> bool {
+        self.list().iter().any(|trusted| trusted == folder)
+    }
+
+    fn list(&self) -> MutexGuard<'_, Vec<String>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -68,6 +118,9 @@ impl<W: Wakefulness> Permissions for Asker<'_, W> {
     fn ask(&self, permission: &Permission, cancellation: &Cancellation) -> Decision {
         if cancellation.is_cancelled() {
             return Decision::Deny;
+        }
+        if self.asking.trusts(&permission.action) {
+            return Decision::Allow;
         }
 
         let answers = {

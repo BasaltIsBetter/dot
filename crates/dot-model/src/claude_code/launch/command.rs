@@ -6,6 +6,7 @@ use dot_api::{COMPACTION_VARIABLE, Effort, OutputCompaction, Reading};
 use dot_process::LIVE_OUTPUT_VARIABLE;
 
 use crate::claude_code::launch::Handed;
+use crate::claude_code::project::Sources;
 use crate::tool::{CLAUDE_CODE_NOTE, READER_AGENT, READER_NOTE};
 
 const FIXED_ARGUMENTS: [&str; 12] = [
@@ -64,6 +65,7 @@ pub(crate) struct Options<'a> {
     pub(crate) reading: Reading,
     pub(crate) instructions: Option<&'a Handed>,
     pub(crate) servers: Option<&'a str>,
+    pub(crate) sources: Sources,
 }
 
 pub(crate) fn command(
@@ -94,6 +96,9 @@ pub(crate) fn command(
     }
     if let Some(servers) = options.servers {
         command.args([MCP_SERVERS, servers]);
+    }
+    if let Some(sources) = options.sources.arguments() {
+        command.args(sources);
     }
     if let Some(SessionId(session)) = options.session {
         command.args([RESUME, session]);

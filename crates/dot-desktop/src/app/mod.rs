@@ -160,6 +160,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             defaults,
             folder,
             seed,
+            trusted,
         } = choices;
         let answering = (settings.permissions, settings.tuning);
         let mut sessions = Sessions::new(
@@ -170,6 +171,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             Arc::clone(&archive),
             wakefulness,
         );
+        sessions.trusted().trust_all(trusted);
         sessions.active_mut().folder.clone_from(&folder);
         Self {
             translator,

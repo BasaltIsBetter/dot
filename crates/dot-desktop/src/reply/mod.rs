@@ -14,8 +14,8 @@ use dot_api::{
 use crate::error::Problem;
 use crate::worker::Mailbox;
 
-pub(crate) use self::asking::Answer;
 use self::asking::Asking;
+pub(crate) use self::asking::{Answer, Trusted};
 #[cfg(test)]
 pub(crate) use self::awake::tests::RecordingWakefulness;
 pub(crate) use self::awake::{SystemWakefulness, Wakefulness};
@@ -160,6 +160,15 @@ where
             News::Piece(_) => {}
         }
         Some(news.news)
+    }
+
+    pub(crate) fn trusting(mut self, trusted: Trusted) -> Self {
+        self.asking = self.asking.clone().trusting(trusted);
+        self
+    }
+
+    pub(crate) const fn asked(&self) -> Option<&Permission> {
+        self.asked.as_ref()
     }
 
     pub(crate) fn answer(&mut self, answer: Answer) -> bool {

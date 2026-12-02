@@ -18,6 +18,8 @@ pub(crate) struct Keeper<F, M> {
     workers: Workers<M>,
     written: Arc<Mutex<u64>>,
     latest: u64,
+    trusted_written: Arc<Mutex<u64>>,
+    latest_trusted: u64,
 }
 
 impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
@@ -28,6 +30,8 @@ impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
             workers: Workers::new(mailbox),
             written: Arc::default(),
             latest: 0,
+            trusted_written: Arc::default(),
+            latest_trusted: 0,
         }
     }
 
@@ -43,13 +47,26 @@ impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
         let defaults = self.defaults;
         self.workers.spawn(
             move |_| {
-                save_unless_outdated(&*preferences, (&settings, &defaults), &written, generation)
+                saved_unless_outdated(&written, generation, || {
+                    preferences.save(&settings, &defaults)
+                })
             },
-            || {
-                Some(SettingsNews::Unsaved(PreferencesError(
-                    KEEPER_FELL.to_owned(),
-                )))
+            || Some(fell()),
+        );
+    }
+
+    pub(crate) fn keep_trusted(&mut self, folders: Vec<String>) {
+        self.latest_trusted += 1;
+        let generation = self.latest_trusted;
+        let preferences = Arc::clone(&self.preferences);
+        let written = Arc::clone(&self.trusted_written);
+        self.workers.spawn(
+            move |_| {
+                saved_unless_outdated(&written, generation, || {
+                    preferences.keep_trusted_projects(&folders)
+                })
             },
+            || Some(fell()),
         );
     }
 
@@ -58,24 +75,27 @@ impl<F: Preferences + 'static, M: Mailbox<SettingsNews>> Keeper<F, M> {
     }
 }
 
-fn save_unless_outdated(
-    preferences: &impl Preferences,
-    (settings, defaults): (&Settings, &Settings),
+fn saved_unless_outdated(
     written: &Mutex<u64>,
     generation: u64,
+    save: impl FnOnce() -> Result<(), PreferencesError>,
 ) -> SettingsNews {
     let mut last = written.lock().unwrap_or_else(PoisonError::into_inner);
     if *last > generation {
         return SettingsNews::Saved;
     }
     *last = generation;
-    match preferences.save(settings, defaults) {
+    match save() {
         Ok(()) => SettingsNews::Saved,
         Err(error) => {
             tracing::warn!(%error, "the settings were not saved");
             SettingsNews::Unsaved(error)
         }
     }
+}
+
+fn fell() -> SettingsNews {
+    SettingsNews::Unsaved(PreferencesError(KEEPER_FELL.to_owned()))
 }
 
 #[cfg(test)]

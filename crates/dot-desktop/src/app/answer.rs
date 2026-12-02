@@ -1,11 +1,11 @@
 use std::time::Instant;
 
-use dot_api::{ReplyFailure, Text, Translator};
+use dot_api::{Action, ReplyFailure, Text, Translator};
 
 use crate::app::{DesktopApp, Parts};
 use crate::conversation::Command;
 use crate::event::Keystroke;
-use crate::reply::{News, ReplyNews};
+use crate::reply::{Answer, News, ReplyNews};
 use crate::sessions::SessionKey;
 
 impl<P: Parts> DesktopApp<'_, P> {
@@ -62,8 +62,16 @@ impl<P: Parts> DesktopApp<'_, P> {
         let Some(answer) = conversation.answer_to(&keystroke.key, keystroke.modifiers, now) else {
             return;
         };
+        let trusting = answer == Answer::Always
+            && opened
+                .replies
+                .asked()
+                .is_some_and(|asked| matches!(asked.action, Action::TrustProject { .. }));
         opened.replies.answer(answer);
         conversation.close_question();
+        if trusting {
+            self.keeper.keep_trusted(self.sessions.trusted().folders());
+        }
     }
 
     pub(super) fn stop_reply(&mut self, now: Instant) {

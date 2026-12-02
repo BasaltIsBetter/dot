@@ -13,7 +13,7 @@ use dot_api::{Archive, Hue, KeptId, Opening, PermissionMode, Prompt, Session, Tr
 
 use crate::app::Parts;
 use crate::conversation::{Conversation, Recall};
-use crate::reply::{Clock, Recorder, Replies};
+use crate::reply::{Clock, Recorder, Replies, Trusted};
 use crate::worker::join;
 
 use self::identity::{Dice, Identity, fresh_hue};
@@ -85,6 +85,7 @@ pub(crate) struct Sessions<P: Parts> {
     created: u64,
     rail: RailScroll,
     dice: Dice,
+    trusted: Trusted,
 }
 
 impl<P: Parts> Sessions<P> {
@@ -105,6 +106,7 @@ impl<P: Parts> Sessions<P> {
             created: 0,
             rail: RailScroll::default(),
             dice: Dice::new(seed),
+            trusted: Trusted::default(),
         };
         sessions.push(parts, connector, (answering, mailbox), first);
         sessions
@@ -192,6 +194,10 @@ impl<P: Parts> Sessions<P> {
             opened.tuning = keeping_model_and_effort(tuning, opened.tuning);
             opened.replies.tune(opened.tuning);
         }
+    }
+
+    pub(crate) const fn trusted(&self) -> &Trusted {
+        &self.trusted
     }
 
     pub(crate) fn permit(&self, mode: PermissionMode) {
@@ -331,7 +337,8 @@ impl<P: Parts> Sessions<P> {
             (chat, recorder),
             mode,
             tagged,
-        );
+        )
+        .trusting(self.trusted.clone());
         replies.tune(tuning);
         WindowSession {
             key,

@@ -170,6 +170,24 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
         self
     }
 
+    /// Tells where the user's home is: through Claude Code, the settings a project brings along
+    /// are looked for in the folder Claude works in and in each folder above it, up to `home`
+    /// left out, whose settings are the user's own; up to the root of the disk unless this is
+    /// called.
+    ///
+    /// Before each launch of Claude Code, Dot looks there for Claude Code settings, MCP servers,
+    /// skills, agents and commands, which Claude Code would load and which can run programs as
+    /// soon as it starts. When it finds some, it asks `permissions` first
+    /// ([`Action::TrustProject`](dot_api::Action::TrustProject)), even when every action is
+    /// allowed without asking: refused, Claude Code starts with the user's settings only, and
+    /// Dot hands it the project's `CLAUDE.md` itself. The answer holds for this folder until
+    /// what it brings along changes or [`Chat::reset`] is called.
+    #[must_use]
+    pub fn home(mut self, home: PathBuf) -> Self {
+        self.claude_code = self.claude_code.home(home);
+        self
+    }
+
     /// Lets this conversation meet the other sessions of the window through `neighbours`; alone
     /// unless this is called.
     ///

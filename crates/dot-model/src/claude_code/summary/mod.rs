@@ -61,9 +61,11 @@ impl ClaudeCodeChat {
             .as_deref()
             .ok_or_else(|| failed(ClaudeCodeError::Missing))?;
         let folder = self.folder(project)?;
-        let handed = self.handed(folder);
+        let sources = self.trust.decided_sources(folder);
+        let handed = self.handed(folder, sources);
         let servers = servers(self.agents_of(project, NOTHING_TYPED), false);
-        let options = self.options((handed.as_ref(), servers.as_deref()), None, None);
+        let told = (handed.as_ref(), servers.as_deref());
+        let options = self.options(told, sources, None, None);
         let launch = command(program, folder, self.model.id, self.effort, options);
         let (running, pipes) = Running::start(launch, cancellation).map_err(failed)?;
 

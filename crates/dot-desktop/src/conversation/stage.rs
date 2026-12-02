@@ -85,6 +85,11 @@ impl Stage {
         index(f64::from((room / self.row).floor()))
     }
 
+    pub(crate) fn rows_in_view(&self) -> usize {
+        let above = (self.centre - self.row / 2.0) / self.row;
+        index(f64::from(above.floor())) + 1 + self.rows_below()
+    }
+
     pub(crate) fn lowest_row_bottom(&self) -> f32 {
         self.height - self.points(BOTTOM_CLEARANCE)
     }

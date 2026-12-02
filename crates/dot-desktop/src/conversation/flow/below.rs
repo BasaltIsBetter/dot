@@ -89,7 +89,8 @@ impl Conversation {
         let below = self.below(now);
         let top_of = |first: usize| move |row: usize| stage.row_top(first + row, top);
         if let Some(question) = &self.question {
-            return question.lines(top_of(below.draft), (stage.row, stage.height));
+            let sight = (stage.row, stage.height);
+            return question.lines(top_of(below.draft), sight, translator);
         }
         let mut placed = match (below.note, &self.pause) {
             (Some(note), Some(pause)) => {

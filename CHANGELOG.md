@@ -22,6 +22,11 @@ the section is missing or empty.
 
 ### Fixed
 
+- With actions asked, no line of a command can hide any more: a command taller than the window is
+  shown a page at a time (↑ ↓) with the count of lines out of view, and Return allows it only once
+  every line has been on screen. A command over several lines is never allowed "always", its
+  summary line shows each of its lines (`⏎`), and more invisible characters (blank braille, Hangul
+  fillers, variation selectors, stacked accents) show as `�`.
 - Kept sessions, prompts and settings are no longer lost to a file Dot cannot read: the file is
   set aside, and only the sessions you closed are forgotten. Quitting waits for what is being
   saved, and a save that failed is tried again.

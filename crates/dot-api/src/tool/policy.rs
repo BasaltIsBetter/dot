@@ -54,7 +54,8 @@ impl Policy {
     /// ```
     #[must_use]
     pub fn judge(&self, action: &Action) -> Verdict {
-        if self.mode == PermissionMode::Bypass || self.grants.contains(&action.grant()) {
+        let granted = |grant: Grant| self.grants.contains(&grant);
+        if self.mode == PermissionMode::Bypass || action.grant().is_some_and(granted) {
             return Verdict::Allow;
         }
         Verdict::Ask
@@ -73,8 +74,13 @@ impl Policy {
     }
 
     /// Lets every action covered like `action` go ahead without asking, until the window closes.
+    ///
+    /// An action that can only be allowed once, such as a command over several lines (see
+    /// [`Action::grant`]), grants nothing: the next one asks again.
     pub fn grant_always(&mut self, action: &Action) {
-        let grant = action.grant();
+        let Some(grant) = action.grant() else {
+            return;
+        };
         if !self.grants.contains(&grant) {
             self.grants.push(grant);
         }

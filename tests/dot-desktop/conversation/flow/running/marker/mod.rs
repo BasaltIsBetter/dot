@@ -140,6 +140,28 @@ fn points_down_to_the_lanes_below_the_window_and_names_their_agents() {
 }
 
 #[test]
+fn never_covers_a_question_that_pushed_the_lanes_above_the_window() {
+    let now = Instant::now();
+    let mut conversation = agents_under("Exploring.", ["find the grid", "run the tests"], now);
+    let tall = (0..200)
+        .map(|line| format!("echo {line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let permission = dot_api::Permission {
+        tool_id: "toolu_3".to_owned(),
+        action: dot_api::Action::Run { command: tall },
+    };
+    conversation.ask(&permission, now, &IdTranslator);
+
+    let scene = settled_scene(&mut conversation, now);
+
+    let (_, asked) = placed_with(&scene, "› permission-run").unwrap();
+    assert!(asked.top >= 0.0);
+    assert!(placed_with(&scene, MARKER_TEXT).is_none());
+    assert!(placed_with(&scene, "↑").is_none());
+}
+
+#[test]
 fn points_up_to_the_lanes_above_the_window() {
     let now = Instant::now();
     let mut conversation = agents_under("Exploring.", ["find the grid", "run the tests"], now);

@@ -17,7 +17,6 @@ pub(in crate::conversation) use self::agent::{name_of, summary};
 pub(in crate::conversation::flow) use self::code::Words;
 
 pub(crate) use self::pace::Pacer;
-pub(crate) use self::tool::revealed;
 use crate::reply::Answer;
 use crate::status_bar::token_count;
 use dot_transcript::Kind;
@@ -114,16 +113,19 @@ impl Conversation {
             return;
         }
         let width = self.prompter.width();
-        self.question = Some(Question::new(permission, width, now, translator));
+        let mut question = Question::new(permission, width, now, translator);
+        question.fit_to(self.rows_in_view);
+        self.question = Some(question);
+        self.reader.come_back();
     }
 
     pub(crate) fn answer_to(
-        &self,
+        &mut self,
         key: &Key,
         modifiers: ModifiersState,
         now: Instant,
     ) -> Option<Answer> {
-        self.question.as_ref()?.answer_to(key, modifiers, now)
+        self.question.as_mut()?.answer_to(key, modifiers, now)
     }
 
     pub(crate) fn close_question(&mut self) {

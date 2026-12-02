@@ -90,6 +90,9 @@ impl Conversation {
     }
 
     fn lanes_out_of_sight(&self, stage: &Stage, now: Instant) -> Option<Sighting> {
+        if self.question.is_some() {
+            return None;
+        }
         self.agents.working().next()?;
         let first = self.below(now).running?;
         let top_row = stage.top_row(self.reader.focus(now));

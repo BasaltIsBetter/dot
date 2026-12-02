@@ -7,7 +7,7 @@ use dot_api::{LIVE_OUTPUT_LINES, Text, Translator};
 
 use crate::canvas::{Layout, Pane, Rectangle, Silhouette, TextSize};
 use crate::conversation::flow::Conversation;
-use crate::conversation::flow::reply::revealed;
+use crate::conversation::flow::reveal::revealed;
 use crate::conversation::stage::Stage;
 use dot_transcript::{
     Agent, Glyph, Ink, Line, Placed, Span, TEXT_INDENT, columns, index, truncated,

@@ -81,6 +81,28 @@ fn counts_the_rows_that_fit_under_the_line_above_the_bottom_margin() {
 }
 
 #[test]
+fn counts_the_rows_from_the_top_of_the_window_to_the_bottom_margin() {
+    let stages = [
+        railed(),
+        Stage::of(&Layout::reflowed(NARROW, RETINA)),
+        Stage::of(&Layout::reflowed(PhysicalSize::new(2000, 1350), RETINA)),
+        Stage::of(&Layout::reflowed(PhysicalSize::new(800, 333), 1.0)),
+    ];
+    let focus = 40;
+
+    for stage in stages {
+        let top = stage.top_row(40.0);
+        let first = focus - (stage.rows_in_view() - 1 - stage.rows_below());
+        let last = focus + stage.rows_below();
+
+        assert!(stage.row_top(first, top) >= 0.0, "{stage:?}");
+        assert!(stage.row_top(first - 1, top) <= 0.0, "{stage:?}");
+        assert!(stage.row_top(last, top) + stage.row <= stage.lowest_row_bottom() + 0.5);
+    }
+    assert_eq!(railed().rows_in_view(), 36);
+}
+
+#[test]
 fn finds_the_middle_of_the_window_on_the_reading_line() {
     assert_eq!(railed().middle(), [1_000.0, 700.0]);
 }

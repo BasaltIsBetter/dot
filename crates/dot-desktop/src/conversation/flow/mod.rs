@@ -6,12 +6,13 @@ mod question;
 mod recall;
 mod replay;
 mod reply;
+mod reveal;
 mod running;
 mod select;
 
 pub(crate) use self::recall::{Recall, Recalling};
-pub(crate) use self::reply::revealed;
 pub(in crate::conversation) use self::reply::{name_of, summary};
+pub(crate) use self::reveal::revealed;
 
 use std::time::Instant;
 
@@ -47,6 +48,7 @@ pub(crate) struct Conversation {
     prompter: Prompter,
     transcript: Transcript,
     reader: Reader,
+    rows_in_view: usize,
     question: Option<Question>,
     suggestions: Suggestions,
     blink: Blink,
@@ -152,6 +154,10 @@ impl Conversation {
     }
 
     pub(crate) fn fit(&mut self, layout: &Layout, now: Instant) -> bool {
+        self.rows_in_view = Stage::of(layout).rows_in_view();
+        if let Some(question) = self.question.as_mut() {
+            question.fit_to(self.rows_in_view);
+        }
         let width = text_width(layout);
         if self.prompter.width() == width {
             return false;

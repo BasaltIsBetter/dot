@@ -9,6 +9,7 @@ const WEB_SCHEMES: [&str; 2] = ["http", "https"];
 const SLASHES: [char; 2] = ['/', '\\'];
 const AUTHORITY_ENDS: [char; 4] = ['/', '\\', '?', '#'];
 const LEFT_OUT: [char; 3] = ['\t', '\n', '\r'];
+const LINE_ENDS: [char; 2] = ['\n', '\r'];
 const USER_INFO_END: char = '@';
 const PORT_START: char = ':';
 const BRACKETED_HOST_END: char = ']';
@@ -133,14 +134,17 @@ pub trait Permissions {
 }
 
 impl Action {
-    /// Returns what a "yes, always" answer to this action covers.
+    /// Returns what a "yes, always" answer to this action covers, or `None` for an action that
+    /// can only be allowed once: a command over several lines, which the user may not have read
+    /// whole.
     ///
     /// A command covers itself only; a change inside the folder covers every change inside it,
     /// except a protected file, which covers itself only; a page covers its host, or itself
     /// alone when its host cannot be told for sure; a tool given an input covers that input only.
     #[must_use]
-    pub fn grant(&self) -> Grant {
-        match self {
+    pub fn grant(&self) -> Option<Grant> {
+        let grant = match self {
+            Self::Run { command } if command.contains(LINE_ENDS) => return None,
             Self::Run { command } => Grant::Command(command.clone()),
             Self::Change { path } if is_protected(path) => Grant::ProtectedFile(path.clone()),
             Self::Change { .. } => Grant::Changes,
@@ -153,7 +157,8 @@ impl Action {
                 tool: tool.clone(),
                 input: input.clone(),
             },
-        }
+        };
+        Some(grant)
     }
 
     /// Returns the text that asks the user, shown in front of what the action works on.

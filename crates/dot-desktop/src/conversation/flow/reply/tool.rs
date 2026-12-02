@@ -2,8 +2,9 @@ use std::time::Duration;
 
 use dot_api::{Detail, Text, ToolEnd, ToolKind, ToolUse, Translator};
 
+use crate::conversation::flow::reveal::revealed_within;
 use crate::status_bar::seconds;
-use dot_transcript::{Aside, Glyph, NEW_LINE, Tool, normalized, truncated};
+use dot_transcript::{Aside, Glyph, Tool, truncated};
 
 const SUBJECT_MOST_CHARACTERS: usize = 240;
 const MESSAGE_MOST_CHARACTERS: usize = 1_200;
@@ -15,19 +16,9 @@ const FAILED_EXIT: &str = "✗";
 const FOUND: &str = "×";
 const WEB_SCHEMES: [&str; 2] = ["https://", "http://"];
 const PATH_SEPARATOR: char = '/';
-const SHOWN_INSTEAD: char = '\u{fffd}';
-const INVISIBLE: [(char, char); 10] = [
-    ('\u{00ad}', '\u{00ad}'),
-    ('\u{061c}', '\u{061c}'),
-    ('\u{180e}', '\u{180e}'),
-    ('\u{200b}', '\u{200f}'),
-    ('\u{2028}', '\u{202e}'),
-    ('\u{2060}', '\u{2064}'),
-    ('\u{2066}', '\u{206f}'),
-    ('\u{feff}', '\u{feff}'),
-    ('\u{fff9}', '\u{fffb}'),
-    ('\u{e0000}', '\u{e007f}'),
-];
+const LINE_BREAK_SHOWN: &str = " ⏎ ";
+const LINE_ENDS: [char; 2] = ['\n', '\r'];
+const SPACE: char = ' ';
 
 pub(super) fn started(tool: &ToolUse, translator: &impl Translator) -> Tool {
     if tool.kind == ToolKind::Message {
@@ -36,7 +27,7 @@ pub(super) fn started(tool: &ToolUse, translator: &impl Translator) -> Tool {
             label: revealed_within(&tool.subject, MESSAGE_MOST_CHARACTERS),
         };
     }
-    let subject = first_line(&tool.subject);
+    let subject = one_row(&tool.subject);
     let label = match tool.kind {
         ToolKind::Read | ToolKind::Edit | ToolKind::Write => file_name(&subject).to_owned(),
         ToolKind::FindFiles | ToolKind::SearchText => format!(
@@ -107,22 +98,6 @@ pub(super) fn aside(
     }
 }
 
-pub(crate) fn revealed(text: &str) -> String {
-    revealed_within(text, usize::MAX)
-}
-
-pub(super) fn revealed_within(text: &str, room: usize) -> String {
-    normalized(text, room)
-        .chars()
-        .map(|character| {
-            let hidden = INVISIBLE
-                .iter()
-                .any(|&(first, last)| (first..=last).contains(&character));
-            if hidden { SHOWN_INSTEAD } else { character }
-        })
-        .collect()
-}
-
 const fn glyph_of(kind: ToolKind) -> Glyph {
     match kind {
         ToolKind::Read => Glyph::Read,
@@ -147,10 +122,27 @@ fn measured(detail: Detail, translator: &impl Translator) -> String {
     }
 }
 
-fn first_line(subject: &str) -> String {
-    let subject = revealed_within(subject, SUBJECT_MOST_CHARACTERS + 1);
-    let first = subject.split(NEW_LINE).next().unwrap_or_default();
-    truncated(first, SUBJECT_MOST_CHARACTERS)
+fn one_row(subject: &str) -> String {
+    let mut row = String::new();
+    let mut characters = 0;
+    for line in subject.split(LINE_ENDS) {
+        if characters > SUBJECT_MOST_CHARACTERS {
+            break;
+        }
+        let line = revealed_within(line, SUBJECT_MOST_CHARACTERS + 1);
+        if line.trim_matches(SPACE).is_empty() {
+            continue;
+        }
+        characters += line.chars().count();
+        if row.is_empty() {
+            row = line;
+            continue;
+        }
+        row.push_str(LINE_BREAK_SHOWN);
+        row.push_str(&line);
+        characters += LINE_BREAK_SHOWN.chars().count();
+    }
+    truncated(&row, SUBJECT_MOST_CHARACTERS)
 }
 
 fn file_name(path: &str) -> &str {

@@ -10,7 +10,7 @@ use winit::dpi::PhysicalPosition;
 use crate::canvas::Layout;
 use crate::conversation::Stage;
 use crate::conversation::flow::Conversation;
-use crate::conversation::flow::reply::tool::{revealed, revealed_within};
+use crate::conversation::flow::reveal::{revealed, revealed_within};
 use crate::editor::Touched;
 
 const CODE_COLUMNS: usize = 97;

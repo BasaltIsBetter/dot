@@ -11,11 +11,15 @@ const CODE: Style = Style {
     face: Face::Regular,
     ground: true,
     struck: false,
+    underlined: false,
+    ruled: false,
 };
 const STRUCK: Style = Style {
     face: Face::Regular,
     ground: false,
     struck: true,
+    underlined: false,
+    ruled: false,
 };
 
 fn layout() -> Layout {

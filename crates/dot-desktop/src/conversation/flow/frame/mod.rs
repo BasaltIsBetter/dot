@@ -38,12 +38,14 @@ impl Conversation {
         for insertion in self.transcript.take_insertions() {
             self.reader.shift(insertion.at, insertion.rows);
         }
+        self.show_held_questions(now);
         let stage = Stage::of(layout);
         self.reader.settle(self.plan(&stage, now), now);
         self.follow_edges(layout, now);
         self.watch_lanes(&stage, now);
         let working = self.agents.working().next().is_some();
-        self.pulse.pace(focused && working, now);
+        self.pulse
+            .pace(focused && (working || self.inquiry.is_some()), now);
         self.keep_the_silhouette(layout);
         let at_rest = !self.transcript.is_live() && self.reader.is_centred(now);
         self.help.pace(at_rest, focused, now);
@@ -154,6 +156,19 @@ impl Conversation {
     pub(crate) fn caret_area(&self, layout: &Layout, now: Instant) -> Bounds {
         let stage = Stage::of(layout);
         let top = stage.top_row(self.reader.focus(now));
+        if let Some((row, column)) = self
+            .inquiry
+            .as_ref()
+            .and_then(crate::conversation::flow::inquiry::Inquiry::caret_cell)
+        {
+            let column = u16::try_from(column).unwrap_or(u16::MAX);
+            return Bounds {
+                left: layout.x(column),
+                top: stage.row_top(self.below(now).draft + row, top),
+                width: layout.advance(),
+                height: stage.row,
+            };
+        }
         let (_, column) = self.prompter.caret_cell();
         let column = u16::try_from(column).unwrap_or(u16::MAX);
         Bounds {
@@ -193,11 +208,15 @@ impl Conversation {
             || self.agent_is_fading(now)
             || self.selection_moves(now)
             || self.is_pacing()
+            || self
+                .inquiry
+                .as_ref()
+                .is_some_and(|inquiry| inquiry.is_arriving(now))
             || suggestion_rolls
     }
 
     fn pace_suggestions(&mut self, focused: bool, now: Instant) {
-        let idle = self.question.is_none() && !self.transcript.is_live();
+        let idle = !self.puts_a_question() && !self.transcript.is_live();
         if focused && idle && self.prompter.is_empty() {
             self.suggestions.turn(now);
         } else {

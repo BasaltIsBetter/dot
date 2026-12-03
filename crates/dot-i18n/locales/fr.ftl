@@ -123,6 +123,7 @@ state-waiting-for-agents = { $count ->
     [one] Claude attend 1 agent
    *[other] Claude attend { $count } agents
 }
+state-waiting-for-answers = Claude attend tes réponses
 percent = { $value }{"\u00a0"}%
 state-paused = En pause
 state-queued = 1 prompt en attente
@@ -268,6 +269,22 @@ grant-host = tab toujours ce site
 grant-search-web = tab toujours le web
 grant-tool = tab toujours cet outil
 grant-project = tab toujours ce projet
+questions-asked = { $count ->
+    [one] Claude te pose 1 question
+   *[other] Claude te pose { $count } questions
+}
+question-one-choice = un choix
+question-several-choices = plusieurs choix
+question-own-words = autre…
+question-next = Suivant →
+question-send = Envoyer →
+question-pick-one = coche au moins un choix
+question-recommended = ◆ recommandé
+question-preview = aperçu
+question-previews = ▦ chaque choix a un aperçu : descends dessus pour le voir
+question-keys-pick = ⏎ choisir · ↑↓ bouger · ←→ question · échap fermer
+question-keys-check = ⏎ cocher · ↑↓ bouger · ←→ question · échap fermer
+questions-missing = il manque : { $value }
 
 ## Settings
 settings-title = Réglages

@@ -1402,6 +1402,16 @@ impl Permissions for StoppingWhenAsked<'_> {
         Decision::Deny
     }
 
+    fn put_questions(
+        &self,
+        _questions: &dot_api::Questions,
+        cancellation: &Cancellation,
+    ) -> dot_api::Answers {
+        self.0.cancel();
+        assert!(cancellation.is_cancelled());
+        dot_api::Answers::Closed
+    }
+
     fn asks_first(&self) -> bool {
         false
     }

@@ -2,7 +2,8 @@ use std::borrow::Cow;
 
 use crate::cancellation::Cancellation;
 use crate::text::Text;
-use crate::tool::policy::is_protected;
+use crate::tool::asking::policy::is_protected;
+use crate::tool::asking::question::{Answers, Questions};
 
 const SCHEME_END: char = ':';
 const WEB_SCHEMES: [&str; 2] = ["http", "https"];
@@ -139,6 +140,12 @@ pub trait Permissions {
     /// never goes ahead.
     fn ask(&self, permission: &Permission, cancellation: &Cancellation) -> Decision;
 
+    /// Puts Claude's `questions` to the user and blocks until they answer them or close them.
+    ///
+    /// The user is asked whatever the [`PermissionMode`]: only they can answer. Raising
+    /// `cancellation` ends the wait at once with [`Answers::Closed`].
+    fn put_questions(&self, questions: &Questions, cancellation: &Cancellation) -> Answers;
+
     /// Returns whether actions are put to the user before they happen
     /// ([`PermissionMode::Ask`]). What cannot be put to them first, such as the web tools
     /// Anthropic runs on its own side, is then left out.
@@ -273,5 +280,5 @@ fn shortened(input: &str) -> Cow<'_, str> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-api/tool/permission.rs"]
+#[path = "../../../../../tests/dot-api/tool/asking/permission.rs"]
 mod tests;

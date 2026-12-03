@@ -1,9 +1,12 @@
+mod questions;
+
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use dot_api::{
-    Action, Cancellation, Decision, Permission, PermissionMode, Permissions, Policy, Verdict,
+    Action, Answers, Cancellation, Decision, Permission, PermissionMode, Permissions, Policy,
+    Questions, Verdict,
 };
 
 use crate::reply::awake::{Vigil, Wakefulness};
@@ -30,6 +33,7 @@ pub(crate) struct Trusted(Arc<Mutex<Vec<String>>>);
 #[derive(Debug)]
 struct Shared {
     waiting: Option<Sender<Decision>>,
+    questioned: Option<Sender<Answers>>,
     policy: Policy,
 }
 
@@ -45,6 +49,7 @@ impl Asking {
         Self {
             shared: Arc::new(Mutex::new(Shared {
                 waiting: None,
+                questioned: None,
                 policy: Policy::new(mode),
             })),
             trusted: Trusted::default(),
@@ -138,8 +143,12 @@ impl<W: Wakefulness> Permissions for Asker<'_, W> {
                 id: self.id,
                 news: News::Asked(permission.clone()),
             });
-            answered(&answers, cancellation)
+            waited(&answers, cancellation, Decision::Deny)
         })
+    }
+
+    fn put_questions(&self, questions: &Questions, cancellation: &Cancellation) -> Answers {
+        self.wait_for_answers(questions, cancellation)
     }
 
     fn asks_first(&self) -> bool {
@@ -147,18 +156,16 @@ impl<W: Wakefulness> Permissions for Asker<'_, W> {
     }
 }
 
-fn answered(answers: &Receiver<Decision>, cancellation: &Cancellation) -> Decision {
+fn waited<T>(answers: &Receiver<T>, cancellation: &Cancellation, otherwise: T) -> T {
     loop {
         match answers.recv_timeout(CANCELLATION_CHECK) {
-            Ok(decision) => return decision,
+            Ok(answer) => return answer,
             Err(RecvTimeoutError::Timeout) if !cancellation.is_cancelled() => {}
-            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-                return Decision::Deny;
-            }
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return otherwise,
         }
     }
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-desktop/reply/asking.rs"]
+#[path = "../../../../../tests/dot-desktop/reply/asking/mod.rs"]
 mod tests;

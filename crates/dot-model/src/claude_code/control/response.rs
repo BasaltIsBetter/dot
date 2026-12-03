@@ -1,11 +1,12 @@
 use std::io::{self, Write};
 
-use dot_api::{Decision, USER_REFUSED_THE_TOOL};
+use dot_api::{Decision, Questions, USER_REFUSED_THE_TOOL};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::claude_code::NEW_LINE;
 use crate::claude_code::control::ControlRequest;
+use crate::question::answered_input;
 
 const CONTROL_RESPONSE: &str = "control_response";
 const DOT_DOES_NOT_HANDLE_THIS_REQUEST: &str = "Dot does not handle this request.";
@@ -72,6 +73,21 @@ impl ControlRequest {
         self.decide(Some(message), to)
     }
 
+    pub(crate) fn answer_questions(
+        &self,
+        questions: &Questions,
+        answers: &[dot_api::Answer],
+        to: &mut impl Write,
+    ) -> io::Result<()> {
+        let answered = answered_input(&self.request.input, questions, answers);
+        self.verdict(
+            Verdict::Allow {
+                updated_input: &answered,
+            },
+            to,
+        )
+    }
+
     pub(crate) fn serve(&self, response: &Value, to: &mut impl Write) -> io::Result<()> {
         Self::send(
             Body::Success {
@@ -94,6 +110,10 @@ impl ControlRequest {
                 interrupt: false,
             },
         };
+        self.verdict(verdict, to)
+    }
+
+    fn verdict(&self, verdict: Verdict<'_>, to: &mut impl Write) -> io::Result<()> {
         Self::send(
             Body::Success {
                 request_id: &self.request_id,

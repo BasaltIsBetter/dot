@@ -15,6 +15,15 @@ const WIDE: u8 = 9;
 const HIGH: u8 = 7;
 const CELLS: f32 = 2.0;
 const DOT: u8 = b'#';
+const GRID: Dots = [
+    "#########",
+    "#.#.#.#.#",
+    "#########",
+    "#.#.#.#.#",
+    "#########",
+    "#.#.#.#.#",
+    "#########",
+];
 
 pub(in crate::canvas::mark) type Dots = [&'static str; HIGH as usize];
 
@@ -26,6 +35,7 @@ pub(crate) enum Icon {
     Forward,
     Star,
     HollowStar,
+    Grid,
 }
 
 impl Icon {
@@ -81,6 +91,7 @@ impl Icon {
             Self::Forward => arrow::FORWARD,
             Self::Star => star::FILLED,
             Self::HollowStar => star::HOLLOW,
+            Self::Grid => GRID,
         }
     }
 }

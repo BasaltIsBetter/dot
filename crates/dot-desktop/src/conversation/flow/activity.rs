@@ -66,6 +66,11 @@ impl Conversation {
         if self.pause.is_some() {
             return translator.translate(Text::StatePaused).into_owned();
         }
+        if self.inquiry.is_some() {
+            return translator
+                .translate(Text::StateWaitingForAnswers)
+                .into_owned();
+        }
         let running: Vec<&Tool> = self.transcript.running_tools().collect();
         let agents = running
             .iter()

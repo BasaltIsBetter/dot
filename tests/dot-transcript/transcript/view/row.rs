@@ -204,6 +204,8 @@ const BOLD: Style = Style {
     face: Face::Bold,
     ground: false,
     struck: false,
+    underlined: false,
+    ruled: false,
 };
 
 #[test]

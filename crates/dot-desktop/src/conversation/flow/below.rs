@@ -15,6 +15,7 @@ use dot_transcript::{Ink, Line, MARKER, Placed, Plan, Span, TEXT_INDENT, TextWid
 const QUEUED_INK: Ink = Ink::Secondary;
 const QUEUED_SUFFIX_INK: Ink = Ink::Receding;
 const QUEUED_SEPARATOR: &str = " · ";
+const ARRIVAL_RISE: f32 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Below {
@@ -28,6 +29,17 @@ pub(super) struct Below {
 impl Conversation {
     pub(super) fn plan(&self, stage: &Stage, now: Instant) -> Plan {
         let below = self.below(now);
+        if let Some(inquiry) = &self.inquiry {
+            let focus = below.draft + inquiry.focus_row();
+            let above = stage.rows_in_view().saturating_sub(stage.rows_below() + 1);
+            let lowest = below.last.saturating_sub(stage.rows_below());
+            let anchor = self.transcript.anchor().unwrap_or_default();
+            return Plan {
+                resting: anchor.max(lowest.min(focus + above)),
+                last: below.last,
+                writing: Some(focus),
+            };
+        }
         let Some(anchor) = self.transcript.anchor() else {
             return Plan {
                 resting: self.caret_row(now),
@@ -91,6 +103,11 @@ impl Conversation {
         if let Some(question) = &self.question {
             let sight = (stage.row, stage.height);
             return question.lines(top_of(below.draft), sight, translator);
+        }
+        if let Some(inquiry) = &self.inquiry {
+            let sight = (stage.row, stage.height, stage.points(ARRIVAL_RISE));
+            let caret = self.blink.caret(now).is_shown();
+            return inquiry.lines(top_of(below.draft), sight, (now, caret));
         }
         let mut placed = match (below.note, &self.pause) {
             (Some(note), Some(pause)) => {
@@ -164,6 +181,9 @@ impl Conversation {
     }
 
     fn rows_below(&self) -> usize {
+        if let Some(inquiry) = &self.inquiry {
+            return inquiry.rows();
+        }
         self.question
             .as_ref()
             .map_or_else(|| self.prompter.rows(), Question::rows)

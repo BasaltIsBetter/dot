@@ -1,6 +1,6 @@
 use dot_api::{
-    Compactor, Cost, Detail, Limits, Origin, Reply, ReplyEvent, SearchShow, ToolCall, ToolContent,
-    ToolEnd, ToolOutput, Toolbox,
+    Answers, Compactor, Cost, Detail, Limits, Origin, Reply, ReplyEvent, SearchShow, ToolCall,
+    ToolContent, ToolEnd, ToolOutput, Toolbox,
 };
 
 use crate::change::as_shown;
@@ -8,6 +8,9 @@ use crate::live::LiveTail;
 use crate::messages::Hands;
 use crate::neighbours::{self, MESSAGE_SESSION};
 use crate::pricing;
+use crate::question::{
+    ASK_TOOL, QUESTIONS_CLOSED, QUESTIONS_UNREADABLE, answered_event, questions_of, result_text,
+};
 use crate::stream::{ToolUseBlock, Turn};
 use crate::tool::call_of;
 
@@ -95,6 +98,9 @@ fn run<T: Toolbox>(
     if let (MESSAGE_SESSION, Some(neighbours)) = (tool.name, hands.neighbours) {
         return neighbours::tool::run(tool.input, neighbours);
     }
+    if tool.name == ASK_TOOL {
+        return asked(tool, hands, on_event);
+    }
     let call = match call_of(tool.name, tool.input) {
         Ok(call) => call,
         Err(reason) => return ToolOutput::failed(reason),
@@ -120,6 +126,32 @@ fn run<T: Toolbox>(
         &mut on_output,
     );
     shortened(&call, output, compactor)
+}
+
+fn asked<T: Toolbox>(
+    tool: ToolUseBlock<'_>,
+    hands: &Hands<'_, T>,
+    on_event: &mut dyn FnMut(ReplyEvent),
+) -> ToolOutput {
+    let Some(questions) = questions_of(tool.id, tool.input) else {
+        return ToolOutput::failed(QUESTIONS_UNREADABLE);
+    };
+    match hands
+        .permissions
+        .put_questions(&questions, hands.cancellation)
+    {
+        _ if hands.cancellation.is_cancelled() => ToolOutput::stopped(),
+        Answers::Given(answers) => {
+            on_event(answered_event(&questions, &answers));
+            ToolOutput::done(result_text(&questions, &answers), Detail::Nothing)
+        }
+        Answers::Closed => ToolOutput {
+            content: ToolContent::Text(QUESTIONS_CLOSED.to_owned()),
+            is_error: true,
+            end: ToolEnd::Refused,
+            change: None,
+        },
+    }
 }
 
 fn clash_of<T: Toolbox>(call: &ToolCall, hands: &Hands<'_, T>) -> Option<String> {

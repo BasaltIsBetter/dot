@@ -2,11 +2,12 @@ mod response;
 
 use std::path::Path;
 
-use dot_api::{Action, Permission, ToolKind, Toolbox};
+use dot_api::{Action, Permission, Questions, ToolKind, Toolbox};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::neighbours::{MESSAGE_TOOL, SERVER};
+use crate::question::{ASK_USER_QUESTION, questions_of};
 use crate::tool::described;
 
 const CAN_USE_TOOL: &str = "can_use_tool";
@@ -55,6 +56,16 @@ impl ControlRequest {
             tool_id: request.tool_use_id.clone(),
             action: request.action(toolbox),
         })
+    }
+
+    pub(crate) fn questions(&self) -> Option<Questions> {
+        let request = &self.request;
+        let built_in = request.mcp_server.is_none();
+        let asks = request.subtype == CAN_USE_TOOL && request.tool_name == ASK_USER_QUESTION;
+        if !(asks && built_in) {
+            return None;
+        }
+        questions_of(&request.tool_use_id, &request.input)
     }
 
     pub(crate) fn served_by_dot(&self) -> Option<&Value> {

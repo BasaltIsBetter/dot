@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use dot_api::{Cancellation, Clash, Neighbours};
+use dot_api::{Answer, Answers, Cancellation, Clash, Neighbours, ReplyEvent};
 use serde_json::{Value, json};
 
 use super::*;
@@ -39,7 +39,13 @@ fn answered(
     let mut written = Vec::new();
     let mut refused = Vec::new();
 
-    answer(&hands, &request(body), &mut refused, &mut written).unwrap();
+    answer(
+        &hands,
+        &request(body),
+        (&mut refused, &mut |_| {}),
+        &mut written,
+    )
+    .unwrap();
 
     Answered {
         response: serde_json::from_slice(&written).unwrap(),
@@ -213,4 +219,117 @@ fn alone_a_write_only_asks_the_user() {
         "allow"
     );
     assert_eq!(answered.asked, 1);
+}
+
+struct Questioned {
+    response: Value,
+    events: Vec<ReplyEvent>,
+    refused: Vec<String>,
+    put: usize,
+    asked: usize,
+}
+
+fn questioned(body: &Value, answers: Answers) -> Questioned {
+    let permissions = Answering::giving(answers);
+    let hands = Hands {
+        toolbox: &mut FakeToolbox::in_folder("/project"),
+        permissions: &permissions,
+        cancellation: &Cancellation::new(),
+        compactor: &Untouched,
+        neighbours: None,
+    };
+    let (mut written, mut refused, mut events) = (Vec::new(), Vec::new(), Vec::new());
+
+    answer(
+        &hands,
+        &request(body),
+        (&mut refused, &mut |event| events.push(event)),
+        &mut written,
+    )
+    .unwrap();
+
+    Questioned {
+        response: serde_json::from_slice(&written).unwrap(),
+        events,
+        refused,
+        put: permissions.questioned().len(),
+        asked: permissions.asked().len(),
+    }
+}
+
+fn asking(server: Option<Value>) -> Value {
+    let mut body = json!({
+        "subtype": "can_use_tool",
+        "tool_name": "AskUserQuestion",
+        "tool_use_id": "toolu_q",
+        "input": {"questions": [{
+            "question": "Which library?",
+            "header": "Library",
+            "multiSelect": false,
+            "options": [{"label": "chrono", "description": ""}, {"label": "jiff", "description": ""}]
+        }]}
+    });
+    if let Some(server) = server {
+        body["mcp_server"] = server;
+    }
+    body
+}
+
+#[test]
+fn hands_claude_code_the_answers_the_user_gave() {
+    let given = Answers::Given(vec![Answer {
+        picked: vec![1],
+        own: String::new(),
+    }]);
+
+    let questioned = questioned(&asking(None), given);
+
+    let verdict = &questioned.response["response"]["response"];
+    assert_eq!(verdict["behavior"], "allow");
+    assert_eq!(
+        verdict["updatedInput"]["answers"],
+        json!({"Which library?": "jiff"})
+    );
+    assert_eq!(verdict["updatedInput"]["questions"][0]["header"], "Library");
+    assert_eq!(questioned.put, 1);
+    assert_eq!(questioned.asked, 0);
+    assert_eq!(questioned.refused, Vec::<String>::new());
+    let [ReplyEvent::Answered { id, answers }] = questioned.events.as_slice() else {
+        panic!("one answered event: {:?}", questioned.events);
+    };
+    assert_eq!(id, "toolu_q");
+    assert_eq!(answers[0].picked, ["jiff"]);
+}
+
+#[test]
+fn tells_claude_to_wait_when_the_user_closes_the_questions() {
+    let questioned = questioned(&asking(None), Answers::Closed);
+
+    let verdict = &questioned.response["response"]["response"];
+    assert_eq!(verdict["behavior"], "deny");
+    assert_eq!(verdict["message"], crate::question::QUESTIONS_CLOSED);
+    assert_eq!(verdict["interrupt"], false);
+    assert_eq!(questioned.refused, ["toolu_q"]);
+    assert_eq!(questioned.events, Vec::<ReplyEvent>::new());
+}
+
+#[test]
+fn asks_permission_for_a_server_s_tool_of_the_same_name() {
+    let server = json!({"name": "elsewhere", "source": "user"});
+
+    let questioned = questioned(&asking(Some(server)), Answers::Closed);
+
+    assert_eq!(questioned.put, 0);
+    assert_eq!(questioned.asked, 1);
+}
+
+#[test]
+fn asks_permission_for_questions_it_cannot_read() {
+    let mut body = asking(None);
+    body["input"] = json!({"questions": []});
+
+    let questioned = questioned(&body, Answers::Closed);
+
+    assert_eq!(questioned.put, 0);
+    assert_eq!(questioned.asked, 1);
 }

@@ -5,8 +5,8 @@ use std::sync::mpsc;
 use std::thread;
 
 use dot_api::{
-    Cancellation, Compactor, Decision, Origin, OutputCompaction, Permission, Permissions, ToolCall,
-    ToolOutput, Toolbox,
+    Answers, Cancellation, Compactor, Decision, Origin, OutputCompaction, Permission, Permissions,
+    Questions, ToolCall, ToolOutput, Toolbox,
 };
 
 use crate::bench::claude_code_output;
@@ -104,6 +104,10 @@ impl Toolbox for Idle {
 impl Permissions for Idle {
     fn ask(&self, _permission: &Permission, _cancellation: &Cancellation) -> Decision {
         Decision::Deny
+    }
+
+    fn put_questions(&self, _questions: &Questions, _cancellation: &Cancellation) -> Answers {
+        Answers::Closed
     }
 
     fn asks_first(&self) -> bool {

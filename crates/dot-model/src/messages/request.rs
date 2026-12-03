@@ -9,6 +9,7 @@ use ureq::{Agent, SendBody};
 use zeroize::Zeroizing;
 
 use crate::content::UserMessage;
+use crate::question::ASK_DEFINITION;
 use crate::stream::Replayed;
 use crate::tool::{LOCAL_TOOLS, ToolResults, WEB_TOOLS};
 
@@ -154,6 +155,8 @@ pub(crate) fn head(
     head.pop();
     head.extend_from_slice(TOOLS_FIELD);
     head.extend_from_slice(LOCAL_TOOLS.as_bytes());
+    head.push(SEPARATOR);
+    head.extend_from_slice(ASK_DEFINITION.as_bytes());
     if web {
         head.push(SEPARATOR);
         head.extend_from_slice(WEB_TOOLS.as_bytes());

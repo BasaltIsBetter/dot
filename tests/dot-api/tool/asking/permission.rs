@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::tool::policy::{Policy, Verdict};
+use crate::tool::asking::policy::{Policy, Verdict};
 
 fn owned(text: &str) -> String {
     text.to_owned()

@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use dot_api::{Decision, Toolbox};
+use dot_api::{Answers, Decision, Questions, ReplyEvent, Toolbox};
 
 use crate::claude_code::control::ControlRequest;
 use crate::claude_code::listen::{Early, Incoming, Kept, Listener, NO_LONGER_ANSWERED};
@@ -8,6 +8,7 @@ use crate::claude_code::listing::Inbox;
 use crate::claude_code::output::{Line, parse};
 use crate::messages::Hands;
 use crate::neighbours::{self, tool};
+use crate::question::{QUESTIONS_CLOSED, answered_event};
 
 pub(super) struct Opened<'e, 'r, 'l, 'h, T> {
     pub(super) listener: &'e mut Listener<'l, 'h, T>,
@@ -17,11 +18,14 @@ pub(super) struct Opened<'e, 'r, 'l, 'h, T> {
 pub(super) fn answer<T: Toolbox>(
     hands: &Hands<'_, T>,
     request: &ControlRequest,
-    refused: &mut Vec<String>,
+    (refused, on_event): (&mut Vec<String>, &mut dyn FnMut(ReplyEvent)),
     to: &mut impl Write,
 ) -> io::Result<()> {
     if let Some(message) = request.served_by_dot() {
         return request.serve(&tool::answer(message, hands.neighbours), to);
+    }
+    if let Some(questions) = request.questions() {
+        return put(hands, request, &questions, (refused, on_event), to);
     }
     if request.uses_dot_s_tool() {
         return request.answer(Some(Decision::Allow), to);
@@ -46,6 +50,28 @@ pub(super) fn answer<T: Toolbox>(
         _ => {}
     }
     request.answer(decision, to)
+}
+
+fn put<T: Toolbox>(
+    hands: &Hands<'_, T>,
+    request: &ControlRequest,
+    questions: &Questions,
+    (refused, on_event): (&mut Vec<String>, &mut dyn FnMut(ReplyEvent)),
+    to: &mut impl Write,
+) -> io::Result<()> {
+    match hands
+        .permissions
+        .put_questions(questions, hands.cancellation)
+    {
+        Answers::Given(answers) => {
+            on_event(answered_event(questions, &answers));
+            request.answer_questions(questions, &answers, to)
+        }
+        Answers::Closed => {
+            refused.push(questions.tool_id.clone());
+            request.refuse(QUESTIONS_CLOSED, to)
+        }
+    }
 }
 
 impl<T: Toolbox> Inbox for Opened<'_, '_, '_, '_, T> {

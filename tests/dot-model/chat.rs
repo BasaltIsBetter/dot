@@ -130,6 +130,7 @@ fn ask(
                 | ReplyEvent::ToolChanged { .. }
                 | ReplyEvent::ToolEnded { .. }
                 | ReplyEvent::Agent { .. }
+                | ReplyEvent::Answered { .. }
                 | ReplyEvent::Compacted { .. } => {}
             },
         )
@@ -340,6 +341,7 @@ fn claude_reads_the_shortened_output_and_the_true_status_of_a_command_of_claude_
             | ReplyEvent::ToolOutput { .. }
             | ReplyEvent::ToolChanged { .. }
             | ReplyEvent::Agent { .. }
+            | ReplyEvent::Answered { .. }
             | ReplyEvent::Compacted { .. } => {}
         },
     )

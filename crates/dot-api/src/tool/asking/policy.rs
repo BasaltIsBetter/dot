@@ -1,6 +1,6 @@
 use std::path::{Component, Path};
 
-use crate::tool::permission::{Action, Grant, PermissionMode};
+use crate::tool::asking::permission::{Action, Grant, PermissionMode};
 
 const PROTECTED_FOLDERS: [&str; 4] = [".git", ".claude", ".cargo", ".vscode"];
 const PROTECTED_FILES: [&str; 1] = [".envrc"];
@@ -146,5 +146,5 @@ const fn is_invisible(letter: char) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-api/tool/policy.rs"]
+#[path = "../../../../../tests/dot-api/tool/asking/policy.rs"]
 mod tests;

@@ -818,7 +818,8 @@ fn sends_no_web_tool_when_every_action_is_put_to_the_user_first() {
             "bash",
             "str_replace_based_edit_tool",
             "find_files",
-            "search_text"
+            "search_text",
+            "ask_user_question"
         ]
     );
     let system = request.body["system"].as_str().unwrap();

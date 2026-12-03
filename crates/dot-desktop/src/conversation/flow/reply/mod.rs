@@ -5,10 +5,14 @@ mod tool;
 
 use std::time::Instant;
 
-use dot_api::{Permission, Prompt, ReplyEvent, Text, ToolKind, Translator};
+use dot_api::{
+    AnsweredQuestion, Answers, Permission, Prompt, Questions, ReplyEvent, Text, ToolKind,
+    Translator,
+};
 use winit::keyboard::{Key, ModifiersState};
 
 use crate::conversation::flow::Conversation;
+use crate::conversation::flow::inquiry::Inquiry;
 use crate::conversation::flow::question::Question;
 use crate::conversation::flow::reply::code::change_of;
 use crate::conversation::flow::reply::tool::{Summed, aside, result, started};
@@ -17,9 +21,17 @@ pub(in crate::conversation) use self::agent::{name_of, summary};
 pub(in crate::conversation::flow) use self::code::Words;
 
 pub(crate) use self::pace::Pacer;
+use crate::conversation::flow::reveal::revealed;
 use crate::reply::Answer;
 use crate::status_bar::token_count;
+
 use dot_transcript::Kind;
+
+const QUESTION_MARK: &str = "? ";
+const NUMBER_END: &str = ". ";
+const ANSWER_GAP: &str = "  ";
+const ANSWERS_GAP: &str = " · ";
+const LIST: &str = ", ";
 
 impl Conversation {
     pub(crate) fn hear(&mut self, event: ReplyEvent, now: Instant, translator: &impl Translator) {
@@ -59,9 +71,14 @@ impl Conversation {
                 self.loaded.end(&id, end, exchange);
                 let result = result(end, translator);
                 self.agents.end(&id, now);
-                let aside = match self.agents.get(&id) {
-                    Some(agent) => Some(Summed::whole(agent::aside(agent, now, translator))),
-                    None => self.transcript.running_tool(&id).and_then(|(tool, since)| {
+                let answered = self.answered.iter().position(|(asking, _)| *asking == id);
+                let answered = answered.map(|at| self.answered.swap_remove(at).1);
+                let aside = match (self.agents.get(&id), answered) {
+                    (_, Some(answers)) => Some(Summed::whole(answers)),
+                    (Some(agent), None) => {
+                        Some(Summed::whole(agent::aside(agent, now, translator)))
+                    }
+                    (None, None) => self.transcript.running_tool(&id).and_then(|(tool, since)| {
                         let elapsed = now.saturating_duration_since(since);
                         aside(tool, (&result, elapsed), translator)
                     }),
@@ -70,6 +87,9 @@ impl Conversation {
                 self.transcript.end_tool(&id, aside, now);
             }
             ReplyEvent::Agent { id, event } => self.follow_agent(&id, event, translator),
+            ReplyEvent::Answered { id, answers } => {
+                self.answered.push((id, answered(&answers, translator)));
+            }
             ReplyEvent::Compacted { before, after } => {
                 let notice = compacted(before, after, translator);
                 self.transcript.hear(Kind::Notice, &notice, now);
@@ -102,6 +122,9 @@ impl Conversation {
         now: Instant,
     ) {
         self.question = None;
+        self.inquiry = None;
+        self.held_inquiry = None;
+        self.answered.clear();
         self.loaded.land(now);
         self.agents.end_working(now);
         self.instrument.end(written, now);
@@ -139,8 +162,88 @@ impl Conversation {
     }
 
     pub(crate) const fn is_asking(&self) -> bool {
-        self.question.is_some()
+        self.puts_a_question()
     }
+
+    pub(crate) fn put_questions(
+        &mut self,
+        questions: &Questions,
+        now: Instant,
+        translator: &impl Translator,
+    ) {
+        if !self.transcript.is_live() {
+            return;
+        }
+        let width = self.prompter.width();
+        self.held_inquiry = Inquiry::new(questions, width, now, translator);
+        self.show_held_questions(now);
+    }
+
+    pub(in crate::conversation::flow) fn show_held_questions(&mut self, now: Instant) {
+        if self.is_pacing() || self.inquiry.is_some() {
+            return;
+        }
+        if let Some(mut inquiry) = self.held_inquiry.take() {
+            inquiry.show_from(now);
+            self.inquiry = Some(inquiry);
+            self.reader.come_back();
+        }
+    }
+
+    pub(crate) fn answer_questions(
+        &mut self,
+        key: &Key,
+        (text, modifiers): (Option<&str>, ModifiersState),
+        now: Instant,
+    ) -> Option<Answers> {
+        self.blink.restart(now);
+        let answers = self.inquiry.as_mut()?.key(key, text, modifiers, now);
+        self.reader.come_back();
+        answers
+    }
+
+    pub(crate) fn press_questions(
+        &mut self,
+        at: winit::dpi::PhysicalPosition<f64>,
+        layout: &crate::canvas::Layout,
+        now: Instant,
+    ) -> Option<Answers> {
+        let stage = crate::conversation::stage::Stage::of(layout);
+        let row = stage.row_at(dot_transcript::to_f32(at.y), self.reader.focus(now))?;
+        let row = row.checked_sub(self.below(now).draft)?;
+        let answers = self.inquiry.as_mut()?.press(row, now);
+        self.reader.come_back();
+        answers
+    }
+
+    pub(crate) const fn is_questioning(&self) -> bool {
+        self.inquiry.is_some()
+    }
+
+    pub(crate) fn close_inquiry(&mut self) {
+        self.inquiry = None;
+    }
+}
+
+fn answered(answers: &[AnsweredQuestion], translator: &impl Translator) -> String {
+    let (open, close) = (
+        translator.translate(Text::QuoteOpen),
+        translator.translate(Text::QuoteClose),
+    );
+    let said: Vec<String> = answers
+        .iter()
+        .enumerate()
+        .map(|(at, answer)| {
+            let mut parts = answer.picked.clone();
+            if !answer.own.is_empty() {
+                parts.push(format!("{open}{}{close}", answer.own));
+            }
+            let header = revealed(&answer.header);
+            let parts = revealed(&parts.join(LIST));
+            format!("{}{NUMBER_END}{header}{ANSWER_GAP}{parts}", at + 1)
+        })
+        .collect();
+    format!("{QUESTION_MARK}{}", said.join(ANSWERS_GAP))
 }
 
 fn compacted(before: u64, after: u64, translator: &impl Translator) -> String {

@@ -165,3 +165,37 @@ fn keeps_agents_and_summaries_under_stable_names() {
 fn refuses_an_event_it_does_not_know() {
     assert!(from_str::<ReplyEvent>(r#"{"sung":"la"}"#).is_err());
 }
+
+#[test]
+fn keeps_answered_questions_under_stable_names() {
+    written_as(
+        &ReplyEvent::Answered {
+            id: "q1".to_owned(),
+            answers: vec![
+                crate::AnsweredQuestion {
+                    header: "Scope".to_owned(),
+                    picked: vec!["src".to_owned(), "tests".to_owned()],
+                    own: String::new(),
+                },
+                crate::AnsweredQuestion {
+                    header: "Report".to_owned(),
+                    picked: Vec::new(),
+                    own: "a short one".to_owned(),
+                },
+            ],
+        },
+        r#"{"answered":{"id":"q1","answers":[{"header":"Scope","picked":["src","tests"]},{"header":"Report","own":"a short one"}]}}"#,
+    );
+}
+
+#[test]
+fn reads_an_answered_question_that_picked_nothing_and_wrote_nothing() {
+    let read: ReplyEvent =
+        from_str(r#"{"answered":{"id":"q1","answers":[{"header":"Scope"}]}}"#).expect("it reads");
+
+    let ReplyEvent::Answered { answers, .. } = read else {
+        panic!("an answered event");
+    };
+    assert_eq!(answers[0].picked, Vec::<String>::new());
+    assert_eq!(answers[0].own, "");
+}

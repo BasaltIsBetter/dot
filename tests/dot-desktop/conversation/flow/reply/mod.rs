@@ -1,5 +1,5 @@
 use dot_api::{Action, Detail, ToolEnd, ToolKind, ToolUse};
-use winit::keyboard::NamedKey;
+use winit::keyboard::{Key, ModifiersState, NamedKey};
 
 use super::*;
 use crate::conversation::Intent;
@@ -343,4 +343,188 @@ fn a_reply_that_failed_leaves_its_notice_and_the_prompt_works_again() {
     ));
     let texts = flow_texts(&scene_at(&mut conversation, after(now, 3_000)));
     assert!(texts.contains(&"reply-overloaded".to_owned()), "{texts:?}");
+}
+
+fn questions() -> dot_api::Questions {
+    let choice = |label: &str| dot_api::Choice {
+        label: label.to_owned(),
+        ..dot_api::Choice::default()
+    };
+    dot_api::Questions {
+        tool_id: "q1".to_owned(),
+        asked: vec![dot_api::Question {
+            header: "Scope".to_owned(),
+            text: "Which scope?".to_owned(),
+            details: String::new(),
+            choices: vec![choice("src"), choice("tests")],
+            several: false,
+        }],
+    }
+}
+
+fn questioned(now: Instant) -> Conversation {
+    let mut conversation = sent("audit", now);
+    hear(
+        &mut conversation,
+        ReplyEvent::Text("Before I start:".into()),
+        now,
+    );
+    hear(
+        &mut conversation,
+        started("q1", ToolKind::Other, "AskUserQuestion"),
+        now,
+    );
+    conversation.put_questions(&questions(), now, &IdTranslator);
+    conversation
+}
+
+fn key(
+    conversation: &mut Conversation,
+    key: &Key,
+    text: Option<&str>,
+    now: Instant,
+) -> Option<dot_api::Answers> {
+    conversation.answer_questions(key, (text, ModifiersState::empty()), now)
+}
+
+#[test]
+fn puts_claude_s_questions_in_a_box_in_place_of_the_prompt() {
+    let now = Instant::now();
+    let mut conversation = questioned(now);
+    type_text(&mut conversation, "draft", now);
+
+    let texts = flow_texts(&scene_at(&mut conversation, after(now, 2_000)));
+
+    assert!(conversation.is_asking());
+    assert!(conversation.is_questioning());
+    let head = texts
+        .iter()
+        .position(|row| row.starts_with("╭─ ? questions-asked"))
+        .unwrap_or_else(|| panic!("{texts:?}"));
+    assert!(
+        texts[head..].iter().any(|row| row.contains("▸ ○ a  src")),
+        "{texts:?}"
+    );
+    assert!(
+        texts.last().unwrap().starts_with("╰─ question-keys-pick"),
+        "{texts:?}"
+    );
+    assert!(!texts.iter().any(|row| row.contains("draft")), "{texts:?}");
+}
+
+#[test]
+fn hands_back_the_answers_and_sums_them_up_where_the_call_ends() {
+    let now = Instant::now();
+    let mut conversation = questioned(now);
+
+    let answers = key(
+        &mut conversation,
+        &Key::Character("b".into()),
+        Some("b"),
+        after(now, 400),
+    );
+    conversation.close_inquiry();
+    hear(
+        &mut conversation,
+        ReplyEvent::Answered {
+            id: "q1".to_owned(),
+            answers: vec![dot_api::AnsweredQuestion {
+                header: "Scope".to_owned(),
+                picked: vec!["tests".to_owned()],
+                own: "and docs".to_owned(),
+            }],
+        },
+        after(now, 400),
+    );
+    hear(
+        &mut conversation,
+        ended("q1", ToolEnd::Done(Detail::Nothing)),
+        after(now, 500),
+    );
+
+    assert_eq!(
+        answers,
+        Some(dot_api::Answers::Given(vec![dot_api::Answer {
+            picked: vec![1],
+            own: String::new(),
+        }]))
+    );
+    assert!(!conversation.is_asking());
+    let texts = flow_texts(&scene_at(&mut conversation, after(now, 3_000)));
+    assert!(
+        texts
+            .iter()
+            .any(|row| row.starts_with("? 1. Scope  tests, quote-openand docsquote-close")),
+        "{texts:?}"
+    );
+}
+
+#[test]
+fn escape_closes_the_questions_rather_than_stopping_the_reply() {
+    let now = Instant::now();
+    let mut conversation = questioned(now);
+
+    let closed = key(
+        &mut conversation,
+        &Key::Named(NamedKey::Escape),
+        None,
+        after(now, 400),
+    );
+
+    assert_eq!(closed, Some(dot_api::Answers::Closed));
+}
+
+#[test]
+fn the_own_words_are_typed_through_the_input_method_too() {
+    let now = Instant::now();
+    let mut conversation = questioned(now);
+    for _ in 0..2 {
+        key(
+            &mut conversation,
+            &Key::Named(NamedKey::ArrowDown),
+            None,
+            after(now, 400),
+        );
+    }
+
+    conversation.commit("é".to_owned(), after(now, 500));
+    let texts = flow_texts(&scene_at(&mut conversation, after(now, 600)));
+
+    assert!(texts.iter().any(|row| row.contains("✎ é")), "{texts:?}");
+}
+
+#[test]
+fn waits_for_the_text_before_the_questions_to_be_shown() {
+    let now = Instant::now();
+    let mut conversation = sent("audit", now);
+    conversation.pace_replies();
+    hear(
+        &mut conversation,
+        ReplyEvent::Text("A long introduction before the questions, word after word.".into()),
+        now,
+    );
+    assert!(conversation.is_pacing());
+
+    conversation.put_questions(&questions(), now, &IdTranslator);
+    scene_at(&mut conversation, now);
+    assert!(!conversation.is_questioning());
+
+    for step in 1..100 {
+        conversation.flow(after(now, step * 100), &IdTranslator);
+    }
+    scene_at(&mut conversation, after(now, 10_000));
+    assert!(conversation.is_questioning());
+}
+
+#[test]
+fn puts_no_question_outside_a_reply_and_the_end_of_the_reply_drops_them() {
+    let now = Instant::now();
+    let mut idle = Conversation::default();
+    idle.put_questions(&questions(), now, &IdTranslator);
+    assert!(!idle.is_asking());
+
+    let mut conversation = questioned(now);
+    conversation.end_reply(None, Some(3), now);
+
+    assert!(!conversation.is_asking());
 }

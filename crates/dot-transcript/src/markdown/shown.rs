@@ -10,6 +10,8 @@ pub(super) const HEADING: Look = Look {
         face: Face::Bold,
         ground: false,
         struck: false,
+        underlined: false,
+        ruled: false,
     },
     recede: 0,
 };

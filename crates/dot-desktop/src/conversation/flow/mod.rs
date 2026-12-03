@@ -1,6 +1,7 @@
 mod activity;
 mod below;
 mod frame;
+mod inquiry;
 mod loaded;
 mod pause;
 mod question;
@@ -28,6 +29,7 @@ use crate::canvas::{Layout, Silhouette};
 use crate::conversation::agent::{AgentView, Pulse};
 use crate::conversation::blink::Blink;
 use crate::conversation::flow::frame::Help;
+use crate::conversation::flow::inquiry::Inquiry;
 use crate::conversation::flow::pause::{Pause, Queued};
 use crate::conversation::flow::question::Question;
 use crate::conversation::instrument::Instrument;
@@ -52,6 +54,9 @@ pub(crate) struct Conversation {
     reader: Reader,
     rows_in_view: usize,
     question: Option<Question>,
+    inquiry: Option<Inquiry>,
+    held_inquiry: Option<Inquiry>,
+    answered: Vec<(String, String)>,
     suggestions: Suggestions,
     blink: Blink,
     help: Help,
@@ -147,11 +152,16 @@ impl Conversation {
     }
 
     pub(crate) fn commit(&mut self, text: String, now: Instant) {
+        if let Some(inquiry) = self.inquiry.as_mut() {
+            self.blink.restart(now);
+            inquiry.type_text(&text);
+            return;
+        }
         self.edit(Edit::Insert(text), now);
     }
 
     pub(crate) fn compose(&mut self, text: String) {
-        if self.question.is_none() {
+        if !self.puts_a_question() {
             self.prompter.compose(text);
         }
     }
@@ -171,6 +181,12 @@ impl Conversation {
         }
         if let Some(question) = self.question.as_mut() {
             question.rewrap_to(width);
+        }
+        for inquiry in [&mut self.inquiry, &mut self.held_inquiry]
+            .into_iter()
+            .flatten()
+        {
+            inquiry.rewrap_to(width);
         }
         let focus = self.reader.focus(now);
         let kept = self.transcript.rewrap(width, focus, now);
@@ -206,7 +222,7 @@ impl Conversation {
     }
 
     pub(crate) fn press(&mut self, at: PhysicalPosition<f64>, layout: &Layout, now: Instant) {
-        if self.question.is_some() || self.agent_view.is_some() {
+        if self.puts_a_question() || self.agent_view.is_some() {
             return;
         }
         let stage = Stage::of(layout);
@@ -238,7 +254,7 @@ impl Conversation {
     }
 
     fn edit(&mut self, edit: Edit, now: Instant) {
-        if self.question.is_some() {
+        if self.puts_a_question() {
             return;
         }
         if !matches!(edit, Edit::Move(_)) {
@@ -303,6 +319,12 @@ impl Conversation {
         self.writing = false;
         self.reader.come_back();
         self.replied = true;
+    }
+}
+
+impl Conversation {
+    pub(crate) const fn puts_a_question(&self) -> bool {
+        self.question.is_some() || self.inquiry.is_some()
     }
 }
 

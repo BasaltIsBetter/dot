@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use dot_api::{
-    Action, Cancellation, Compactor, Decision, Detail, FileChange, Origin, OutputCompaction,
-    Permission, Permissions, ToolCall, ToolOutput, Toolbox,
+    Action, Answers, Cancellation, Compactor, Decision, Detail, FileChange, Origin,
+    OutputCompaction, Permission, Permissions, Questions, ToolCall, ToolOutput, Toolbox,
 };
 
 pub(crate) struct FakeToolbox {
@@ -44,6 +44,8 @@ pub(crate) struct Answering {
     decision: Decision,
     asked: Mutex<Vec<Permission>>,
     asks_first: bool,
+    answers: Answers,
+    questioned: Mutex<Vec<Questions>>,
 }
 
 impl FakeToolbox {
@@ -124,7 +126,23 @@ impl Answering {
             decision,
             asked: Mutex::new(Vec::new()),
             asks_first: false,
+            answers: Answers::Closed,
+            questioned: Mutex::new(Vec::new()),
         }
+    }
+
+    pub(crate) fn giving(answers: Answers) -> Self {
+        Self {
+            answers,
+            ..Self::with(Decision::Deny)
+        }
+    }
+
+    pub(crate) fn questioned(&self) -> Vec<Questions> {
+        self.questioned
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     pub(crate) fn asking_first() -> Self {
@@ -149,6 +167,14 @@ impl Permissions for Answering {
             .unwrap_or_else(PoisonError::into_inner)
             .push(permission.clone());
         self.decision
+    }
+
+    fn put_questions(&self, questions: &Questions, _cancellation: &Cancellation) -> Answers {
+        self.questioned
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(questions.clone());
+        self.answers.clone()
     }
 
     fn asks_first(&self) -> bool {

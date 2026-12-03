@@ -244,3 +244,44 @@ fn draws_no_part_of_an_arrow_below_the_band_its_line_shows() {
             .all(|mark| mark.top + mark.height <= middle)
     );
 }
+
+#[test]
+fn draws_the_box_characters_of_a_ruled_span_as_lines_and_leaves_spaces() {
+    let ruled = dot_transcript::Style {
+        ruled: true,
+        ..dot_transcript::Style::default()
+    };
+    let line = Line::new(
+        0,
+        vec![
+            Span::new("╭─ a ─╮", Ink::Receding).styled(ruled),
+            Span::new(" │ ", Ink::Full),
+        ],
+    );
+    let mut scene = scene_with(vec![line], TextSize::Regular);
+
+    scene.draw_pictograms();
+
+    assert_eq!(texts(&scene), ["   a    │ "]);
+    assert!(scene.marks.len() > 4);
+    let receding = Paint::ink(Ink::Receding);
+    assert!(
+        scene
+            .marks
+            .iter()
+            .all(|mark| mark.color.ink == receding.ink)
+    );
+}
+
+#[test]
+fn draws_a_grid_for_the_mark_of_previews() {
+    let mut scene = scene_with(
+        vec![Line::new(0, vec![Span::new("▦ x", Ink::Full)])],
+        TextSize::Regular,
+    );
+
+    scene.draw_pictograms();
+
+    assert_eq!(texts(&scene), ["  x"]);
+    assert_ne!(scene.marks, Vec::new());
+}

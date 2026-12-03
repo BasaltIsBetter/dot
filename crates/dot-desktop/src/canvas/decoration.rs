@@ -8,6 +8,8 @@ const GROUND_REACH: f32 = 0.2;
 const GROUND_INSET: f32 = 0.25;
 const STRIKE_RISE: f32 = 0.08;
 const STRIKE: f32 = Layout::HAIRLINE;
+const UNDERLINE_DROP: f32 = 0.42;
+const UNDERLINE_WEIGHT: f32 = 1.0;
 const HALF: f32 = 0.5;
 
 #[derive(Debug, Default, PartialEq)]
@@ -30,7 +32,7 @@ fn decorate(placed: &Placed, pane: &Pane, layout: &Layout, decorations: &mut Dec
     let spans = &placed.line.spans;
     if !spans
         .iter()
-        .any(|span| span.style.ground || span.style.struck)
+        .any(|span| span.style.ground || span.style.struck || span.style.underlined)
     {
         return;
     }
@@ -71,6 +73,16 @@ fn decorate(placed: &Placed, pane: &Pane, layout: &Layout, decorations: &mut Dec
                 color: Paint::shaded(span.ink, span.heat, alpha),
             };
             push_clipped(&mut decorations.strokes, stroke, clip);
+        }
+        if span.style.underlined {
+            let underline = Rectangle {
+                left,
+                top: (placed.top + height * HALF + UNDERLINE_DROP * font_size).round(),
+                width: right - left,
+                height: layout.scaled(UNDERLINE_WEIGHT).max(Layout::HAIRLINE),
+                color: Paint::shaded(span.ink, span.heat, alpha),
+            };
+            push_clipped(&mut decorations.strokes, underline, clip);
         }
         column = end;
     }

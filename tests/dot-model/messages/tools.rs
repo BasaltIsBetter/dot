@@ -320,3 +320,72 @@ fn shows_the_change_a_tool_made_just_before_its_end() {
     assert_eq!(change.path, "src/new.rs");
     assert!(change.created);
 }
+
+const QUESTION: &str = r#"{"questions":[{"question":"Which library?","header":"Library","multiSelect":false,"options":[{"label":"chrono","description":"usual"},{"label":"jiff","description":"newer"}]}]}"#;
+
+fn asked(input: &str, answers: dot_api::Answers) -> (ToolOutput, Vec<ReplyEvent>, usize) {
+    let turn = turn_calling(&[("toolu_q", "ask_user_question", input)]);
+    let permissions = Answering::giving(answers);
+    let mut toolbox = FakeToolbox::in_folder("/project");
+    let mut hands = Hands {
+        toolbox: &mut toolbox,
+        permissions: &permissions,
+        cancellation: &Cancellation::new(),
+        compactor: &Untouched,
+        neighbours: None,
+    };
+    let mut heard = Vec::new();
+    let mut results = answer(&turn, true, &mut hands, &mut |event| heard.push(event));
+    let (_, output) = results.remove(0);
+    (output, heard, permissions.questioned().len())
+}
+
+#[test]
+fn puts_claude_s_questions_to_the_user_and_hands_back_the_answers() {
+    let given = dot_api::Answers::Given(vec![dot_api::Answer {
+        picked: vec![0],
+        own: String::new(),
+    }]);
+
+    let (output, heard, put) = asked(QUESTION, given);
+
+    assert_eq!(put, 1);
+    assert!(!output.is_error);
+    assert_eq!(output.end, ToolEnd::Done(Detail::Nothing));
+    assert_eq!(
+        output.content,
+        ToolContent::Text(
+            "Your questions have been answered: \"Which library?\"=\"chrono\". You can now continue with these answers in mind."
+                .to_owned()
+        )
+    );
+    assert!(
+        matches!(&heard[0], ReplyEvent::Answered { id, answers } if id == "toolu_q" && answers[0].picked == ["chrono"])
+    );
+    assert!(matches!(&heard[1], ReplyEvent::ToolEnded { id, .. } if id == "toolu_q"));
+}
+
+#[test]
+fn tells_claude_to_wait_when_the_user_closes_its_questions() {
+    let (output, heard, _) = asked(QUESTION, dot_api::Answers::Closed);
+
+    assert!(output.is_error);
+    assert_eq!(output.end, ToolEnd::Refused);
+    assert_eq!(
+        output.content,
+        ToolContent::Text(crate::question::QUESTIONS_CLOSED.to_owned())
+    );
+    assert_eq!(heard.len(), 1);
+}
+
+#[test]
+fn tells_claude_its_questions_could_not_be_read() {
+    let (output, _, put) = asked(r#"{"questions":[]}"#, dot_api::Answers::Closed);
+
+    assert_eq!(put, 0);
+    assert_eq!(output.end, ToolEnd::Failed);
+    assert_eq!(
+        output.content,
+        ToolContent::Text(crate::question::QUESTIONS_UNREADABLE.to_owned())
+    );
+}

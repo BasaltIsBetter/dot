@@ -43,9 +43,10 @@ pub use crate::settings::{
 };
 pub use crate::text::{Text, Translator};
 pub use crate::tool::{
-    Action, Decision, Detail, Grant, LineRange, Permission, PermissionMode, Permissions, Policy,
-    SearchShow, TextSearch, ToolCall, ToolContent, ToolEnd, ToolKind, ToolOutput, ToolUse, Toolbox,
-    USER_REFUSED_THE_TOOL, USER_STOPPED_THE_REPLY, Verdict, is_protected,
+    Action, Answer, AnsweredQuestion, Answers, Choice, Decision, Detail, Grant, LineRange,
+    Permission, PermissionMode, Permissions, Policy, Question, Questions, SearchShow, TextSearch,
+    ToolCall, ToolContent, ToolEnd, ToolKind, ToolOutput, ToolUse, Toolbox, USER_REFUSED_THE_TOOL,
+    USER_STOPPED_THE_REPLY, Verdict, is_protected,
 };
 
 #[cfg(test)]

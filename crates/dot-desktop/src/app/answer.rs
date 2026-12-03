@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use dot_api::{Action, ReplyFailure, Text, Translator};
+use dot_api::{Action, Answers, ReplyFailure, Text, Translator};
 
 use crate::app::{DesktopApp, Parts};
 use crate::conversation::Command;
@@ -25,6 +25,10 @@ impl<P: Parts> DesktopApp<'_, P> {
             }
             News::Asked(permission) => {
                 conversation.ask(&permission, now, translator);
+                return;
+            }
+            News::Questioned(questions) => {
+                conversation.put_questions(&questions, now, translator);
                 return;
             }
             News::Loaded(loaded) => {
@@ -63,6 +67,13 @@ impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn answer(&mut self, keystroke: &Keystroke, now: Instant) {
         let opened = self.sessions.active_mut();
         let conversation = &mut opened.conversation;
+        if conversation.is_questioning() {
+            let typed = (keystroke.text.as_deref(), keystroke.modifiers);
+            if let Some(answers) = conversation.answer_questions(&keystroke.key, typed, now) {
+                self.hand_answers(answers);
+            }
+            return;
+        }
         let Some(answer) = conversation.answer_to(&keystroke.key, keystroke.modifiers, now) else {
             return;
         };
@@ -76,6 +87,12 @@ impl<P: Parts> DesktopApp<'_, P> {
         if trusting {
             self.keeper.keep_trusted(self.sessions.trusted().folders());
         }
+    }
+
+    pub(super) fn hand_answers(&mut self, answers: Answers) {
+        let opened = self.sessions.active_mut();
+        opened.replies.answer_questions(answers);
+        opened.conversation.close_inquiry();
     }
 
     pub(super) fn stop_reply(&mut self, now: Instant) {

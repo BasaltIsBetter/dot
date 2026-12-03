@@ -42,7 +42,7 @@ impl Conversation {
         layout: &Layout,
         now: Instant,
     ) -> Option<String> {
-        if self.question.is_some() || self.agent_view.is_some() {
+        if self.puts_a_question() || self.agent_view.is_some() {
             return None;
         }
         let stage = Stage::of(layout);

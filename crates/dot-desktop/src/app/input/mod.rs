@@ -143,6 +143,11 @@ impl<P: Parts> DesktopApp<'_, P> {
             Screen::SignIn => return self.type_sign_in_key(keystroke),
             Screen::Chat => self.sessions.active().conversation.is_asking(),
         };
+        let switching = conversation::intent(&keystroke.key, None, keystroke.modifiers);
+        if let (true, Some(Intent::Switch(step))) = (self.questioning(), switching) {
+            self.sessions.step(step, self.translator);
+            return;
+        }
         if asking {
             self.answer(keystroke, now);
             return;
@@ -249,6 +254,12 @@ impl<P: Parts> DesktopApp<'_, P> {
             Some(Hit::Switch(index)) => self.sessions.switch_to(index, self.translator),
             Some(Hit::Close(index)) => self.sessions.close(index, self.translator),
             Some(Hit::Open) => self.open_session(),
+            Some(Hit::Name(_)) | None if self.questioning() => {
+                let conversation = &mut self.sessions.active_mut().conversation;
+                if let Some(answers) = conversation.press_questions(cursor, layout, now) {
+                    self.hand_answers(answers);
+                }
+            }
             Some(Hit::Name(_)) | None => {
                 let clicks = self.count_click(at, now);
                 let conversation = &mut self.sessions.active_mut().conversation;
@@ -262,6 +273,10 @@ impl<P: Parts> DesktopApp<'_, P> {
                 }
             }
         }
+    }
+
+    fn questioning(&self) -> bool {
+        self.screen == Screen::Chat && self.sessions.active().conversation.is_questioning()
     }
 
     fn input_under_cursor(&mut self, input: fn(Connection) -> Input) {

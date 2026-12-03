@@ -106,6 +106,14 @@ impl Permissions for Answering {
         self.decision
     }
 
+    fn put_questions(
+        &self,
+        _questions: &dot_api::Questions,
+        _cancellation: &Cancellation,
+    ) -> dot_api::Answers {
+        dot_api::Answers::Closed
+    }
+
     fn asks_first(&self) -> bool {
         true
     }

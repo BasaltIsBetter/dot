@@ -170,7 +170,7 @@ impl<'h, T: Toolbox> Listener<'_, 'h, T> {
                 NO_LONGER_ANSWERED,
             ));
         };
-        let answered = answer(hands, request, refused, stdin);
+        let answered = answer(hands, request, (refused, &mut *self.on_event), stdin);
         if answered.is_err() {
             *self.stdin = None;
         }

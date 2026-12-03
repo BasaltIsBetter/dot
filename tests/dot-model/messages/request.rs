@@ -2,6 +2,7 @@ use proptest::prelude::*;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::question::ASK_DEFINITION;
 use crate::stream::block::Typed;
 
 const SYSTEM: &str = "Be brief.";
@@ -23,7 +24,7 @@ fn parsed(bytes: &[u8]) -> Value {
 }
 
 fn every_tool() -> Value {
-    serde_json::from_str(&format!("[{LOCAL_TOOLS},{WEB_TOOLS}]")).unwrap()
+    serde_json::from_str(&format!("[{LOCAL_TOOLS},{ASK_DEFINITION},{WEB_TOOLS}]")).unwrap()
 }
 
 fn names(tools: &Value) -> Vec<&str> {
@@ -95,6 +96,7 @@ fn leaves_out_the_web_tools_when_asked_and_keeps_another_tool_last() {
             "str_replace_based_edit_tool",
             "find_files",
             "search_text",
+            "ask_user_question",
             "extra"
         ]
     );
@@ -105,6 +107,7 @@ fn leaves_out_the_web_tools_when_asked_and_keeps_another_tool_last() {
             "str_replace_based_edit_tool",
             "find_files",
             "search_text",
+            "ask_user_question",
             "web_search",
             "web_fetch",
             "extra"

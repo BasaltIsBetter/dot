@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::file::FileChange;
-use crate::tool::{ToolEnd, ToolUse};
+use crate::tool::{AnsweredQuestion, ToolEnd, ToolUse};
 
 /// Most lines of a running tool's output that [`ReplyEvent::ToolOutput`] carries: the last ones.
 pub const LIVE_OUTPUT_LINES: usize = 3;
@@ -54,6 +54,13 @@ pub enum ReplyEvent {
         id: String,
         /// How it ended.
         end: ToolEnd,
+    },
+    /// The user answered the questions a tool call put to them, before the call ends.
+    Answered {
+        /// Identifier of the call that asked, as when it started.
+        id: String,
+        /// One answer per question, in the order they were asked.
+        answers: Vec<AnsweredQuestion>,
     },
     /// An agent Claude handed a task to did something.
     Agent {

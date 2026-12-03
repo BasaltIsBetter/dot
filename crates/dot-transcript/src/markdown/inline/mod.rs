@@ -140,6 +140,7 @@ impl Stresses {
                 face,
                 ground: base.style.ground,
                 struck: base.style.struck || self.strike > 0,
+                ..base.style
             },
             recede: base.recede,
         }

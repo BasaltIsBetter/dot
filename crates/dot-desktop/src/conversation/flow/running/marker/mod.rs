@@ -90,7 +90,7 @@ impl Conversation {
     }
 
     fn lanes_out_of_sight(&self, stage: &Stage, now: Instant) -> Option<Sighting> {
-        if self.question.is_some() {
+        if self.puts_a_question() {
             return None;
         }
         self.agents.working().next()?;

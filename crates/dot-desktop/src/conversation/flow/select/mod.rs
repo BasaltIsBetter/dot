@@ -33,7 +33,7 @@ impl Conversation {
         layout: &Layout,
         now: Instant,
     ) -> bool {
-        if self.question.is_some() || self.agent_view.is_some() {
+        if self.puts_a_question() || self.agent_view.is_some() {
             return false;
         }
         let Some(spot) = self.text_spot(at, layout, now) else {

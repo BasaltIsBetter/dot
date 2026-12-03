@@ -14,6 +14,10 @@ pub enum Face {
 
 /// How a piece of text is set: its face, and what is drawn with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a decoration of its own, that a span carries or not in any mix"
+)]
 pub struct Style {
     /// Its weight and slant.
     pub face: Face,
@@ -21,6 +25,12 @@ pub struct Style {
     pub ground: bool,
     /// Whether a line is drawn through it, as Markdown's `~~struck~~` text.
     pub struck: bool,
+    /// Whether a line is drawn under it, as under the choice in focus among Claude's questions.
+    pub underlined: bool,
+    /// Whether its box-drawing characters (`─ │ ╭ ┼`…) are drawn as lines that join those of
+    /// the cells around them, rather than in the font, whose strokes stop short of the edges
+    /// of a cell taller than the font.
+    pub ruled: bool,
 }
 
 impl Face {

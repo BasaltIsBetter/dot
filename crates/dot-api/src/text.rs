@@ -231,6 +231,8 @@ texts! {
     StateUsing = "state-using",
     /// Claude waits for the agents it started, counted.
     StateWaitingForAgents = "state-waiting-for-agents",
+    /// Claude waits for the user's answers to its questions.
+    StateWaitingForAnswers = "state-waiting-for-answers",
     /// An amount of dollars: the amount, with its decimal separator, is the value.
     CostDollars = "cost-dollars",
     /// Name of a session opened in the window: its number is the value.
@@ -422,6 +424,32 @@ texts! {
     GrantTool = "grant-tool",
     /// Prompter: the key that always lets Claude Code start with this project's settings.
     GrantProject = "grant-project",
+    /// Claude's questions: the head of their box, with how many questions Claude asks.
+    QuestionsAsked = "questions-asked",
+    /// Claude's questions: after a question the user answers with one choice.
+    QuestionOneChoice = "question-one-choice",
+    /// Claude's questions: after a question the user answers with one choice or more.
+    QuestionSeveralChoices = "question-several-choices",
+    /// Claude's questions: the line where the user answers in their own words.
+    QuestionOwnWords = "question-own-words",
+    /// Claude's questions: goes on to the next question without an answer.
+    QuestionNext = "question-next",
+    /// Claude's questions: sends every answer to Claude.
+    QuestionSend = "question-send",
+    /// Claude's questions: why the next question cannot come yet.
+    QuestionPickOne = "question-pick-one",
+    /// Claude's questions: the choice Claude recommends.
+    QuestionRecommended = "question-recommended",
+    /// Claude's questions: in front of the preview of the choice in focus.
+    QuestionPreview = "question-preview",
+    /// Claude's questions: tells that each choice has a preview.
+    QuestionPreviews = "question-previews",
+    /// Claude's questions: the keys, for a question answered with one choice.
+    QuestionKeysPick = "question-keys-pick",
+    /// Claude's questions: the keys, for a question answered with several choices.
+    QuestionKeysCheck = "question-keys-check",
+    /// Claude's questions: the questions still without an answer, named.
+    QuestionsMissing = "questions-missing",
     /// Help: the gesture that opens the settings.
     HelpSettingsKey = "help-settings-key",
     /// Help: what that gesture does.

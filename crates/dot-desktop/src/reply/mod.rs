@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use dot_api::{
-    Cancellation, Chat, Connector, Journal, Permission, PermissionMode, Prompt, Reply, ReplyEvent,
-    Session, Tuning,
+    Answers, Cancellation, Chat, Connector, Journal, Permission, PermissionMode, Prompt, Questions,
+    Reply, ReplyEvent, Session, Tuning,
 };
 
 use crate::error::Problem;
@@ -36,6 +36,7 @@ pub(crate) struct Replies<K, S, H, M, J, W> {
     settling: Option<Cancellation>,
     asking: Asking,
     asked: Option<Permission>,
+    questioned: bool,
     next_id: u64,
 }
 
@@ -55,6 +56,7 @@ impl ReplyNews {
 pub(crate) enum News {
     Piece(ReplyEvent),
     Asked(Permission),
+    Questioned(Questions),
     Ended(Result<Reply, Problem>),
     Loaded(Loaded),
 }
@@ -91,6 +93,7 @@ where
             settling: None,
             asking: Asking::new(mode),
             asked: None,
+            questioned: false,
             next_id: 0,
         }
     }
@@ -143,6 +146,7 @@ where
 
     pub(crate) fn stop(&mut self) -> bool {
         self.asked = None;
+        self.questioned = false;
         let Some(live) = self.live.take() else {
             return false;
         };
@@ -160,9 +164,11 @@ where
         }
         match &news.news {
             News::Asked(permission) => self.asked = Some(permission.clone()),
+            News::Questioned(_) => self.questioned = true,
             News::Ended(_) => {
                 self.live = None;
                 self.asked = None;
+                self.questioned = false;
             }
             News::Piece(_) | News::Loaded(_) => {}
         }
@@ -194,6 +200,10 @@ where
         self.asked
             .take()
             .is_some_and(|permission| self.asking.answer(answer, &permission))
+    }
+
+    pub(crate) fn answer_questions(&mut self, answers: Answers) -> bool {
+        std::mem::take(&mut self.questioned) && self.asking.answer_questions(answers)
     }
 
     pub(crate) fn stop_all(&mut self) -> Option<JoinHandle<()>> {

@@ -24,6 +24,7 @@ impl Conversation {
     }
 
     pub(crate) fn leave(&mut self) {
+        self.left = true;
         self.agent_view = None;
         self.back_from_agent = None;
         self.selecting = None;

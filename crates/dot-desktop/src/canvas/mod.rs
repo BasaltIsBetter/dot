@@ -28,6 +28,8 @@ pub(crate) trait Canvas {
 
     fn allow_composition(&mut self, caret: Option<Bounds>);
 
+    fn entitle(&mut self, title: &str);
+
     fn request_frame(&mut self);
 
     fn paint(&mut self) -> Result<(), DesktopError>;

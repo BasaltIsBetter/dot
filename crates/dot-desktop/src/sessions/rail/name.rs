@@ -1,5 +1,5 @@
 use crate::canvas::{Paint, Rectangle, TextSize};
-use crate::sessions::card::Card;
+use crate::sessions::card::{Card, State};
 use crate::sessions::rail::{Frame, HEAD, Hit, QUIET, Rail, to_points};
 use dot_transcript::{Ink, Span, columns, truncated};
 
@@ -62,7 +62,7 @@ impl Rail {
         let shown_width = to_points(columns(&shown)) * small;
         let ink = match card.name_tint {
             Some(tint) => Ink::Rgb(tint),
-            None if card.here || hovered => Ink::Full,
+            None if card.here || hovered || matches!(card.state, State::Asking(_)) => Ink::Full,
             None => QUIET,
         };
         let bounds = [left, top, shown_width, stage.points(HEAD)];

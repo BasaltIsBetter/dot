@@ -3,7 +3,7 @@ use dot_api::{Text, Translator};
 use crate::canvas::{Layout, Paint, Pane, Rectangle, TextSize};
 use crate::conversation::instrument::Reading;
 use crate::conversation::stage::Stage;
-use crate::status_bar::seconds;
+use crate::status_bar::{seconds, token_count};
 use dot_transcript::{
     Ink, Line, Measures, Placed, SPARK_CELLS, SPARK_COLUMNS, Span, Spark, columns, opacity,
 };
@@ -150,7 +150,7 @@ fn texts(measures: Option<&Measures>, translator: &impl Translator) -> [String; 
         .rate
         .map_or_else(|| PLACEHOLDER.to_owned(), |rate| rate.to_string());
     [
-        measures.tokens.to_string(),
+        token_count(measures.tokens),
         format!("{rate} {per_second}"),
         seconds(measures.elapsed, translator),
     ]

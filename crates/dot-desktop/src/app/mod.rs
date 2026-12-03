@@ -105,6 +105,8 @@ pub(crate) struct DesktopApp<'a, P: Parts> {
     canvas: Option<P::Canvas>,
     window: WindowState,
     wake_at: Option<Instant>,
+    title_mark: Option<&'static str>,
+    entitled: bool,
     failure: Option<DesktopError>,
 }
 
@@ -210,6 +212,8 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             canvas: None,
             window: WindowState::default(),
             wake_at: None,
+            title_mark: None,
+            entitled: false,
             failure: None,
         }
     }

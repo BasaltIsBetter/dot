@@ -163,7 +163,8 @@ impl Inquiry {
     }
 
     pub(crate) fn is_arriving(&self, now: Instant) -> bool {
-        now.saturating_duration_since(self.shown_at) < ARRIVAL
+        let latest = self.shown_at.max(self.arrived_at);
+        now.saturating_duration_since(latest) < ARRIVAL
     }
 
     pub(crate) fn lines(
@@ -172,16 +173,26 @@ impl Inquiry {
         (row, height, rise): (f32, f32, f32),
         (now, caret_lit): (Instant, bool),
     ) -> Vec<Placed> {
-        let arrived = arrived(self.shown_at, now);
+        let boxed_in = arrived(self.arrived_at, now);
+        let shown_in = arrived(self.shown_at, now).min(boxed_in);
+        let risen = |top: f32, share: f64| {
+            let lowered = (1.0 - share) * f64::from(rise);
+            (top + dot_transcript::to_f32(lowered)).round()
+        };
         let last_column = u16::try_from(self.full_columns().saturating_sub(1)).unwrap_or(0);
         let mut placed = Vec::new();
         for at in rows_in_sight(self.laid.rows.len(), &top_of, row, height) {
             let shown = &self.laid.rows[at];
             let top = top_of(at);
+            let box_top = if boxed_in < 1.0 {
+                risen(top, boxed_in)
+            } else {
+                top
+            };
             if shown.boxed {
                 for column in [0, last_column] {
-                    let side = Line::new(column, vec![framed(SIDE)]);
-                    placed.push(place(top, side));
+                    let side = Line::new(column, vec![framed(SIDE)]).faded(boxed_in);
+                    placed.push(place(box_top, side));
                 }
             }
             let mut line = shown.line.clone();
@@ -193,10 +204,9 @@ impl Inquiry {
             if caret_lit && self.laid.caret == Some(at) {
                 line.spans.push(Span::new(CARET, Ink::Full).heated(HOT));
             }
-            let (top, line) = if shown.arriving && arrived < 1.0 {
-                let lowered = (1.0 - arrived) * f64::from(rise);
-                let top = top + dot_transcript::to_f32(lowered);
-                (top.round(), line.faded(arrived))
+            let share = if shown.arriving { shown_in } else { boxed_in };
+            let (top, line) = if share < 1.0 {
+                (risen(top, share), line.faded(share))
             } else {
                 (top, line)
             };

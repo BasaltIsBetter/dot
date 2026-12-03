@@ -33,6 +33,7 @@ pub(crate) use self::restore::{Making, Wiring};
 
 const BLINK_STEP: Duration = Duration::from_millis(50);
 const UNREAD_MARK: &str = "◆";
+const WAITING_MARK: &str = "?";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
@@ -245,10 +246,14 @@ impl<P: Parts> Sessions<P> {
     }
 
     pub(crate) fn count(&self) -> String {
-        let shown = format!("{}/{}", self.active + 1, self.opened.len());
-        match self.unread() {
+        let mut shown = format!("{}/{}", self.active + 1, self.opened.len());
+        let unread = self.unread();
+        if unread > 0 {
+            shown = format!("{shown} {UNREAD_MARK}{unread}");
+        }
+        match self.waiting().count() {
             0 => shown,
-            unread => format!("{shown} {UNREAD_MARK}{unread}"),
+            waiting => format!("{shown} {WAITING_MARK}{waiting}"),
         }
     }
 

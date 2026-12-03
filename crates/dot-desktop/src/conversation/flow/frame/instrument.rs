@@ -5,7 +5,7 @@ use dot_api::Translator;
 
 use crate::canvas::{Layout, Pane, Rectangle, Silhouette};
 use crate::conversation::flow::Conversation;
-use crate::conversation::instrument::{Cluster, Crew, CrewLook};
+use crate::conversation::instrument::{Cluster, Crew, CrewLook, Thinking};
 use crate::conversation::stage::Stage;
 
 const INSTRUMENT_ROWS: f32 = 3.0;
@@ -44,7 +44,15 @@ impl Conversation {
         let mut panes = Vec::from(cluster.panes);
         let mut marks = cluster.marks;
         let mut rows = INSTRUMENT_ROWS;
+        if let Some(thinking) = self.thinking(now) {
+            let shown = (&reading, &cluster.grid, rows);
+            let (pane, drawn) = thinking.drawn(shown, (stage, layout), now, translator);
+            panes.push(pane);
+            marks.extend(drawn);
+            rows += 1.0;
+        }
         if let Some(crew) = Crew::of(&self.agents, now) {
+            let rows_above = rows;
             rows += 1.0;
             let look = CrewLook {
                 silhouette,
@@ -53,7 +61,7 @@ impl Conversation {
                 pulse: self.pulse.alpha(now),
             };
             let drawn = crew.drawn(
-                (&reading, &cluster.grid),
+                (&reading, &cluster.grid, rows_above),
                 (stage, layout),
                 &look,
                 translator,
@@ -67,6 +75,18 @@ impl Conversation {
             marks,
             span: [grid.first_top, grid.first_top + grid.row * rows],
         })
+    }
+
+    pub(super) fn thinking(&self, now: Instant) -> Option<Thinking> {
+        let since = self.thinking_since?;
+        let quiet = !self.writing
+            && self.transcript.is_live()
+            && self.pause.is_none()
+            && !self.puts_a_question()
+            && self.agent_view.is_none()
+            && !self.reader.is_reviewing()
+            && self.transcript.running_tools().next().is_none();
+        quiet.then(|| Thinking::at(since, self.effort, now))
     }
 
     pub(super) fn crew_is_cooling(&self, now: Instant) -> bool {

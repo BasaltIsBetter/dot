@@ -5,23 +5,14 @@ use crate::skills::board::{Block, Part};
 use crate::skills::gesture::{Drag, Held};
 use crate::skills::stock::Entry;
 use crate::skills::view::Facts;
+use crate::status_bar::token_count;
 
-const THOUSAND: u64 = 1_000;
-const MILLION: u64 = 1_000_000;
-const TENTHS: u64 = 10;
 const SEPARATOR: &str = " · ";
 const UNKNOWN: &str = "–––";
 pub(super) const TITLE_GLYPH: &str = "◈";
 
 pub(super) fn tokens(count: u64) -> String {
-    if count < THOUSAND {
-        return count.to_string();
-    }
-    if count < MILLION {
-        return format!("{}k", (count + THOUSAND / 2) / THOUSAND);
-    }
-    let tenths = (count + MILLION / TENTHS / 2) / (MILLION / TENTHS);
-    format!("{}.{}M", tenths / TENTHS, tenths % TENTHS)
+    token_count(count)
 }
 
 pub(super) fn quiet(text: impl Into<String>) -> Span {

@@ -6,7 +6,7 @@ const TOOL_GLYPHS: [char; 7] = ['▤', '⌕', '✎', '✚', '⌘', '⧉', '◎']
 const PASSED: char = '✓';
 const FAILED: char = '✗';
 const SPACE: char = ' ';
-pub(in crate::conversation) const GOOD: [u8; 3] = [0x4a, 0xde, 0x80];
+pub(crate) const GOOD: [u8; 3] = [0x4a, 0xde, 0x80];
 const BAD: [u8; 3] = [0xff, 0x5c, 0x5c];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

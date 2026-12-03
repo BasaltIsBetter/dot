@@ -124,6 +124,11 @@ state-waiting-for-agents = { $count ->
    *[other] Claude attend { $count } agents
 }
 state-waiting-for-answers = Claude attend tes réponses
+session-waits-for-you = attend ta réponse
+thinking-reads = Lit
+thinking-thinks = Réfléchit
+thinking-compares = Compare
+thinking-writes = Rédige
 percent = { $value }{"\u00a0"}%
 state-paused = En pause
 state-queued = 1 prompt en attente

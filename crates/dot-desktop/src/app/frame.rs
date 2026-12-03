@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use dot_api::{CaretBlink, Session};
+use dot_api::{CaretBlink, Session, Text, Translator};
 
 use crate::app::settings::settings_frame;
 use crate::app::{DesktopApp, Parts, Screen};
@@ -41,6 +41,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         scene.palette = self.palette();
         self.strip.clone_from(&scene.strip);
         scene.draw_pictograms();
+        self.entitle();
         if let Some(canvas) = self.canvas.as_mut() {
             canvas.show(scene);
             canvas.point(pointer);
@@ -48,10 +49,29 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
     }
 
+    fn entitle(&mut self) {
+        let mark = match self.screen {
+            Screen::Chat => self.sessions.window_mark(),
+            Screen::SignIn => None,
+        };
+        if self.entitled && self.title_mark == mark {
+            return;
+        }
+        let Some(canvas) = self.canvas.as_mut() else {
+            return;
+        };
+        self.title_mark = mark;
+        self.entitled = true;
+        let base = self.translator.translate(Text::WindowTitle);
+        let title = mark.map_or_else(|| base.to_string(), |mark| format!("{mark} {base}"));
+        canvas.entitle(&title);
+    }
+
     pub(super) fn rail(&self, layout: &Layout, now: Instant) -> Option<Rail> {
         let stage = Stage::of(layout);
         let look = CardLook {
             renaming: self.renaming.as_ref(),
+            states: self.settings.state_colors.is_on(),
         };
         let cards = self.sessions.cards(look, now, self.translator);
         let hover = self
@@ -133,6 +153,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         conversation.point(pointer);
         conversation.hold_caret(steady);
         conversation.colour(colours);
+        conversation.think_at(active.tuning.effort);
         conversation.prepare(layout, now, focused);
         let mut scene = conversation.scene(layout, now, translator);
         let mut activity = conversation.activity(layout, now, translator);
@@ -152,6 +173,8 @@ impl<P: Parts> DesktopApp<'_, P> {
             }
             None => activity.sessions = Some(self.sessions.count()),
         }
+        let alert = self.sessions.next_alert(now).filter(|_| focused);
+        wake_at = wake_at.into_iter().chain(alert).min();
         self.wake_at = wake_at.into_iter().chain(self.pacing_wake(now)).min();
         self.settings_over(&mut scene, layout, now);
         self.skills_over(&mut scene, layout, now);

@@ -43,7 +43,7 @@ fn claude_s_reply_streams_in_then_counts_in_the_status_bar() {
         ]
     );
     let strip = shown_strip(&app);
-    assert!(strip.contains(" 1k/1.0M"), "{strip}");
+    assert!(strip.contains(" 1.2k/1m"), "{strip}");
     assert!(
         strip.contains("cost-dollars 0decimal-separator03"),
         "{strip}"

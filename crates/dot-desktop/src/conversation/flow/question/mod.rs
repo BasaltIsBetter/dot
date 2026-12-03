@@ -68,6 +68,10 @@ impl Question {
         }
     }
 
+    pub(crate) const fn asked_at(&self) -> Instant {
+        self.asked_at
+    }
+
     pub(crate) fn rows(&self) -> usize {
         self.view.shown().len() + ROWS_AROUND_THE_SUBJECT
     }

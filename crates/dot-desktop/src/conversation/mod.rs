@@ -14,6 +14,6 @@ pub(crate) use self::prompter::{
     Draft, Edit, Intent, LONGEST as LONGEST_PROMPT, Motion, intent, line_around, word_around,
 };
 pub(crate) use self::stage::Stage;
-pub(crate) use self::tint::Colours;
 #[cfg(feature = "bench")]
 pub(crate) use self::tint::tint;
+pub(crate) use self::tint::{Colours, GOOD};

@@ -4,7 +4,7 @@ mod instrument;
 
 use std::time::Instant;
 
-use dot_api::Translator;
+use dot_api::{Effort, Translator};
 
 use crate::canvas::{Bounds, Layout, Pane, Scene, TextSize, decorations};
 use crate::conversation::flow::Conversation;
@@ -30,6 +30,10 @@ impl Conversation {
         self.colours = colours;
     }
 
+    pub(crate) const fn think_at(&mut self, effort: Effort) {
+        self.effort = Some(effort);
+    }
+
     pub(crate) fn prepare(&mut self, layout: &Layout, now: Instant, focused: bool) {
         self.fit(layout, now);
         self.transcript.grow_code(now);
@@ -38,6 +42,7 @@ impl Conversation {
         for insertion in self.transcript.take_insertions() {
             self.reader.shift(insertion.at, insertion.rows);
         }
+        self.arrive(now);
         self.show_held_questions(now);
         let stage = Stage::of(layout);
         self.reader.settle(self.plan(&stage, now), now);
@@ -143,8 +148,10 @@ impl Conversation {
         let instrument = self.instrument.next_change(now);
         let curtain = self.curtain_opens_a_row_at(now);
         let pulse = self.pulse.next_change(now);
+        let thinking = self.thinking(now).map(|thinking| thinking.next_change());
         suggestion
             .into_iter()
+            .chain(thinking)
             .chain(blink)
             .chain(help)
             .chain(instrument)
@@ -208,6 +215,9 @@ impl Conversation {
             || self.agent_is_fading(now)
             || self.selection_moves(now)
             || self.is_pacing()
+            || self
+                .thinking(now)
+                .is_some_and(|thinking| thinking.is_arriving(now))
             || self
                 .inquiry
                 .as_ref()

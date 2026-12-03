@@ -32,6 +32,7 @@ pub(crate) struct Placement {
 pub(crate) struct RailScroll {
     offset: f32,
     shown: Option<SessionKey>,
+    asking_seen: Option<(SessionKey, Instant)>,
     wheeling: Option<(bool, Instant)>,
 }
 
@@ -90,6 +91,13 @@ impl RailScroll {
         self.offset
     }
 
+    pub(crate) fn reveal_once(&mut self, seen: (SessionKey, Instant), index: usize, slots: &Slots) {
+        if self.asking_seen != Some(seen) {
+            self.asking_seen = Some(seen);
+            self.offset = slots.reveal(index, self.offset).clamp(0.0, slots.most());
+        }
+    }
+
     pub(crate) fn follow(&mut self, (key, index): (SessionKey, usize), slots: &Slots) {
         if self.shown != Some(key) {
             self.shown = Some(key);
@@ -124,6 +132,13 @@ impl<P: Parts> Sessions<P> {
     pub(crate) fn follow_rail(&mut self, stage: &Stage) {
         let slots = Slots::of(stage, self.opened.len());
         self.rail.follow((self.active().key, self.active), &slots);
+        let asking = self
+            .waiting()
+            .next()
+            .map(|(index, since)| ((self.opened[index].key, since), index));
+        if let Some((seen, index)) = asking {
+            self.rail.reveal_once(seen, index, &slots);
+        }
     }
 
     pub(crate) fn wheel_rail(

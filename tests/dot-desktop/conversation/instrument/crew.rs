@@ -50,7 +50,7 @@ fn wave(count: usize, now: Instant) -> Agents {
 fn drawn(crew: &Crew, reading: &Reading, look: &CrewLook<'_>) -> DrawnCrew {
     let layout = layout();
     crew.drawn(
-        (reading, &GRID),
+        (reading, &GRID, 3.0),
         (&Stage::of(&layout), &layout),
         look,
         &IdTranslator,
@@ -334,7 +334,7 @@ fn draws_no_figure_under_the_bar() {
     };
 
     let drawn = crew.drawn(
-        (&reading(), &low),
+        (&reading(), &low, 3.0),
         (&stage, &layout),
         &look(&silhouette),
         &IdTranslator,

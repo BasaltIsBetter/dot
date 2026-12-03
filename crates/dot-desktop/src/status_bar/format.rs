@@ -5,17 +5,33 @@ use dot_api::{Cost, Text, Translator};
 const THOUSAND: u64 = 1_000;
 const MILLION: u64 = 1_000_000;
 const TENTHS_PER_UNIT: u64 = 10;
-const TENTH_OF_A_MILLION: u64 = MILLION / TENTHS_PER_UNIT;
+const SHOWN_WITH_A_TENTH: u64 = 10 * TENTHS_PER_UNIT;
+const THOUSANDS: &str = "k";
+const MILLIONS: &str = "m";
 const MICRO_DOLLARS_PER_CENT: u64 = 10_000;
 const CENTS_PER_DOLLAR: u64 = 100;
 const MILLISECONDS_PER_TENTH: u128 = 100;
 
 pub(crate) fn token_count(tokens: u64) -> String {
-    if tokens < MILLION {
-        return format!("{}k", tokens / THOUSAND);
+    if tokens < THOUSAND {
+        return tokens.to_string();
     }
-    let tenths = rounded_quotient(tokens, TENTH_OF_A_MILLION);
-    format!("{}.{}M", tenths / TENTHS_PER_UNIT, tenths % TENTHS_PER_UNIT)
+    if rounded_quotient(tokens, THOUSAND) < THOUSAND {
+        return in_units(tokens, THOUSAND, THOUSANDS);
+    }
+    in_units(tokens, MILLION, MILLIONS)
+}
+
+fn in_units(count: u64, unit: u64, mark: &str) -> String {
+    let tenths = rounded_quotient(count, unit / TENTHS_PER_UNIT);
+    if tenths >= SHOWN_WITH_A_TENTH {
+        return format!("{}{mark}", rounded_quotient(count, unit));
+    }
+    let (whole, tenth) = (tenths / TENTHS_PER_UNIT, tenths % TENTHS_PER_UNIT);
+    if tenth == 0 {
+        return format!("{whole}{mark}");
+    }
+    format!("{whole}.{tenth}{mark}")
 }
 
 pub(crate) fn dollars(cost: Cost, translator: &impl Translator) -> String {

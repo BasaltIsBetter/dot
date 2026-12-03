@@ -212,11 +212,22 @@ fn rolls_the_suggestions_only_when_idle_focused_and_empty() {
 #[test]
 fn wakes_for_the_instrument_while_claude_replies() {
     let start = Instant::now();
-    let conversation = sent("look", start);
+    let mut conversation = sent("look", start);
+    conversation.hear(ReplyEvent::Text("Here.".into()), start, &IdTranslator);
 
     let woken = conversation.next_change(after(start, 50));
 
     assert_eq!(woken, Some(after(start, 100)));
+}
+
+#[test]
+fn wakes_for_each_frame_of_the_spinner_while_claude_thinks() {
+    let start = Instant::now();
+    let conversation = sent("look", start);
+
+    let woken = conversation.next_change(after(start, 50));
+
+    assert_eq!(woken, Some(after(start, 90)));
 }
 
 #[test]

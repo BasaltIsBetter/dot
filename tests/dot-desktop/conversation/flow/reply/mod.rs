@@ -528,3 +528,34 @@ fn puts_no_question_outside_a_reply_and_the_end_of_the_reply_drops_them() {
 
     assert!(!conversation.is_asking());
 }
+
+#[test]
+fn the_box_rises_in_again_when_its_session_is_shown_again() {
+    let now = Instant::now();
+    let mut conversation = questioned(now);
+    scene_at(&mut conversation, after(now, 1_000));
+    let settled = scene_at(&mut conversation, after(now, 1_000));
+    let faded = |scene: &crate::canvas::Scene| {
+        scene.panes[0]
+            .lines
+            .iter()
+            .filter(|placed| text_of(placed).starts_with("╭─"))
+            .map(|placed| placed.line.alpha)
+            .next()
+    };
+    assert_eq!(faded(&settled), Some(255));
+
+    conversation.leave();
+    let back = scene_at(&mut conversation, after(now, 5_000));
+    let again = scene_at(&mut conversation, after(now, 5_400));
+
+    assert_eq!(faded(&back), Some(0));
+    assert_eq!(faded(&again), Some(255));
+    let escape = key(
+        &mut conversation,
+        &Key::Named(NamedKey::Escape),
+        None,
+        after(now, 5_100),
+    );
+    assert_eq!(escape, None);
+}

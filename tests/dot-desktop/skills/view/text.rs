@@ -49,11 +49,11 @@ fn writes_tokens_whole_then_in_thousands_then_in_millions() {
     assert_eq!(tokens(0), "0");
     assert_eq!(tokens(999), "999");
     assert_eq!(tokens(1_000), "1k");
-    assert_eq!(tokens(1_499), "1k");
-    assert_eq!(tokens(1_500), "2k");
+    assert_eq!(tokens(1_499), "1.5k");
+    assert_eq!(tokens(15_499), "15k");
     assert_eq!(tokens(999_499), "999k");
-    assert_eq!(tokens(1_000_000), "1.0M");
-    assert_eq!(tokens(1_050_000), "1.1M");
+    assert_eq!(tokens(1_000_000), "1m");
+    assert_eq!(tokens(1_050_000), "1.1m");
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn reads_out_the_context_used_and_dashes_while_it_is_unknown() {
 
     let known = readout(&facts(&skills), (None, None, false), &Words);
     assert_eq!(known[0].text, "147k");
-    assert!(joined(&known).contains("skills-used-of(1.0M)"));
+    assert!(joined(&known).contains("skills-used-of(1m)"));
     assert_eq!(
         readout(&unknown, (None, None, false), &Words)[0].text,
         "–––"
@@ -118,8 +118,8 @@ fn hints_what_a_click_does_to_each_block() {
         &Words,
     ));
 
-    assert!(system.starts_with("skills-system · 1k skills-tokens · skills-always-there"));
-    assert!(skill.starts_with("rust-router · 1k"));
+    assert!(system.starts_with("skills-system · 1.2k skills-tokens · skills-always-there"));
+    assert!(skill.starts_with("rust-router · 1.2k"));
     assert!(skill.ends_with("skills-click skills-or-drag-out-unloads"));
     assert!(talk.contains("3 skills-exchanges"));
     assert!(talk.ends_with("skills-drag-out skills-forgets-it-all"));

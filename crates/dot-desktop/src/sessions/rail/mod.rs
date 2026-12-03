@@ -12,7 +12,7 @@ use crate::conversation::Stage;
 use crate::sessions::card::Card;
 use dot_transcript::Ink;
 
-use self::mark::corner_colour;
+use self::mark::{corner_arm, corner_colour, ground_of, rings_of};
 use self::scroll::Slots;
 
 pub(crate) use self::scroll::RailScroll;
@@ -127,11 +127,14 @@ impl Rail {
         let bounds = [frame.left, top, frame.right - frame.left, height];
         let hovered = frame.is_over(bounds);
         self.hits.push((bounds, Hit::Switch(index)));
+        self.marks.extend(ground_of(card, bounds, frame.now));
         let arm = frame
             .stage
             .points(if card.here { HERE_CORNER } else { CORNER });
+        let arm = corner_arm(card, arm, [bounds[2], bounds[3]], frame.now);
         let colour = corner_colour(card, hovered, frame.now);
         self.marks.extend(corners(bounds, arm, colour));
+        self.marks.extend(rings_of(card, bounds, frame.now));
 
         let head_top = top + frame.stage.points(PADDING_HIGH);
         self.head(frame, (index, card), head_top, (closable, hovered));

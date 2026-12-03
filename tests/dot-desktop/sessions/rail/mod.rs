@@ -31,6 +31,7 @@ pub(super) fn card(name: &str, here: bool, state: State, foot: Foot) -> Card {
         field: None,
         name_tint: None,
         colour: OWN,
+        states: true,
     }
 }
 

@@ -188,3 +188,26 @@ fn keeps_the_wheel_where_a_gesture_started_while_it_goes_on() {
     assert!(!on_the_transcript.takes_the_wheel(false, start));
     assert!(!on_the_transcript.takes_the_wheel(true, start + step));
 }
+
+#[test]
+fn brings_a_card_that_starts_to_ask_into_sight_once() {
+    let slots = slots(40);
+    let mut scroll = RailScroll::default();
+    let asked = std::time::Instant::now();
+
+    scroll.reveal_once((key(31), asked), 30, &slots);
+    let revealed = scroll.offset();
+    scroll.scroll(Wheel::Lines(3.0), &slots);
+    let away = scroll.offset();
+    scroll.reveal_once((key(31), asked), 30, &slots);
+
+    assert!((revealed - slots.reveal(30, 0.0)).abs() < 0.01);
+    assert!(revealed > 0.0);
+    assert!((scroll.offset() - away).abs() < f32::EPSILON);
+    scroll.reveal_once(
+        (key(31), asked + std::time::Duration::from_secs(1)),
+        30,
+        &slots,
+    );
+    assert!((scroll.offset() - revealed).abs() < 0.01);
+}

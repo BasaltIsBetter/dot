@@ -3,8 +3,9 @@ use dot_api::{Text, Translator};
 use crate::canvas::{Paint, Pane, TextSize, corners};
 use crate::conversation::{MINI_SPARK_HEIGHT, mini_spark};
 use crate::sessions::card::{Card, State};
-use crate::sessions::rail::mark::{glyph_of, plus};
+use crate::sessions::rail::mark::{asking_ink, glyph_of, plus};
 use crate::sessions::rail::{CORNER, FOOT, Frame, HEAD, Hit, QUIET, Rail, to_columns, to_points};
+use dot_transcript::{Face, Style};
 use dot_transcript::{Ink, Line, Placed, Span, columns};
 
 const END_GAP: f32 = 8.0;
@@ -37,12 +38,21 @@ impl Rail {
             [name_left, top, name_end - name_left],
             (to_columns(name_room), hovered),
         );
-        let (glyph, glyph_ink) = glyph_of(card);
+        let glyph = glyph_of(card, frame.now);
+        let face = if glyph.bold {
+            Face::Bold
+        } else {
+            Face::Regular
+        };
+        let style = Style {
+            face,
+            ..Style::default()
+        };
         self.text(
             frame,
             [glyph_left, top],
             TextSize::Small,
-            Span::new(glyph, glyph_ink),
+            Span::new(glyph.text, glyph.ink).styled(style),
         );
         if !(closable && hovered) {
             return;
@@ -72,6 +82,16 @@ impl Rail {
     ) {
         let stage = frame.stage;
         let [name_left, inner_right] = frame.inner();
+        if let State::Asking(_) = card.state {
+            let waits = translator.translate(Text::SessionWaitsForYou);
+            self.text(
+                frame,
+                [name_left, top],
+                TextSize::Tiny,
+                Span::new(waits.as_ref(), asking_ink(card, frame.now)),
+            );
+            return;
+        }
         let live = card.state == State::Writing;
         let spark_top =
             (top + (stage.points(FOOT) - stage.points(MINI_SPARK_HEIGHT)) / 2.0).round();

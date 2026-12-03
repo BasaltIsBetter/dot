@@ -32,6 +32,7 @@ pub(crate) struct Inquiry {
     words: Words,
     focus: Focus,
     asked_at: Instant,
+    arrived_at: Instant,
     shown_at: Instant,
     missing_shown: bool,
     width: TextWidth,
@@ -55,6 +56,7 @@ impl Inquiry {
             words,
             focus: Focus::default(),
             asked_at: now,
+            arrived_at: now,
             shown_at: now,
             missing_shown: false,
             width,
@@ -64,8 +66,16 @@ impl Inquiry {
         Some(inquiry)
     }
 
+    pub(crate) const fn asked_at(&self) -> Instant {
+        self.asked_at
+    }
+
     pub(crate) fn show_from(&mut self, now: Instant) {
-        self.asked_at = now;
+        self.arrive(now);
+    }
+
+    pub(crate) fn arrive(&mut self, now: Instant) {
+        self.arrived_at = now;
         self.shown_at = now;
     }
 
@@ -83,7 +93,7 @@ impl Inquiry {
         modifiers: ModifiersState,
         now: Instant,
     ) -> Option<Answers> {
-        if now.saturating_duration_since(self.asked_at) < ANSWER_GUARD {
+        if now.saturating_duration_since(self.arrived_at) < ANSWER_GUARD {
             return None;
         }
         let answers = self.react(key, text, modifiers, now);

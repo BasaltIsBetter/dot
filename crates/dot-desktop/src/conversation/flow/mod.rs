@@ -18,7 +18,7 @@ pub(crate) use self::reveal::revealed;
 
 use std::time::Instant;
 
-use dot_api::{Image, ImageError, ImageLabel, Opening, Prompt, Text, Translator};
+use dot_api::{Effort, Image, ImageError, ImageLabel, Opening, Prompt, Text, Translator};
 use winit::dpi::PhysicalPosition;
 
 use self::loaded::LoadedSkills;
@@ -70,6 +70,9 @@ pub(crate) struct Conversation {
     pause: Option<Pause>,
     queued: Option<Queued>,
     writing: bool,
+    thinking_since: Option<Instant>,
+    effort: Option<Effort>,
+    left: bool,
     replied: bool,
     pointer: Option<[f32; 2]>,
     touched: Touched,
@@ -317,6 +320,7 @@ impl Conversation {
         let exchange = self.transcript.exchanges().saturating_sub(1);
         self.instrument.start(exchange, now);
         self.writing = false;
+        self.thinking_since = Some(now);
         self.reader.come_back();
         self.replied = true;
     }
@@ -325,6 +329,20 @@ impl Conversation {
 impl Conversation {
     pub(crate) const fn puts_a_question(&self) -> bool {
         self.question.is_some() || self.inquiry.is_some()
+    }
+
+    pub(crate) fn arrive(&mut self, now: Instant) {
+        if std::mem::take(&mut self.left)
+            && let Some(inquiry) = self.inquiry.as_mut()
+        {
+            inquiry.arrive(now);
+        }
+    }
+
+    pub(crate) fn waiting_since(&self) -> Option<Instant> {
+        let inquiry = self.inquiry.as_ref().or(self.held_inquiry.as_ref());
+        let question = self.question.as_ref().map(Question::asked_at);
+        inquiry.map(Inquiry::asked_at).or(question)
     }
 }
 

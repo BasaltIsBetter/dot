@@ -171,3 +171,61 @@ fn centres_the_plus_of_the_new_card() {
         );
     }
 }
+
+#[test]
+fn a_card_that_asks_says_it_waits_for_an_answer_in_place_of_its_rate() {
+    let cards = vec![
+        card("Dot", true, State::Idle, Foot::EMPTY),
+        card(
+            "api",
+            false,
+            State::Asking(std::time::Instant::now()),
+            Foot::EMPTY,
+        ),
+    ];
+
+    let rail = rail_of(&cards, None);
+
+    let texts = texts(&rail);
+    assert!(
+        texts.contains(&"session-waits-for-you".to_owned()),
+        "{texts:?}"
+    );
+    let rates = texts
+        .iter()
+        .filter(|text| text.ends_with("unit-tokens-per-second"));
+    assert_eq!(rates.count(), 1);
+    let mark = &pane_of(&rail, "?").lines[0].line.spans[0];
+    assert_eq!(mark.ink, OWN);
+    assert_eq!(mark.style.face, dot_transcript::Face::Bold);
+    assert_eq!(pane_of(&rail, "api").lines[0].line.spans[0].ink, Ink::Full);
+    let waits = &pane_of(&rail, "session-waits-for-you").lines[0].line.spans[0];
+    assert_eq!(waits.ink, OWN);
+}
+
+#[test]
+fn a_card_that_asks_sits_on_a_tinted_ground_under_its_frame() {
+    let cards = vec![
+        card("Dot", true, State::Idle, Foot::EMPTY),
+        card(
+            "api",
+            false,
+            State::Asking(std::time::Instant::now()),
+            Foot::EMPTY,
+        ),
+    ];
+
+    let rail = rail_of(&cards, None);
+
+    let tint = Paint::shaded(OWN, 0, dot_transcript::opacity(0.08));
+    let ground = rail.marks.iter().position(|mark| mark.color == tint);
+    let frame = rail
+        .marks
+        .iter()
+        .rposition(|mark| mark.color == Paint::ink(OWN));
+    assert!(
+        ground
+            .zip(frame)
+            .is_some_and(|(ground, frame)| ground < frame)
+    );
+}

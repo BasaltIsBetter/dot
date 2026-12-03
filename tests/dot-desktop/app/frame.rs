@@ -116,7 +116,7 @@ fn a_reply_that_ends_in_another_session_leaves_it_to_read() {
         settled(&mut app);
     }
 
-    assert!(all_texts(&app).contains(&"◆".to_owned()));
+    assert!(all_texts(&app).contains(&"✓".to_owned()));
 
     act(&mut app, command_down());
 
@@ -197,4 +197,57 @@ fn leaves_a_session_to_read_once_its_paced_reply_is_all_shown() {
 
     assert_eq!(while_shown, 0);
     assert_eq!(app.sessions.unread(), 1);
+}
+
+fn ask_in_the_background(app: &mut TestApp) {
+    let now = Instant::now();
+    let questions = dot_api::Questions {
+        tool_id: "q1".to_owned(),
+        asked: vec![dot_api::Question {
+            header: "Scope".to_owned(),
+            text: "Which?".to_owned(),
+            details: String::new(),
+            choices: vec![dot_api::Choice::default(), dot_api::Choice::default()],
+            several: false,
+        }],
+    };
+    for (shown, opened) in app.sessions.each_mut() {
+        if shown {
+            continue;
+        }
+        let conversation = &mut opened.conversation;
+        let insert = crate::conversation::Intent::Edit(crate::conversation::Edit::Insert(
+            "audit".to_owned(),
+        ));
+        conversation.type_key(insert, now, || None, &crate::app::tests::IdTranslator);
+        let send = crate::conversation::Intent::Send;
+        conversation.type_key(send, now, || None, &crate::app::tests::IdTranslator);
+        conversation.put_questions(&questions, now, &crate::app::tests::IdTranslator);
+    }
+}
+
+#[test]
+fn a_session_that_asks_in_the_background_shows_it_on_its_card_and_in_the_title() {
+    let (mut app, _receiver) = chatting(ScriptedChat::default());
+    click(&mut app, Hit::Open);
+    ask_in_the_background(&mut app);
+    settled(&mut app);
+
+    assert!(!shown_strip(&app).contains("session-waits"));
+    assert_eq!(
+        canvas_of(&app).title.as_deref(),
+        Some(format!("? {}", dot_api::Text::WindowTitle.id()).as_str())
+    );
+    assert!(all_texts(&app).contains(&"session-waits-for-you".to_owned()));
+
+    let waiting = app.sessions.first_waiting().unwrap();
+    click(&mut app, Hit::Switch(waiting));
+    settled(&mut app);
+
+    assert_eq!(app.sessions.first_waiting(), None);
+    assert!(!all_texts(&app).contains(&"session-waits-for-you".to_owned()));
+    assert_eq!(
+        canvas_of(&app).title.as_deref(),
+        Some(dot_api::Text::WindowTitle.id())
+    );
 }

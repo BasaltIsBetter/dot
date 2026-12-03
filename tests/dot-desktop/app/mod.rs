@@ -57,6 +57,7 @@ pub(crate) struct RecordingCanvas {
     pub(crate) paint_count: u32,
     pub(crate) frames_requested: u32,
     pub(crate) fails_to_paint: bool,
+    pub(crate) title: Option<String>,
 }
 
 impl Canvas for RecordingCanvas {
@@ -74,6 +75,10 @@ impl Canvas for RecordingCanvas {
 
     fn allow_composition(&mut self, caret: Option<Bounds>) {
         self.composition = caret;
+    }
+
+    fn entitle(&mut self, title: &str) {
+        self.title = Some(title.to_owned());
     }
 
     fn request_frame(&mut self) {

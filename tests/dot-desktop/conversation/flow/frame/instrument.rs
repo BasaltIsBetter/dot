@@ -130,3 +130,104 @@ fn the_view_of_an_agent_keeps_painting_while_the_row_cools() {
     assert!(!cooled.animating);
     assert_ne!(cooling.veils.len(), 0);
 }
+
+fn top_of(scene: &Scene, text: &str) -> Option<f32> {
+    scene
+        .panes
+        .iter()
+        .flat_map(|pane| &pane.lines)
+        .find(|placed| text_of(placed) == text)
+        .map(|placed| placed.top)
+}
+
+#[test]
+fn says_how_claude_thinks_until_it_writes_its_first_word() {
+    let now = Instant::now();
+    let mut conversation = crate::conversation::flow::tests::sent("look", now);
+    conversation.think_at(dot_api::Effort::Low);
+
+    let reading = texts(&scene_at(&mut conversation, after(now, 100)));
+    let thinking = texts(&scene_at(&mut conversation, after(now, 600)));
+    conversation.hear(
+        ReplyEvent::Text("Here.".into()),
+        after(now, 700),
+        &IdTranslator,
+    );
+    let writing = texts(&scene_at(&mut conversation, after(now, 800)));
+
+    assert!(
+        reading.iter().any(|text| text == "thinking-reads"),
+        "{reading:?}"
+    );
+    assert!(
+        thinking.iter().any(|text| text == "thinking-thinks"),
+        "{thinking:?}"
+    );
+    assert!(
+        !writing.iter().any(|text| text.starts_with("thinking-")),
+        "{writing:?}"
+    );
+}
+
+#[test]
+fn says_nothing_of_thinking_while_a_tool_runs_or_a_question_waits() {
+    let now = Instant::now();
+    let mut conversation = crate::conversation::flow::tests::sent("look", now);
+    let started = ReplyEvent::ToolStarted {
+        id: "t1".to_owned(),
+        tool: dot_api::ToolUse {
+            kind: dot_api::ToolKind::Read,
+            subject: "a.rs".to_owned(),
+        },
+    };
+    conversation.hear(started, now, &IdTranslator);
+
+    let running = texts(&scene_at(&mut conversation, after(now, 100)));
+    end(&mut conversation, "t1", after(now, 200));
+    let ended = texts(&scene_at(&mut conversation, after(now, 300)));
+    let questions = dot_api::Questions {
+        tool_id: "q1".to_owned(),
+        asked: vec![dot_api::Question {
+            header: "Scope".to_owned(),
+            text: "Which?".to_owned(),
+            details: String::new(),
+            choices: vec![dot_api::Choice::default(), dot_api::Choice::default()],
+            several: false,
+        }],
+    };
+    conversation.put_questions(&questions, after(now, 400), &IdTranslator);
+    let asking = texts(&scene_at(&mut conversation, after(now, 500)));
+
+    assert!(
+        !running.iter().any(|text| text.starts_with("thinking-")),
+        "{running:?}"
+    );
+    assert!(
+        ended.iter().any(|text| text.starts_with("thinking-")),
+        "{ended:?}"
+    );
+    assert!(
+        !asking.iter().any(|text| text.starts_with("thinking-")),
+        "{asking:?}"
+    );
+}
+
+#[test]
+fn puts_the_agents_row_under_the_thinking_row() {
+    let now = Instant::now();
+    let mut conversation = with_agents(now);
+    end(&mut conversation, "toolu_1", after(now, 100));
+    end(&mut conversation, "toolu_2", after(now, 200));
+
+    let scene = scene_at(&mut conversation, after(now, 300));
+
+    let thinking = top_of(&scene, "thinking-reads").or_else(|| top_of(&scene, "thinking-thinks"));
+    let agents = top_of(&scene, LABEL);
+    assert!(
+        thinking
+            .zip(agents)
+            .is_some_and(|(thinking, agents)| agents > thinking),
+        "{:?}",
+        texts(&scene)
+    );
+}

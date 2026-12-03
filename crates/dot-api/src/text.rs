@@ -233,6 +233,16 @@ texts! {
     StateWaitingForAgents = "state-waiting-for-agents",
     /// Claude waits for the user's answers to its questions.
     StateWaitingForAnswers = "state-waiting-for-answers",
+    /// Sessions column: on the card of a session whose Claude waits for the user's answer.
+    SessionWaitsForYou = "session-waits-for-you",
+    /// Instrument: Claude reads what it was asked, the first step of its thinking.
+    ThinkingReads = "thinking-reads",
+    /// Instrument: Claude thinks.
+    ThinkingThinks = "thinking-thinks",
+    /// Instrument: Claude weighs ways to answer.
+    ThinkingCompares = "thinking-compares",
+    /// Instrument: Claude gets its answer ready, the last step of its thinking.
+    ThinkingWrites = "thinking-writes",
     /// An amount of dollars: the amount, with its decimal separator, is the value.
     CostDollars = "cost-dollars",
     /// Name of a session opened in the window: its number is the value.

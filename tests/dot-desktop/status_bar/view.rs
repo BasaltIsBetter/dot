@@ -273,7 +273,7 @@ fn draws_a_gauge_before_the_share_of_the_context_and_its_tokens() {
     );
 
     assert_eq!(context.gauge, Some((147, None)));
-    assert_eq!(text_of(&context), format!("{}14% 147k/1.0M", " ".repeat(9)));
+    assert_eq!(text_of(&context), format!("{}14% 147k/1m", " ".repeat(9)));
     assert_eq!(context.spans[1].ink, Ink::Full);
     assert_eq!(context.spans[2].ink, Ink::Secondary);
 }
@@ -289,7 +289,7 @@ fn never_shows_the_base_of_the_conversation() {
     );
 
     assert!(
-        text_of(&context).ends_with("147k/1.0M"),
+        text_of(&context).ends_with("147k/1m"),
         "{}",
         text_of(&context)
     );

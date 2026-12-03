@@ -9,7 +9,6 @@ use crate::conversation::stage::Stage;
 use crate::conversation::tint::GOOD;
 use dot_transcript::{Agents, Ink, Line, Motion, OPAQUE, Placed, Span, columns, opacity};
 
-const ROWS_ABOVE: f32 = 3.0;
 const FIGURE_GAP: f32 = 3.0;
 const LABEL_GAP: f32 = 8.0;
 const MOST_FIGURES: usize = 5;
@@ -77,13 +76,13 @@ impl Crew {
 
     pub(crate) fn drawn(
         &self,
-        (reading, grid): (&Reading, &Grid),
+        (reading, grid, rows_above): (&Reading, &Grid, f32),
         (stage, layout): (&Stage, &Layout),
         look: &CrewLook<'_>,
         translator: &impl Translator,
     ) -> DrawnCrew {
         let advance = layout.advance_of(TextSize::Small);
-        let row_top = grid.first_top + grid.row * ROWS_ABOVE;
+        let row_top = grid.first_top + grid.row * rows_above;
         let text_top = layout.text_top(TextSize::Small, row_top, grid.row);
         let gap = stage.points(FIGURE_GAP);
         let many = self.many();

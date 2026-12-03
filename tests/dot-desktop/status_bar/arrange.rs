@@ -52,12 +52,12 @@ fn draws_the_gauge_where_the_context_starts() {
     assert_eq!(
         strip.gauge,
         Some(Gauge {
-            column: 90,
+            column: 92,
             fill_per_mille: 147,
             tint: None,
         })
     );
-    assert_eq!(slice(&text_of(&strip), 99, 3), "14%");
+    assert_eq!(slice(&text_of(&strip), 101, 3), "14%");
 }
 
 #[test]

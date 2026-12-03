@@ -222,6 +222,10 @@ impl Canvas for GpuCanvas {
         self.pointer = pointer;
     }
 
+    fn entitle(&mut self, title: &str) {
+        self.window.set_title(title);
+    }
+
     fn allow_composition(&mut self, caret: Option<Bounds>) {
         if self.composition == caret {
             return;

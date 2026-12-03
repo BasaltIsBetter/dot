@@ -1,3 +1,5 @@
+mod alert;
+
 use std::ffi::OsStr;
 use std::path::Path;
 use std::time::Instant;
@@ -11,6 +13,7 @@ use dot_transcript::{Ink, Measures, Palette, SPARK_COLUMNS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum State {
+    Asking(Instant),
     Writing,
     Paused,
     Unread(Instant),
@@ -26,11 +29,13 @@ pub(crate) struct Card {
     pub(crate) field: Option<NameField>,
     pub(crate) name_tint: Option<[u8; 3]>,
     pub(crate) colour: Ink,
+    pub(crate) states: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct CardLook<'a> {
     pub(crate) renaming: Option<&'a NameField>,
+    pub(crate) states: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +60,10 @@ impl Card {
         translator: &impl Translator,
     ) -> Self {
         let conversation = &opened.conversation;
-        let state = if conversation.is_paused() {
+        let waiting = conversation.waiting_since().filter(|_| !here);
+        let state = if let Some(since) = waiting {
+            State::Asking(since)
+        } else if conversation.is_paused() {
             State::Paused
         } else if conversation.is_live() {
             State::Writing
@@ -84,6 +92,7 @@ impl Card {
                 .cloned(),
             name_tint: (heat > 0).then(|| own.shade(Ink::Full, heat, u8::MAX)),
             colour: Ink::Rgb(own.live),
+            states: look.states,
         }
     }
 }
@@ -114,5 +123,5 @@ fn name_of(number: u64, project: Option<&str>, translator: &impl Translator) -> 
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/dot-desktop/sessions/card.rs"]
+#[path = "../../../../../tests/dot-desktop/sessions/card/mod.rs"]
 mod tests;

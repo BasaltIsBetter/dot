@@ -13,7 +13,7 @@ fn after(start: Instant, milliseconds: u64) -> Instant {
     start + Duration::from_millis(milliseconds)
 }
 
-fn send(conversation: &mut crate::conversation::Conversation, text: &str, now: Instant) {
+pub(super) fn send(conversation: &mut crate::conversation::Conversation, text: &str, now: Instant) {
     let insert = Intent::Edit(crate::conversation::Edit::Insert(text.to_owned()));
     conversation.type_key(insert, now, || None, &IdTranslator);
     let enter = intent(&Key::Named(NamedKey::Enter), None, ModifiersState::empty()).unwrap();
@@ -106,6 +106,7 @@ fn gives_the_renaming_field_only_to_the_card_of_its_session() {
     let cards = sessions.cards(
         CardLook {
             renaming: Some(&field),
+            states: false,
         },
         now,
         &IdTranslator,

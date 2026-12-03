@@ -33,18 +33,18 @@ error-text = O { -app-name } não conseguiu desenhar seu texto.
 sign-in-title = Conectar ao Claude
 sign-in-intro = Escolha como o { -app-name } usa o Claude.
 sign-in-claude-account = Conta Claude
-sign-in-claude-account-detail = seu plano Pro ou Max, pelo Claude Code
+sign-in-claude-account-detail = Seu plano Pro ou Max, pelo Claude Code
 sign-in-anthropic-account = Conta Anthropic
-sign-in-anthropic-account-detail = cobrado por uso, Console da Anthropic, pelo ant
+sign-in-anthropic-account-detail = Cobrado por uso, Console da Anthropic, pelo ant
 sign-in-api-key = Chave de API
-sign-in-api-key-detail = cobrada por uso, Console da Anthropic
+sign-in-api-key-detail = Cobrada por uso, Console da Anthropic
 sign-in-choose-hint = ↑↓ escolher · enter confirmar
 sign-in-key-prompt = Cole sua chave de API da Anthropic.
 sign-in-key-hint = { -command-key }+V colar · enter conectar · esc voltar
 sign-in-checking-key = Verificando a chave com a Anthropic…
 sign-in-waiting-for-claude-code = Entrando pelo navegador, pelo Claude Code…
 sign-in-waiting-for-ant = Entrando pelo navegador, pelo ant…
-sign-in-cancel-hint = esc cancelar
+sign-in-cancel-hint = Esc cancelar
 sign-in-key-malformed = Esta não é uma chave de API da Anthropic: ela começa com sk-ant-.
 sign-in-key-rejected = A Anthropic recusou esta chave.
 sign-in-anthropic-unreachable = A Anthropic não está respondendo. Verifique sua conexão e tente de novo.
@@ -60,11 +60,11 @@ sign-in-crashed = O { -app-name } travou ao conectar. Tente de novo.
 
 status-five-hour-limit = 5 h
 status-weekly-limit = 7 d
-effort-low = baixo
-effort-medium = médio
-effort-high = alto
-effort-extra-high = muito alto
-effort-max = máx.
+effort-low = Baixo
+effort-medium = Médio
+effort-high = Alto
+effort-extra-high = Muito alto
+effort-max = Máx.
 
 ## Prompter, above the status bar
 
@@ -79,15 +79,15 @@ suggestion-run-tests = Rode os testes e corrija o que quebrar
 
 ## Key help, beside the reading line while nothing happens
 
-help-send-key = enter
+help-send-key = Enter
 help-send = enviar
-help-new-line-key = shift+enter
+help-new-line-key = Shift+enter
 help-new-line = nova linha
-help-pause-key = tab
+help-pause-key = Tab
 help-pause = pausar
-help-stop-key = esc
+help-stop-key = Esc
 help-stop = parar
-help-review-key = rolagem
+help-review-key = Rolagem
 help-review = reler
 help-switch-key = { -command-sign }↑ { -command-sign }↓
 help-switch = trocar de sessão
@@ -96,8 +96,8 @@ help-settings = ajustes
 
 ## Images, in the prompter and the conversation
 
-image-label = imagem
-image-pasted = imagem colada
+image-label = Imagem
+image-pasted = Imagem colada
 size-kilobytes = KB
 size-megabytes = MB
 decimal-separator = ,
@@ -124,7 +124,7 @@ state-waiting-for-agents = { $count ->
    *[other] Claude espera { $count } agentes
 }
 state-waiting-for-answers = Claude espera suas respostas
-session-waits-for-you = espera sua resposta
+session-waits-for-you = Espera sua resposta
 thinking-reads = Lê
 thinking-thinks = Pensa
 thinking-compares = Compara
@@ -132,8 +132,8 @@ thinking-writes = Redige
 percent = { $value }%
 state-paused = Em pausa
 state-queued = 1 prompt na fila
-note-placeholder = uma indicação para o Claude, depois enter · tab retoma
-queued-after-the-reply = enviado após a resposta
+note-placeholder = Uma indicação para o Claude, depois enter · tab retoma
+queued-after-the-reply = Enviado após a resposta
 agents-at-work = { $count ->
     [one] 1 agente trabalhando
    *[other] { $count } agentes em paralelo
@@ -142,8 +142,8 @@ agents-out-of-sight = { $count ->
     [one] 1 agente
    *[other] { $count } agentes
 }
-agent-started-by-claude = iniciado pelo Claude · { $value }
-agent-view-placeholder = um agente trabalhando não lê nada do que você digita aqui · esc volta
+agent-started-by-claude = Iniciado pelo Claude · { $value }
+agent-view-placeholder = Um agente trabalhando não lê nada do que você digita aqui · esc volta
 state-agent-working = { $value } · trabalhando
 state-agent-done = { $value } · concluído
 agent-read = { $count ->
@@ -178,7 +178,7 @@ agent-used = { $count ->
     [one] 1 ferramenta
    *[other] { $count } ferramentas
 }
-session-name = sessão { $value }
+session-name = Sessão { $value }
 cost-dollars = US${" "}{ $value }
 quote-open = “
 quote-close = ”
@@ -204,24 +204,24 @@ conversation-compacted = Conversa resumida para o Claude:
 
 ## Conversation, the tools Claude uses: what each one does, in front of what it works on
 
-tool-read = ler
-tool-write = escrever
-tool-edit = editar
+tool-read = Ler
+tool-write = Escrever
+tool-edit = Editar
 tool-run = $
-tool-find-files = encontrar
-tool-search-text = buscar
-tool-fetch = abrir
-tool-search-web = web
-tool-delegate = delegar
-tool-message = mensagem
-tool-skill = skill
-tool-other = ferramenta
+tool-find-files = Encontrar
+tool-search-text = Buscar
+tool-fetch = Abrir
+tool-search-web = Web
+tool-delegate = Delegar
+tool-message = Mensagem
+tool-skill = Skill
+tool-other = Ferramenta
 
 ## Conversation, how a tool ended, after what it worked on
 
-tool-failed = falhou
-tool-refused = recusado
-tool-stopped = interrompido
+tool-failed = Falhou
+tool-refused = Recusado
+tool-stopped = Interrompido
 tool-lines = { $count ->
     [one] linha
    *[other] linhas
@@ -234,19 +234,19 @@ tool-matches = { $count ->
     [one] resultado
    *[other] resultados
 }
-tool-exit = código
+tool-exit = Código
 gutter-lines = lin.
-code-new = novo
-code-fold = recolher
+code-new = Novo
+code-fold = Recolher
 editor-by-claude = Claude:
-editor-created-by-claude = criado pelo Claude ·
-editor-by-you = você:
-editor-to-claude = a versão do Claude
-editor-to-before = antes do Claude
-editor-to-yours = suas alterações
-editor-back = voltar
-editor-saved = salvo a cada tecla
-editor-not-saved = não salvo
+editor-created-by-claude = Criado pelo Claude ·
+editor-by-you = Você:
+editor-to-claude = A versão do Claude
+editor-to-before = Antes do Claude
+editor-to-yours = Suas alterações
+editor-back = Voltar
+editor-saved = Salvo a cada tecla
+editor-not-saved = Não salvo
 editor-outside = Este arquivo está fora da pasta da sessão: o Dot não o abre.
 editor-not-a-file = Isto não é um arquivo.
 editor-too-large = Este arquivo passa de 1 MiB: grande demais para ser editado aqui.
@@ -265,35 +265,35 @@ permission-fetch = Abrir esta página?
 permission-search-web = Buscar na web?
 permission-use = Usar esta ferramenta?
 permission-trust-project = Iniciar o Claude Code com as configurações deste projeto? Os hooks e servidores dele executam programas; recusados, o Claude trabalha só com as suas configurações.
-permission-allow = enter permitir
-permission-deny = esc recusar
-grant-command = tab sempre este comando
-grant-changes = tab todos os arquivos do projeto
-grant-file = tab sempre este
-grant-host = tab sempre este site
-grant-search-web = tab sempre a web
-grant-tool = tab sempre esta ferramenta
-grant-project = tab sempre este projeto
+permission-allow = Enter permitir
+permission-deny = Esc recusar
+grant-command = Tab sempre este comando
+grant-changes = Tab todos os arquivos do projeto
+grant-file = Tab sempre este
+grant-host = Tab sempre este site
+grant-search-web = Tab sempre a web
+grant-tool = Tab sempre esta ferramenta
+grant-project = Tab sempre este projeto
 questions-asked = { $count ->
     [one] Claude te faz 1 pergunta
    *[other] Claude te faz { $count } perguntas
 }
-question-one-choice = uma opção
-question-several-choices = várias opções
-question-own-words = outra…
+question-one-choice = Uma opção
+question-several-choices = Várias opções
+question-own-words = Outra…
 question-next = Próxima →
 question-send = Enviar →
-question-pick-one = marque ao menos uma opção
+question-pick-one = Marque ao menos uma opção
 question-recommended = ◆ recomendada
-question-preview = prévia
+question-preview = Prévia
 question-previews = ▦ cada opção tem uma prévia: desça até ela para vê-la
 question-keys-pick = ⏎ escolher · ↑↓ mover · ←→ pergunta · esc fechar
 question-keys-check = ⏎ marcar · ↑↓ mover · ←→ pergunta · esc fechar
-questions-missing = falta: { $value }
+questions-missing = Falta: { $value }
 
 ## Settings
 settings-title = Ajustes
-settings-saved = salvo a cada mudança
+settings-saved = Salvo a cada mudança
 settings-unsaved = Não foi possível salvar os ajustes.
 settings-choose = escolher
 settings-change = mudar
@@ -309,30 +309,30 @@ setting-effort = Esforço
 setting-effort-hint = Quanto o Claude pensa nesta sessão antes de responder. Mais alto: mais lento e mais caro.
 setting-summaries = Resumo automático
 setting-summaries-hint = O Dot resume a conversa quando relê-la custa mais do que um resumo.
-summaries-when-they-pay = quando compensa
-summaries-left-to-claude = contexto cheio
+summaries-when-they-pay = Quando compensa
+summaries-left-to-claude = Contexto cheio
 setting-skills = Skills
 setting-skills-hint = Com uma assinatura do Claude, o Claude só vê um skill quando você o nomeia, /nome ou @nome, ou o carrega na página de skills ({ -command-sign }K), pelo resto da conversa; sempre: todos, relidos a cada requisição.
 setting-skill-sprites = Pixel art dos skills
 setting-skill-sprites-hint = Um pequeno desenho no centro de cada skill do mapa, além da cor da sua família.
 setting-agents = Agentes
 setting-agents-hint = Com uma assinatura do Claude, o Claude só vê um agente, do Claude Code ou de um contêiner, quando você o nomeia com @nome, pelo resto da conversa; sempre: todos, a cada requisição.
-listing-when-named = ao nomeá-los
-listing-always = sempre
+listing-when-named = Ao nomeá-los
+listing-always = Sempre
 setting-permissions = Ações do Claude
 setting-permissions-hint = Ler, escrever, executar um comando: sem perguntar, ou com uma pergunta a cada vez.
-permissions-bypass = permitidas de cara
-permissions-ask = perguntadas
+permissions-bypass = Permitidas de cara
+permissions-ask = Perguntadas
 setting-color = Cor
 setting-color-hint = A cor desta sessão: o que muda neste momento, seu cartão, as ferramentas e o medidor. Cada sessão nova pega uma cor que nenhuma outra tem.
-hue-orange = laranja
-hue-red = vermelho
-hue-amber = âmbar
-hue-green = verde
-hue-cyan = ciano
-hue-blue = azul
-hue-violet = violeta
-hue-pink = rosa
+hue-orange = Laranja
+hue-red = Vermelho
+hue-amber = Âmbar
+hue-green = Verde
+hue-cyan = Ciano
+hue-blue = Azul
+hue-violet = Violeta
+hue-pink = Rosa
 setting-language = Idioma
 setting-language-hint = O idioma de todos os textos do Dot. O Claude responde no idioma da sua pergunta.
 setting-column = Largura da coluna
@@ -340,24 +340,24 @@ setting-column-hint = O máximo de caracteres por linha. Uma janela estreita mos
 column-characters = { $value } col
 setting-reading-line = Linha de leitura
 setting-reading-line-hint = A altura da faixa onde você escreve. Ela se move na hora.
-reading-line-middle = no meio
-reading-line-third = a um terço
+reading-line-middle = No meio
+reading-line-third = A um terço
 setting-caret = Cursor _
 setting-caret-hint = O _ da linha de escrita e da resposta.
-caret-blinking = pisca
-caret-steady = fixo
+caret-blinking = Pisca
+caret-steady = Fixo
 setting-sessions-column = Coluna de sessões
-setting-sessions-column-hint = auto: aparece assim que a janela fica larga o bastante.
-sessions-column-auto = auto
-sessions-column-never = nunca
+setting-sessions-column-hint = Auto: aparece assim que a janela fica larga o bastante.
+sessions-column-auto = Auto
+sessions-column-never = Nunca
 setting-status-bar = Barra de status
-setting-status-bar-hint = a linha de baixo: modelo, pasta, contexto, custo. Oculta, só volta nas configurações.
+setting-status-bar-hint = A linha de baixo: modelo, pasta, contexto, custo. Oculta, só volta nas configurações.
 setting-state-colors = Cores de estado
 setting-state-colors-hint = ✓ em verde, ✗ em vermelho; o medidor de contexto na cor da sessão quando sobe, e a partir de 80%.
 setting-tool-colors = Cores das ferramentas
 setting-tool-colors-hint = O glifo de cada ferramenta (▤ ⌕ ✎ ⌘ ⧉), na cor da sessão.
-toggle-on = sim
-toggle-off = não
+toggle-on = Sim
+toggle-off = Não
 setting-size = Tamanho
 setting-size-hint = Tamanho de tudo o que o Dot desenha: texto, margens, barra de status, ajustes; 80% era o tamanho anterior.
 size-percent = { $value }%
@@ -372,47 +372,47 @@ setting-contents-cut = Corte de arquivos e diffs
 setting-contents-cut-hint = Um arquivo ou diff maior que o primeiro tamanho é reduzido para o segundo, guardado inteiro em /tmp/dot-whole; medido: 10 → 6 KB.
 setting-outputs-cut = Corte de outras saídas
 setting-outputs-cut-hint = Qualquer outra saída maior que o primeiro tamanho é reduzida para o segundo se o corte tirar 4 KB ou mais, guardada inteira em /tmp/dot-whole; medido: 7 → 3 KB.
-cut-never = nunca
+cut-never = Nunca
 cut-bounds = { $value } KB
 settings-connection = Conexão
 setting-folder = Pasta
-setting-folder-hint = enter abre o seletor de pastas; uma sessão nova abre na escolhida.
-folder-none = nenhuma
+setting-folder-hint = Enter abre o seletor de pastas; uma sessão nova abre na escolhida.
+folder-none = Nenhuma
 folder-picker-prompt = Abrir uma sessão aqui
 setting-account = Conta
-setting-account-hint = enter muda a conexão: plano Claude, conta Anthropic ou chave de API.
-account-none = nenhuma
+setting-account-hint = Enter muda a conexão: plano Claude, conta Anthropic ou chave de API.
+account-none = Nenhuma
 setting-api-key = Chave de API
-setting-api-key-hint = enter para colar uma, enter de novo para verificá-la. Ela vai para o chaveiro, nunca em texto puro.
-api-key-none = nenhuma
-api-key-kept = no chaveiro
-api-key-checking = verificando…
+setting-api-key-hint = Enter para colar uma, enter de novo para verificá-la. Ela vai para o chaveiro, nunca em texto puro.
+api-key-none = Nenhuma
+api-key-kept = No chaveiro
+api-key-checking = Verificando…
 setting-sign-out = Sair
-setting-sign-out-hint = enter e depois enter de novo para confirmar. O Dot esquece sua conexão; o Claude Code e o ant continuam conectados.
-sign-out-confirm = enter de novo para confirmar
+setting-sign-out-hint = Enter e depois enter de novo para confirmar. O Dot esquece sua conexão; o Claude Code e o ant continuam conectados.
+sign-out-confirm = Enter de novo para confirmar
 selection-label = Seleção
 selection-characters = { $value } car.
 selection-lines = { $value } linhas
-selection-copy = copiar
-selection-copied = copiado
+selection-copy = Copiar
+selection-copied = Copiado
 
 ## Wheel (right click): its sectors and what it says beside the pointer
 
-fan-clear = apagar
-fan-effort = esforço
-fan-model = modelo
-fan-pull-further = puxe mais longe
-fan-pass-the-circle = passe o círculo
-fan-right-click-closes = clique direito fecha
-fan-nothing-to-clear = nada para apagar
-fan-wait-for-reply = espera o fim da resposta
+fan-clear = Apagar
+fan-effort = Esforço
+fan-model = Modelo
+fan-pull-further = Puxe mais longe
+fan-pass-the-circle = Passe o círculo
+fan-right-click-closes = Clique direito fecha
+fan-nothing-to-clear = Nada para apagar
+fan-wait-for-reply = Espera o fim da resposta
 fan-exchanges = { $count ->
     [one] −1 troca
    *[other] −{ $count } trocas
 }
-fan-all = tudo
-fan-current = atual
-fan-skills = skills
+fan-all = Tudo
+fan-current = Atual
+fan-skills = Skills
 
 ## Skills page: the map of the context and the skills to load
 
@@ -423,46 +423,46 @@ skills-loaded = { $count ->
 }
 skills-per-request = +{ $value } tokens por requisição
 skills-in-catalog = { $count } no catálogo
-skills-drag-into-map = arraste para o mapa
-skills-no-match = nada corresponde · ⌫
+skills-drag-into-map = Arraste para o mapa
+skills-no-match = Nada corresponde · ⌫
 skills-more-below = ↓ mais { $count } · roda · digitar filtra
 skills-more-above = ↑ mais { $count }
-skills-favorites = favoritos
-skills-others = outros
-skills-reading = lendo os skills do Claude Code…
-skills-only-through-claude-code = os skills passam pelo Claude Code: entre com um plano do Claude
+skills-favorites = Favoritos
+skills-others = Outros
+skills-reading = Lendo os skills do Claude Code…
+skills-only-through-claude-code = Os skills passam pelo Claude Code: entre com um plano do Claude
 skills-claude-code-silent = O Claude Code não disse quais skills tem
-skills-stopped = leitura dos skills interrompida
-skills-always-listed = ajuste Skills: sempre · o Claude lê todos
-skills-none-installed = nenhum skill para carregar
-skills-system = sistema
-skills-conversation = conversa
+skills-stopped = Leitura dos skills interrompida
+skills-always-listed = Ajuste Skills: sempre · o Claude lê todos
+skills-none-installed = Nenhum skill para carregar
+skills-system = Sistema
+skills-conversation = Conversa
 skills-exchanges = { $count ->
     [one] { $count } troca
    *[other] { $count } trocas
 }
-skills-last-prompt = última: { $value }
+skills-last-prompt = Última: { $value }
 skills-tokens = tokens
-skills-always-there = sempre lá
-skills-click = clique
+skills-always-there = Sempre lá
+skills-click = Clique
 skills-or-drag-out-unloads = ou arrastar para fora descarrega
 skills-goes-to-last-exchange = vai à última troca
-skills-drag-out = arrastar para fora
+skills-drag-out = Arrastar para fora
 skills-forgets-it-all = a esquece inteira
 skills-used-of = usados de { $value }
-skills-area-note = a área vale os tokens, menos os skills, ampliados para pegá-los
-skills-drop-to-load = soltar: carregar { $value }
-skills-drop-to-unload = soltar: descarregar { $value }
-skills-drop-to-forget = soltar: esquecer toda a conversa
-skills-drag-into-map-to-load = arraste para o mapa para carregar
-skills-wait-to-forget = espera a resposta terminar para esquecê-la
-skills-key-drag = arrastar
+skills-area-note = A área vale os tokens, menos os skills, ampliados para pegá-los
+skills-drop-to-load = Soltar: carregar { $value }
+skills-drop-to-unload = Soltar: descarregar { $value }
+skills-drop-to-forget = Soltar: esquecer toda a conversa
+skills-drag-into-map-to-load = Arraste para o mapa para carregar
+skills-wait-to-forget = Espera a resposta terminar para esquecê-la
+skills-key-drag = Arrastar
 skills-key-load = carregar
 skills-key-unload = descarregar
 skills-key-favorite = favorito
-skills-key-type = digitar
+skills-key-type = Digitar
 skills-key-search = buscar
-status-skills = skills
+status-skills = Skills
 status-skills-listed = { $count ->
     [one] { $count } skill
    *[other] { $count } skills

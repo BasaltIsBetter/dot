@@ -153,7 +153,7 @@ fn a_count_on_a_text_without_plural_is_the_text_itself() {
     let translator = FluentTranslator::new(Language::English);
 
     assert_eq!(translator.count(Text::MenuQuit, 3), "Quit Dot");
-    assert_eq!(translator.count(Text::ToolExit, 3), "exit");
+    assert_eq!(translator.count(Text::ToolExit, 3), "Exit");
 }
 
 #[test]

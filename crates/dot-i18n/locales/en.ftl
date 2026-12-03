@@ -33,18 +33,18 @@ error-text = { -app-name } could not draw its text.
 sign-in-title = Connect to Claude
 sign-in-intro = Choose how { -app-name } uses Claude.
 sign-in-claude-account = Claude account
-sign-in-claude-account-detail = your Pro or Max plan, through Claude Code
+sign-in-claude-account-detail = Your Pro or Max plan, through Claude Code
 sign-in-anthropic-account = Anthropic account
-sign-in-anthropic-account-detail = billed per use, Anthropic Console, through ant
+sign-in-anthropic-account-detail = Billed per use, Anthropic Console, through ant
 sign-in-api-key = API key
-sign-in-api-key-detail = billed per use, Anthropic Console
+sign-in-api-key-detail = Billed per use, Anthropic Console
 sign-in-choose-hint = ↑↓ choose · return confirm
 sign-in-key-prompt = Paste your Anthropic API key.
 sign-in-key-hint = { -command-key }+V paste · return connect · esc back
 sign-in-checking-key = Checking the key with Anthropic…
 sign-in-waiting-for-claude-code = Signing in in your browser, through Claude Code…
 sign-in-waiting-for-ant = Signing in in your browser, through ant…
-sign-in-cancel-hint = esc cancel
+sign-in-cancel-hint = Esc cancel
 sign-in-key-malformed = This is not an Anthropic API key: it starts with sk-ant-.
 sign-in-key-rejected = Anthropic rejected this key.
 sign-in-anthropic-unreachable = Anthropic is not answering. Check your connection, then try again.
@@ -60,11 +60,11 @@ sign-in-crashed = { -app-name } crashed while connecting. Try again.
 
 status-five-hour-limit = 5h
 status-weekly-limit = 7d
-effort-low = low
-effort-medium = medium
-effort-high = high
-effort-extra-high = extra high
-effort-max = max
+effort-low = Low
+effort-medium = Medium
+effort-high = High
+effort-extra-high = Extra high
+effort-max = Max
 
 ## Prompter, above the status bar
 
@@ -79,15 +79,15 @@ suggestion-run-tests = Run the tests and fix what breaks
 
 ## Key help, beside the reading line while nothing happens
 
-help-send-key = return
+help-send-key = Return
 help-send = send
-help-new-line-key = shift+return
+help-new-line-key = Shift+return
 help-new-line = new line
-help-pause-key = tab
+help-pause-key = Tab
 help-pause = pause
-help-stop-key = esc
+help-stop-key = Esc
 help-stop = stop
-help-review-key = wheel
+help-review-key = Wheel
 help-review = read again
 help-switch-key = { -command-sign }↑ { -command-sign }↓
 help-switch = switch session
@@ -96,8 +96,8 @@ help-settings = settings
 
 ## Images, in the prompter and the conversation
 
-image-label = image
-image-pasted = pasted image
+image-label = Image
+image-pasted = Pasted image
 size-kilobytes = KB
 size-megabytes = MB
 decimal-separator = .
@@ -124,7 +124,7 @@ state-waiting-for-agents = { $count ->
    *[other] Claude waits for { $count } agents
 }
 state-waiting-for-answers = Claude waits for your answers
-session-waits-for-you = waits for your answer
+session-waits-for-you = Waits for your answer
 thinking-reads = Reads
 thinking-thinks = Thinks
 thinking-compares = Compares
@@ -132,8 +132,8 @@ thinking-writes = Writes
 percent = { $value }%
 state-paused = Paused
 state-queued = 1 prompt waiting
-note-placeholder = a note for Claude, then enter · tab resumes
-queued-after-the-reply = sent after the reply
+note-placeholder = A note for Claude, then enter · tab resumes
+queued-after-the-reply = Sent after the reply
 agents-at-work = { $count ->
     [one] 1 agent at work
    *[other] { $count } agents in parallel
@@ -142,8 +142,8 @@ agents-out-of-sight = { $count ->
     [one] 1 agent
    *[other] { $count } agents
 }
-agent-started-by-claude = started by Claude · { $value }
-agent-view-placeholder = an agent at work reads nothing typed here · escape goes back
+agent-started-by-claude = Started by Claude · { $value }
+agent-view-placeholder = An agent at work reads nothing typed here · escape goes back
 state-agent-working = { $value } · working
 state-agent-done = { $value } · done
 agent-read = { $count ->
@@ -178,7 +178,7 @@ agent-used = { $count ->
     [one] 1 tool
    *[other] { $count } tools
 }
-session-name = session { $value }
+session-name = Session { $value }
 cost-dollars = ${ $value }
 quote-open = “
 quote-close = ”
@@ -204,24 +204,24 @@ conversation-compacted = Conversation summarized for Claude:
 
 ## Conversation, the tools Claude uses: what each one does, in front of what it works on
 
-tool-read = read
-tool-write = write
-tool-edit = edit
+tool-read = Read
+tool-write = Write
+tool-edit = Edit
 tool-run = $
-tool-find-files = find
-tool-search-text = search
-tool-fetch = fetch
-tool-search-web = web
-tool-delegate = delegate
-tool-message = message
-tool-skill = skill
-tool-other = tool
+tool-find-files = Find
+tool-search-text = Search
+tool-fetch = Fetch
+tool-search-web = Web
+tool-delegate = Delegate
+tool-message = Message
+tool-skill = Skill
+tool-other = Tool
 
 ## Conversation, how a tool ended, after what it worked on
 
-tool-failed = failed
-tool-refused = refused
-tool-stopped = stopped
+tool-failed = Failed
+tool-refused = Refused
+tool-stopped = Stopped
 tool-lines = { $count ->
     [one] line
    *[other] lines
@@ -234,19 +234,19 @@ tool-matches = { $count ->
     [one] match
    *[other] matches
 }
-tool-exit = exit
+tool-exit = Exit
 gutter-lines = ln
-code-new = new
-code-fold = fold
+code-new = New
+code-fold = Fold
 editor-by-claude = Claude:
-editor-created-by-claude = created by Claude ·
-editor-by-you = you:
+editor-created-by-claude = Created by Claude ·
+editor-by-you = You:
 editor-to-claude = Claude’s version
-editor-to-before = before Claude
-editor-to-yours = your changes
-editor-back = back
-editor-saved = saved at each keystroke
-editor-not-saved = not saved
+editor-to-before = Before Claude
+editor-to-yours = Your changes
+editor-back = Back
+editor-saved = Saved at each keystroke
+editor-not-saved = Not saved
 editor-outside = This file is outside the session’s folder: Dot does not open it.
 editor-not-a-file = This is not a file.
 editor-too-large = This file is larger than 1 MiB: too large to touch up here.
@@ -265,35 +265,35 @@ permission-fetch = Open this page?
 permission-search-web = Search the web?
 permission-use = Use this tool?
 permission-trust-project = Start Claude Code with this project's own settings? Its hooks and servers run programs; refused, Claude works with your settings only.
-permission-allow = return allow
-permission-deny = esc refuse
-grant-command = tab always this command
-grant-changes = tab every file of the project
-grant-file = tab always this one
-grant-host = tab always this site
-grant-search-web = tab always the web
-grant-tool = tab always this tool
-grant-project = tab always this project
+permission-allow = Return allow
+permission-deny = Esc refuse
+grant-command = Tab always this command
+grant-changes = Tab every file of the project
+grant-file = Tab always this one
+grant-host = Tab always this site
+grant-search-web = Tab always the web
+grant-tool = Tab always this tool
+grant-project = Tab always this project
 questions-asked = { $count ->
     [one] Claude asks you 1 question
    *[other] Claude asks you { $count } questions
 }
-question-one-choice = one choice
-question-several-choices = several choices
-question-own-words = other…
+question-one-choice = One choice
+question-several-choices = Several choices
+question-own-words = Other…
 question-next = Next →
 question-send = Send →
-question-pick-one = check at least one choice
+question-pick-one = Check at least one choice
 question-recommended = ◆ recommended
-question-preview = preview
+question-preview = Preview
 question-previews = ▦ each choice has a preview: move down onto it to see it
 question-keys-pick = ⏎ pick · ↑↓ move · ←→ question · esc close
 question-keys-check = ⏎ check · ↑↓ move · ←→ question · esc close
-questions-missing = still missing: { $value }
+questions-missing = Still missing: { $value }
 
 ## Settings
 settings-title = Settings
-settings-saved = saved on every change
+settings-saved = Saved on every change
 settings-unsaved = The settings could not be saved.
 settings-choose = choose
 settings-change = change
@@ -309,30 +309,30 @@ setting-effort = Effort
 setting-effort-hint = How much Claude thinks in this session before it answers. Higher: slower, dearer.
 setting-summaries = Automatic summary
 setting-summaries-hint = Dot summarizes the conversation when reading it again costs more than a summary.
-summaries-when-they-pay = when it pays
-summaries-left-to-claude = context full
+summaries-when-they-pay = When it pays
+summaries-left-to-claude = Context full
 setting-skills = Skills
 setting-skills-hint = With a Claude plan, Claude sees a skill only once you name it, /name or @name, or load it in the skills page ({ -command-sign }K), for the rest of the conversation; always: all of them, read again at every request.
 setting-skill-sprites = Skill pixel art
 setting-skill-sprites-hint = A small drawing at the centre of each skill of the map, besides the colour of its family.
 setting-agents = Agents
 setting-agents-hint = With a Claude plan, Claude sees an agent, of Claude Code or of a container, only once you name it with @name, for the rest of the conversation; always: all of them, at every request.
-listing-when-named = when named
-listing-always = always
+listing-when-named = When named
+listing-always = Always
 setting-permissions = Claude's actions
 setting-permissions-hint = Reading, writing, running a command: without a question, or a question each time.
-permissions-bypass = allowed at once
-permissions-ask = asked
+permissions-bypass = Allowed at once
+permissions-ask = Asked
 setting-color = Colour
 setting-color-hint = The colour of this session: what changes right now, its card, the tools and the gauge. Each new session takes a colour no other has.
-hue-orange = orange
-hue-red = red
-hue-amber = amber
-hue-green = green
-hue-cyan = cyan
-hue-blue = blue
-hue-violet = violet
-hue-pink = pink
+hue-orange = Orange
+hue-red = Red
+hue-amber = Amber
+hue-green = Green
+hue-cyan = Cyan
+hue-blue = Blue
+hue-violet = Violet
+hue-pink = Pink
 setting-language = Language
 setting-language-hint = The language of every text in Dot. Claude answers in the language of your question.
 setting-column = Column width
@@ -340,24 +340,24 @@ setting-column-hint = The most characters on a line. A narrow window holds fewer
 column-characters = { $value } col
 setting-reading-line = Reading line
 setting-reading-line-hint = The height of the band where you write. It moves at once.
-reading-line-middle = middle
-reading-line-third = a third down
+reading-line-middle = Middle
+reading-line-third = A third down
 setting-caret = Caret _
 setting-caret-hint = The _ of the writing line and of the reply.
-caret-blinking = blinks
-caret-steady = steady
+caret-blinking = Blinks
+caret-steady = Steady
 setting-sessions-column = Sessions column
-setting-sessions-column-hint = auto: shown as soon as the window is wide enough.
-sessions-column-auto = auto
-sessions-column-never = never
+setting-sessions-column-hint = Auto: shown as soon as the window is wide enough.
+sessions-column-auto = Auto
+sessions-column-never = Never
 setting-status-bar = Status bar
-setting-status-bar-hint = the bottom line: model, folder, context, cost. Hidden, it comes back only in the settings.
+setting-status-bar-hint = The bottom line: model, folder, context, cost. Hidden, it comes back only in the settings.
 setting-state-colors = State colours
 setting-state-colors-hint = ✓ in green, ✗ in red; the context gauge in the session's colour as it rises, and from 80 %.
 setting-tool-colors = Tool colours
 setting-tool-colors-hint = The glyph of each tool (▤ ⌕ ✎ ⌘ ⧉), in the session's colour.
-toggle-on = yes
-toggle-off = no
+toggle-on = Yes
+toggle-off = No
 setting-size = Size
 setting-size-hint = Size of everything Dot draws: text, margins, status bar, settings; 80 % was the former size.
 size-percent = { $value } %
@@ -372,47 +372,47 @@ setting-contents-cut = File and diff cut
 setting-contents-cut-hint = A file or a diff longer than the first size is brought down toward the second, kept whole in /tmp/dot-whole; measured: 10 → 6 kB.
 setting-outputs-cut = Other output cut
 setting-outputs-cut-hint = Any other output longer than the first size is brought down toward the second when the cut removes 4 kB or more, kept whole in /tmp/dot-whole; measured: 7 → 3 kB.
-cut-never = never
+cut-never = Never
 cut-bounds = { $value } kB
 settings-connection = Connection
 setting-folder = Folder
-setting-folder-hint = enter opens the folder picker; a new session opens in the one chosen.
-folder-none = none
+setting-folder-hint = Enter opens the folder picker; a new session opens in the one chosen.
+folder-none = None
 folder-picker-prompt = Open a session here
 setting-account = Account
-setting-account-hint = enter changes the connection: Claude plan, Anthropic account or API key.
-account-none = none
+setting-account-hint = Enter changes the connection: Claude plan, Anthropic account or API key.
+account-none = None
 setting-api-key = API key
-setting-api-key-hint = enter to paste one, enter again to check it. It goes to the keychain, never in plain text.
-api-key-none = none
-api-key-kept = in the keychain
-api-key-checking = checking…
+setting-api-key-hint = Enter to paste one, enter again to check it. It goes to the keychain, never in plain text.
+api-key-none = None
+api-key-kept = In the keychain
+api-key-checking = Checking…
 setting-sign-out = Sign out
-setting-sign-out-hint = enter, then enter again to confirm. Dot forgets its connection; Claude Code and ant stay signed in.
-sign-out-confirm = enter again to confirm
+setting-sign-out-hint = Enter, then enter again to confirm. Dot forgets its connection; Claude Code and ant stay signed in.
+sign-out-confirm = Enter again to confirm
 selection-label = Selection
 selection-characters = { $value } chars
 selection-lines = { $value } lines
-selection-copy = copy
-selection-copied = copied
+selection-copy = Copy
+selection-copied = Copied
 
 ## Wheel (right click): its sectors and what it says beside the pointer
 
-fan-clear = clear
-fan-effort = effort
-fan-model = model
-fan-pull-further = pull further
-fan-pass-the-circle = past the circle
-fan-right-click-closes = right-click closes
-fan-nothing-to-clear = nothing to clear
-fan-wait-for-reply = waits for the reply to end
+fan-clear = Clear
+fan-effort = Effort
+fan-model = Model
+fan-pull-further = Pull further
+fan-pass-the-circle = Past the circle
+fan-right-click-closes = Right-click closes
+fan-nothing-to-clear = Nothing to clear
+fan-wait-for-reply = Waits for the reply to end
 fan-exchanges = { $count ->
     [one] −1 exchange
    *[other] −{ $count } exchanges
 }
-fan-all = all
-fan-current = current
-fan-skills = skills
+fan-all = All
+fan-current = Current
+fan-skills = Skills
 
 ## Skills page: the map of the context and the skills to load
 
@@ -420,46 +420,46 @@ skills-title = Skills
 skills-loaded = { $count } loaded
 skills-per-request = +{ $value } tokens per request
 skills-in-catalog = { $count } in the catalog
-skills-drag-into-map = drag into the map
-skills-no-match = nothing matches · ⌫
+skills-drag-into-map = Drag into the map
+skills-no-match = Nothing matches · ⌫
 skills-more-below = ↓ { $count } more · wheel · type to filter
 skills-more-above = ↑ { $count } more
-skills-favorites = favorites
-skills-others = others
-skills-reading = reading Claude Code's skills…
-skills-only-through-claude-code = skills go through Claude Code: sign in with a Claude plan
+skills-favorites = Favorites
+skills-others = Others
+skills-reading = Reading Claude Code's skills…
+skills-only-through-claude-code = Skills go through Claude Code: sign in with a Claude plan
 skills-claude-code-silent = Claude Code did not say which skills it has
-skills-stopped = reading the skills stopped
+skills-stopped = Reading the skills stopped
 skills-always-listed = Skills setting: always · Claude reads them all
-skills-none-installed = no skill to load
-skills-system = system
-skills-conversation = conversation
+skills-none-installed = No skill to load
+skills-system = System
+skills-conversation = Conversation
 skills-exchanges = { $count ->
     [one] { $count } exchange
    *[other] { $count } exchanges
 }
-skills-last-prompt = last: { $value }
+skills-last-prompt = Last: { $value }
 skills-tokens = tokens
-skills-always-there = always there
-skills-click = click
+skills-always-there = Always there
+skills-click = Click
 skills-or-drag-out-unloads = or drag out unloads
 skills-goes-to-last-exchange = goes to the last exchange
-skills-drag-out = drag out
+skills-drag-out = Drag out
 skills-forgets-it-all = forgets all of it
 skills-used-of = used of { $value }
-skills-area-note = the area is the tokens, but for the skills, enlarged to grab them
-skills-drop-to-load = drop: load { $value }
-skills-drop-to-unload = drop: unload { $value }
-skills-drop-to-forget = drop: forget the whole conversation
-skills-drag-into-map-to-load = drag into the map to load
-skills-wait-to-forget = waits for the reply to end to forget it
-skills-key-drag = drag
+skills-area-note = The area is the tokens, but for the skills, enlarged to grab them
+skills-drop-to-load = Drop: load { $value }
+skills-drop-to-unload = Drop: unload { $value }
+skills-drop-to-forget = Drop: forget the whole conversation
+skills-drag-into-map-to-load = Drag into the map to load
+skills-wait-to-forget = Waits for the reply to end to forget it
+skills-key-drag = Drag
 skills-key-load = load
 skills-key-unload = unload
 skills-key-favorite = favorite
-skills-key-type = type
+skills-key-type = Type
 skills-key-search = search
-status-skills = skills
+status-skills = Skills
 status-skills-listed = { $count ->
     [one] { $count } skill
    *[other] { $count } skills

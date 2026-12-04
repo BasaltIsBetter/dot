@@ -5,10 +5,12 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{BufferSize, SupportedBufferSize};
 
 use crate::sound::{Bed, Command, Engine, Output};
 
-const CHECK_IDLE_EVERY: Duration = Duration::from_secs(1);
+const REST_AFTER: Duration = Duration::from_secs(30);
+const LOW_LATENCY_FRAMES: u32 = 256;
 const WAITING_COMMANDS: usize = 512;
 const THREAD_NAME: &str = "dot-sound";
 
@@ -67,7 +69,7 @@ impl Output for Speaker {
         if let Command::Gain(gain) = command {
             self.gain = gain;
         }
-        if self.owner.is_none() && !makes_sound(&command) {
+        if self.owner.is_none() && !wakes(&command) {
             return;
         }
         let Some(owner) = self.owner() else {
@@ -93,11 +95,12 @@ impl Drop for Speaker {
     }
 }
 
-const fn makes_sound(command: &Command) -> bool {
-    matches!(
-        command,
-        Command::Play { .. } | Command::Bed(Bed::Start { .. })
-    )
+fn wakes(command: &Command) -> bool {
+    match command {
+        Command::Play { .. } | Command::Bed(Bed::Start { .. }) => true,
+        Command::Gain(gain) => *gain > 0.0,
+        Command::Cut(_) | Command::Bed(_) => false,
+    }
 }
 
 fn own(receiver: &Receiver<Command>, mut gain: f32, seed: u64) {
@@ -106,7 +109,7 @@ fn own(receiver: &Receiver<Command>, mut gain: f32, seed: u64) {
     loop {
         let playing = opened.as_ref().is_some_and(|opened| opened.playing);
         let next = if playing {
-            receiver.recv_timeout(CHECK_IDLE_EVERY)
+            receiver.recv_timeout(REST_AFTER)
         } else {
             receiver.recv().map_err(|_| RecvTimeoutError::Disconnected)
         };
@@ -115,7 +118,7 @@ fn own(receiver: &Receiver<Command>, mut gain: f32, seed: u64) {
                 if let Command::Gain(new) = command {
                     gain = new;
                 }
-                if opened.is_none() && !unavailable && makes_sound(&command) {
+                if opened.is_none() && !unavailable && wakes(&command) {
                     opened = open(gain, seed);
                     unavailable = opened.is_none();
                 }
@@ -135,7 +138,7 @@ fn own(receiver: &Receiver<Command>, mut gain: f32, seed: u64) {
 
 impl Opened {
     fn forward(&mut self, command: Command) {
-        if makes_sound(&command) && !self.playing {
+        if wakes(&command) && !self.playing {
             self.playing = match self.stream.play() {
                 Ok(()) => true,
                 Err(error) => {
@@ -163,13 +166,17 @@ impl Opened {
 
 fn open(gain: f32, seed: u64) -> Option<Opened> {
     let device = cpal::default_host().default_output_device()?;
-    let config = match device.default_output_config() {
-        Ok(config) => config.config(),
+    let supported = match device.default_output_config() {
+        Ok(supported) => supported,
         Err(error) => {
             tracing::warn!(%error, "no sound output");
             return None;
         }
     };
+    let mut config = supported.config();
+    if let SupportedBufferSize::Range { min, max } = *supported.buffer_size() {
+        config.buffer_size = BufferSize::Fixed(LOW_LATENCY_FRAMES.clamp(min, max.max(min)));
+    }
     let channels = usize::from(config.channels);
     let mut engine = Engine::new(f64::from(config.sample_rate), seed);
     engine.command(Command::Gain(gain), Instant::now());

@@ -3,7 +3,7 @@ mod limiter;
 mod playing;
 mod room;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use dot_transcript::to_f32;
 
@@ -20,6 +20,7 @@ const BED_SOUND: u64 = 0;
 const SCRAMBLE: u64 = 0x9E37_79B9_7F4A_7C15;
 const MULTIPLIER: u64 = 0x2545_F491_4F6C_DD1D;
 const HALF_RANGE: f64 = 2_147_483_648.0;
+const STALE: Duration = Duration::from_millis(80);
 
 #[derive(Debug)]
 pub(crate) struct Engine {
@@ -58,6 +59,9 @@ impl Engine {
     pub(crate) fn command(&mut self, command: Command, now: Instant) {
         match command {
             Command::Play { voice, sound, at } => {
+                if is_stale(at, voice.delay, now) {
+                    return;
+                }
                 let delay = seconds_to_frames(voice.delay, self.rate);
                 let start = self.frame_of(at, now) + delay;
                 self.start(voice, sound, start);
@@ -179,6 +183,11 @@ impl Random {
         let high = u32::try_from(self.next() >> 32).unwrap_or(0);
         f64::from(high) / HALF_RANGE - 1.0
     }
+}
+
+fn is_stale(at: Instant, delay: f64, now: Instant) -> bool {
+    let due = at + Duration::try_from_secs_f64(delay).unwrap_or_default();
+    now.saturating_duration_since(due) > STALE
 }
 
 #[expect(

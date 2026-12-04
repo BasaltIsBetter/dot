@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 pub(crate) const WORD_GAP: Duration = Duration::from_millis(30);
 pub(crate) const MIN_WORD_GAP: Duration = Duration::from_millis(25);
 pub(crate) const MAX_WORD_LAG: Duration = Duration::from_millis(160);
+pub(crate) const MAX_ROW_LAG: Duration = Duration::from_millis(60);
 const CASCADE_GAP: Duration = Duration::from_millis(45);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,7 +30,12 @@ pub(crate) struct Cascade {
 }
 
 impl WordTicks {
-    pub(crate) fn plan(&mut self, count: u32, sound: u64, now: Instant) -> Planned {
+    pub(crate) fn plan(
+        &mut self,
+        count: u32,
+        (sound, lag): (u64, Duration),
+        now: Instant,
+    ) -> Planned {
         let mut abandoned = Vec::new();
         if count == 0 {
             return Planned {
@@ -38,14 +44,14 @@ impl WordTicks {
             };
         }
         let mut start = self.next_at.map_or(now, |next| next.max(now));
-        if start - now > MAX_WORD_LAG.saturating_sub(MIN_WORD_GAP) {
+        if start - now > lag.saturating_sub(MIN_WORD_GAP) {
             start = self.after_last_heard(now);
             abandoned = self.batches.drain(..).map(|batch| batch.sound).collect();
         }
         self.batches
             .retain(|batch| batch.times.last().is_some_and(|last| *last > now));
 
-        let room = now + MAX_WORD_LAG - start;
+        let room = (now + lag).saturating_duration_since(start);
         let gap = (room / count).clamp(MIN_WORD_GAP, WORD_GAP);
         let fitting = u32::try_from(room.as_nanos() / gap.as_nanos())
             .unwrap_or(u32::MAX)

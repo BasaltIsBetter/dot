@@ -222,3 +222,51 @@ fn the_random_samples_stay_between_minus_one_and_one() {
     let mean = samples.iter().sum::<f64>() / 10_000.0;
     assert!(mean.abs() < 0.05);
 }
+
+#[test]
+fn a_sound_too_late_to_play_on_time_is_skipped() {
+    let (mut engine, now) = engine(0.7);
+    let voice = Cue::BoxHop.voices()[0];
+    let asked = now.checked_sub(Duration::from_millis(200)).unwrap();
+    engine.command(
+        Command::Play {
+            voice,
+            sound: 1,
+            at: asked,
+        },
+        now,
+    );
+    assert_eq!(engine.voice_count(), 0);
+}
+
+#[test]
+fn a_sound_a_little_late_still_plays() {
+    let (mut engine, now) = engine(0.7);
+    let voice = Cue::BoxHop.voices()[0];
+    let asked = now.checked_sub(Duration::from_millis(30)).unwrap();
+    engine.command(
+        Command::Play {
+            voice,
+            sound: 1,
+            at: asked,
+        },
+        now,
+    );
+    assert_eq!(engine.voice_count(), 1);
+}
+
+#[test]
+fn a_late_request_still_plays_its_later_voices() {
+    let (mut engine, now) = engine(0.7);
+    let voice = Cue::BoxHop.voices()[0].delayed(0.15);
+    let asked = now.checked_sub(Duration::from_millis(200)).unwrap();
+    engine.command(
+        Command::Play {
+            voice,
+            sound: 1,
+            at: asked,
+        },
+        now,
+    );
+    assert_eq!(engine.voice_count(), 1);
+}

@@ -4,7 +4,7 @@ mod speaker;
 mod ticks;
 mod voice;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use dot_api::{Toggle, Volume};
 
@@ -14,7 +14,7 @@ pub(crate) use self::speaker::Speaker;
 pub(crate) use self::voice::Voice;
 
 use self::cue::word_tick;
-use self::ticks::{Cascade, WordTicks};
+use self::ticks::{Cascade, MAX_ROW_LAG, MAX_WORD_LAG, WordTicks};
 
 const WRITING_SPEED: f64 = 0.5;
 const PERCENT: f32 = 100.0;
@@ -100,7 +100,7 @@ impl<O: Output> Sounds<O> {
     }
 
     pub(crate) fn write(&mut self, words: u32, pan: f64, now: Instant) {
-        self.tick(1.0, words, (WRITING_SPEED, pan), now);
+        self.ticks(1.0, (words, MAX_WORD_LAG), (WRITING_SPEED, pan), now);
     }
 
     pub(crate) fn tick(
@@ -110,11 +110,21 @@ impl<O: Output> Sounds<O> {
         (speed, pan): (f64, f64),
         now: Instant,
     ) {
+        self.ticks(direction, (count, MAX_ROW_LAG), (speed, pan), now);
+    }
+
+    fn ticks(
+        &mut self,
+        direction: f64,
+        (count, lag): (u32, Duration),
+        (speed, pan): (f64, f64),
+        now: Instant,
+    ) {
         if !self.on || count == 0 {
             return;
         }
         let sound = self.fresh_sound();
-        let planned = self.words.plan(count, sound, now);
+        let planned = self.words.plan(count, (sound, lag), now);
         for abandoned in planned.abandoned {
             self.output.send(Command::Cut(abandoned));
         }

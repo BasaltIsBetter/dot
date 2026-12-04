@@ -61,6 +61,7 @@ impl ClaudeCodeChat {
             .as_deref()
             .ok_or_else(|| failed(ClaudeCodeError::Missing))?;
         let folder = self.folder(project)?;
+        let folder = folder.as_path();
         let sources = self.trust.decided_sources(folder);
         let handed = self.handed(folder, sources);
         let servers = servers(self.agents_of(project, NOTHING_TYPED), false);

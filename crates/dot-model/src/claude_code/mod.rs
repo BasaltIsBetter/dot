@@ -51,6 +51,7 @@ pub(crate) use self::memory::Kept;
 
 pub(crate) const EXIT_GRACE: Duration = Duration::from_secs(5);
 pub(crate) const NEW_LINE: &[u8] = b"\n";
+const SCRATCH: &str = "scratch";
 
 pub(crate) struct ClaudeCodeChat {
     program: Option<PathBuf>,
@@ -179,7 +180,7 @@ impl ClaudeCodeChat {
             .program
             .as_deref()
             .ok_or_else(|| failed(ClaudeCodeError::Missing))?;
-        let folder = self.folder(hands.toolbox.folder())?.to_path_buf();
+        let folder = self.folder(hands.toolbox.folder())?;
         let folder = folder.as_path();
         let sources = self.trust.sources(folder, hands.permissions, cancellation);
         if cancellation.is_cancelled() {
@@ -318,17 +319,19 @@ impl ClaudeCodeChat {
 }
 
 impl ClaudeCodeChat {
-    fn folder<'a>(&'a self, project: Option<&'a Path>) -> Result<&'a Path, ReplyError> {
+    fn folder(&self, project: Option<&Path>) -> Result<PathBuf, ReplyError> {
         if let Some(project) = project {
-            return Ok(project);
+            return Ok(project.to_path_buf());
         }
-        let workspace = self
-            .workspace
-            .as_deref()
+        let scratch = scratch(self.workspace.as_deref())
             .ok_or_else(|| failed(ClaudeCodeError::NoWorkspace))?;
-        fs::create_dir_all(workspace).map_err(failed)?;
-        Ok(workspace)
+        fs::create_dir_all(&scratch).map_err(failed)?;
+        Ok(scratch)
     }
+}
+
+pub(crate) fn scratch(workspace: Option<&Path>) -> Option<PathBuf> {
+    workspace.map(|workspace| workspace.join(SCRATCH))
 }
 
 #[cfg(test)]

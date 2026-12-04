@@ -67,7 +67,7 @@ fn starts_claude_code_bare_without_reaching_for_a_model() {
 }
 
 #[test]
-fn runs_in_the_project_and_else_in_dot_s_workspace() {
+fn runs_in_the_project_and_else_in_dot_s_empty_scratch_folder() {
     let claude = answering("catalog-folder");
     let project = claude.workspace().join("project");
     fs::create_dir_all(&project).unwrap();
@@ -87,7 +87,7 @@ fn runs_in_the_project_and_else_in_dot_s_workspace() {
     let in_workspace = claude.read("folder.txt");
     assert_eq!(
         Path::new(in_workspace.trim()).canonicalize().unwrap(),
-        claude.workspace().canonicalize().unwrap()
+        claude.works_in().canonicalize().unwrap()
     );
 }
 
@@ -105,7 +105,7 @@ fn only_claude_code_has_skills() {
 
         assert_eq!(refused.failure(), CatalogFailure::NotThroughClaudeCode);
     }
-    assert!(!claude.workspace().join("arguments.txt").exists());
+    assert!(!claude.works_in().join("arguments.txt").exists());
 }
 
 #[test]

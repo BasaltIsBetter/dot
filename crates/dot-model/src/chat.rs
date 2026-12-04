@@ -87,12 +87,13 @@ impl<T: Toolbox, C: Compactor> ClaudeChat<T, C> {
     /// conversation is summarized, how outputs are shortened and which skills and agents Claude
     /// is told of through Claude Code, until [`Chat::tune`] changes it. `claude_code` is the path
     /// of Claude Code's `claude` program, `None` when it is not installed. `workspace` is a
-    /// folder of Dot's own, where Claude Code runs when `toolbox` has no folder; it is created
-    /// at the first reply that needs it. `shell` is the path of Dot's stand-in for the shell of
-    /// Claude Code's commands, which shortens what they print; without it they print as they
-    /// are. `toolbox` runs Claude's tools through the Messages API
-    /// and tells both ways which folder Claude works in. `compactor` shortens what Claude reads
-    /// from commands and searches.
+    /// folder of Dot's own; when `toolbox` has no folder, Claude Code runs in its `scratch`
+    /// folder, empty and created at the first reply that needs it, never in `workspace` itself,
+    /// where Dot keeps what Claude must not read or change unasked. `shell` is the path of Dot's
+    /// stand-in for the shell of Claude Code's commands, which shortens what they print; without
+    /// it they print as they are. `toolbox` runs Claude's tools through the Messages API and
+    /// tells both ways which folder Claude works in. `compactor` shortens what Claude reads from
+    /// commands and searches.
     #[must_use]
     pub fn new(
         tuning: Tuning,

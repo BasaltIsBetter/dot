@@ -15,7 +15,7 @@ use crate::claude_code::launch::Running;
 use crate::claude_code::listen::{Early, Incoming, QUEUED, read_lines};
 use crate::claude_code::listing::{Inbox, ask};
 use crate::claude_code::project::Trust;
-use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE};
+use crate::claude_code::{ClaudeCodeChat, EXIT_GRACE, scratch};
 
 use self::skills::skills_of;
 
@@ -70,7 +70,7 @@ impl SkillCatalog for ClaudeCodeCatalog {
             .as_deref()
             .ok_or_else(|| silent(ClaudeCodeError::Missing))?;
         let folder = self.folder()?;
-        let launch = self.command(program, folder);
+        let launch = self.command(program, &folder);
         let (running, pipes) = Running::start(launch, cancellation).map_err(silent)?;
 
         let mut stdin = pipes.stdin;
@@ -98,16 +98,14 @@ impl SkillCatalog for ClaudeCodeCatalog {
 }
 
 impl ClaudeCodeCatalog {
-    fn folder(&self) -> Result<&Path, CatalogError> {
+    fn folder(&self) -> Result<PathBuf, CatalogError> {
         if let Some(project) = &self.project {
-            return Ok(project);
+            return Ok(project.clone());
         }
-        let workspace = self
-            .workspace
-            .as_deref()
+        let scratch = scratch(self.workspace.as_deref())
             .ok_or_else(|| silent(ClaudeCodeError::NoWorkspace))?;
-        fs::create_dir_all(workspace).map_err(silent)?;
-        Ok(workspace)
+        fs::create_dir_all(&scratch).map_err(silent)?;
+        Ok(scratch)
     }
 
     fn command(&self, program: &Path, folder: &Path) -> Command {

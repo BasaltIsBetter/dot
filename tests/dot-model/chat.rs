@@ -487,7 +487,7 @@ impl ArgumentsKept {
     }
 
     fn launches(&self) -> String {
-        std::fs::read_to_string(self.workspace.join("arguments.txt")).unwrap()
+        std::fs::read_to_string(self.workspace.join("scratch/arguments.txt")).unwrap()
     }
 }
 
@@ -631,8 +631,8 @@ fn settles_the_conversation_claude_code_carries() {
 #[test]
 fn passes_the_choice_about_instructions_on_to_claude_code() {
     let claude = crate::claude_code::tests::long_conversation("chat-instructions");
-    std::fs::create_dir_all(claude.workspace()).unwrap();
-    std::fs::write(claude.workspace().join("CLAUDE.md"), "Rules.\n").unwrap();
+    std::fs::create_dir_all(claude.works_in()).unwrap();
+    std::fs::write(claude.works_in().join("CLAUDE.md"), "Rules.\n").unwrap();
     let mut handing = claude_code_chat(&claude).instructions(Instructions::HandedByDot);
 
     ask(&mut handing, &Credential::ClaudeCode, "Salut");

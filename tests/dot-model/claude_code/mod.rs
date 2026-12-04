@@ -77,8 +77,12 @@ impl FakeClaude {
         self.folder.join("Application Support/Dot")
     }
 
+    pub(crate) fn works_in(&self) -> PathBuf {
+        self.workspace().join("scratch")
+    }
+
     pub(crate) fn read(&self, name: &str) -> String {
-        fs::read_to_string(self.workspace().join(name)).unwrap()
+        fs::read_to_string(self.works_in().join(name)).unwrap()
     }
 }
 
@@ -641,6 +645,30 @@ fn runs_claude_code_in_the_project_folder() {
 }
 
 #[test]
+fn runs_claude_code_without_a_project_in_an_empty_folder_apart_from_dot_s_own() {
+    let claude = FakeClaude::printing(
+        "no-project",
+        &whole_reply(),
+        "pwd -P > ../where.txt; ls -A > ../listed.txt",
+    );
+    fs::create_dir_all(claude.workspace().join("sessions/kept")).unwrap();
+    fs::write(claude.workspace().join("prompts.json"), "[]").unwrap();
+
+    reply_to(&mut claude.chat(), "Salut").0.unwrap();
+
+    let ran_in = fs::read_to_string(claude.workspace().join("where.txt")).unwrap();
+    assert_eq!(
+        PathBuf::from(ran_in.trim()),
+        fs::canonicalize(claude.works_in()).unwrap()
+    );
+    let listed = fs::read_to_string(claude.workspace().join("listed.txt")).unwrap();
+    assert_eq!(
+        listed.lines().collect::<Vec<_>>(),
+        ["arguments.txt", "prompt.txt"]
+    );
+}
+
+#[test]
 fn answers_a_request_dot_does_not_handle_with_an_error() {
     let other =
         r#"{"type":"control_request","request_id":"req-9","request":{"subtype":"hook_callback"}}"#;
@@ -846,8 +874,8 @@ END
 const HOUSE_RULES: &str = "# House rules\n\nEvery answer ends with `-- checked`.\n";
 
 fn with_house_rules(claude: &FakeClaude) {
-    fs::create_dir_all(claude.workspace()).unwrap();
-    fs::write(claude.workspace().join("CLAUDE.md"), HOUSE_RULES).unwrap();
+    fs::create_dir_all(claude.works_in()).unwrap();
+    fs::write(claude.works_in().join("CLAUDE.md"), HOUSE_RULES).unwrap();
 }
 
 #[test]
@@ -874,9 +902,9 @@ fn hands_the_instructions_of_its_folder_over_at_every_launch_when_asked_to() {
 #[test]
 fn launches_with_the_largest_instructions_it_hands_over() {
     let claude = long_conversation("largest-instructions");
-    fs::create_dir_all(claude.workspace()).unwrap();
+    fs::create_dir_all(claude.works_in()).unwrap();
     fs::write(
-        claude.workspace().join("CLAUDE.md"),
+        claude.works_in().join("CLAUDE.md"),
         vec![b'a'; usize::try_from(crate::claude_code::launch::LARGEST_INSTRUCTIONS).unwrap()],
     )
     .unwrap();
@@ -930,7 +958,7 @@ fn shows_what_a_command_of_claude_code_prints_while_it_runs() {
         Some(workspace.clone()),
         Some(PathBuf::from("/bin/sh")),
     );
-    let address_file = workspace.join("live.txt");
+    let address_file = workspace.join("scratch/live.txt");
 
     let (result, heard) = thread::scope(|scope| {
         scope.spawn(|| {
@@ -950,7 +978,7 @@ fn shows_what_a_command_of_claude_code_prints_while_it_runs() {
             thread::sleep(Duration::from_millis(300));
             let mut live = dot_process::LiveOutput::connect(&address, "touch a.txt").unwrap();
             live.send(b"\x1b[32mtouched\x1b[0m a.txt\n");
-            fs::write(workspace.join("sent.txt"), "").unwrap();
+            fs::write(workspace.join("scratch/sent.txt"), "").unwrap();
         });
         reply_to(&mut chat, "Salut")
     });
@@ -1234,7 +1262,7 @@ fn keeps_listing_what_the_conversation_named_until_it_starts_over() {
             .unwrap()
     };
 
-    fs::remove_file(claude.workspace().join("received.txt")).unwrap();
+    fs::remove_file(claude.works_in().join("received.txt")).unwrap();
     reply_to(&mut chat, "and now?").0.unwrap();
     let still_named = denied_after(&claude);
     chat.reset();
@@ -1300,9 +1328,9 @@ fn brings_the_agents_of_containers_along_once_the_user_names_one() {
 }
 
 fn bringing_a_server(claude: &FakeClaude) {
-    fs::create_dir_all(claude.workspace()).unwrap();
+    fs::create_dir_all(claude.works_in()).unwrap();
     fs::write(
-        claude.workspace().join(".mcp.json"),
+        claude.works_in().join(".mcp.json"),
         r#"{"mcpServers": {"x": {"command": "/bin/sh"}}}"#,
     )
     .unwrap();
@@ -1356,7 +1384,7 @@ fn starts_with_the_project_s_settings_when_the_user_allows_them() {
 fn hands_the_project_s_instructions_over_when_its_settings_are_left_out() {
     let claude = FakeClaude::printing("project-instructions", &whole_reply(), "");
     bringing_a_server(&claude);
-    fs::write(claude.workspace().join("CLAUDE.md"), "Write tests first.").unwrap();
+    fs::write(claude.works_in().join("CLAUDE.md"), "Write tests first.").unwrap();
 
     let (result, _) = reply_with(
         &mut claude.chat(),
@@ -1373,7 +1401,7 @@ fn hands_the_project_s_instructions_over_when_its_settings_are_left_out() {
 fn leaves_the_instructions_to_claude_code_when_it_loads_the_project_s_settings() {
     let claude = FakeClaude::printing("project-instructions-loaded", &whole_reply(), "");
     bringing_a_server(&claude);
-    fs::write(claude.workspace().join("CLAUDE.md"), "Write tests first.").unwrap();
+    fs::write(claude.works_in().join("CLAUDE.md"), "Write tests first.").unwrap();
 
     let (result, _) = reply_with(
         &mut claude.chat(),
@@ -1446,7 +1474,7 @@ fn starts_nothing_when_the_reply_is_stopped_during_the_question() {
     let result = claude.chat().reply(typed("Salut"), &hands, &mut |_| {});
 
     assert_eq!(result.unwrap_err().failure(), ReplyFailure::Stopped);
-    assert!(!claude.workspace().join("arguments.txt").exists());
+    assert!(!claude.works_in().join("arguments.txt").exists());
 }
 
 const SKILL_LOADED: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_s1","content":"Launching skill: tdd"}]},"parent_tool_use_id":null,"tool_use_result":{"success":true,"commandName":"tdd"}}"#;

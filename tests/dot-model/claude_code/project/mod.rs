@@ -183,3 +183,22 @@ fn summarizes_with_every_source_once_the_project_is_trusted() {
 
     assert_eq!(trust.decided_sources(&scratch.0), Sources::All);
 }
+
+#[test]
+fn starts_with_the_user_s_settings_only_without_asking_when_a_file_cannot_be_read() {
+    let scratch = Scratch::new("trust-unreadable");
+    fs::create_dir_all(scratch.0.join(".claude")).unwrap();
+    fs::write(
+        scratch.0.join(".claude/settings.json"),
+        r#"{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "id #\ud800"}]}]}}"#,
+    )
+    .unwrap();
+    let mut trust = Trust::default();
+    let answering = Answering::with(Decision::Allow);
+
+    let sources = trust.sources(&scratch.0, &answering, &Cancellation::new());
+
+    assert_eq!(sources, Sources::UserOnly);
+    assert_eq!(answering.asked(), Vec::<Permission>::new());
+    assert_eq!(trust.decided_sources(&scratch.0), Sources::UserOnly);
+}

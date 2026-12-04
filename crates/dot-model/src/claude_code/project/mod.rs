@@ -1,10 +1,11 @@
+mod lines;
 mod shipped;
 
 use std::path::{Path, PathBuf};
 
 use dot_api::{Action, Cancellation, Decision, Permission, Permissions};
 
-use self::shipped::{Shipped, shipped};
+use self::shipped::{Shipped, Unreadable, shipped};
 
 const PERMISSION_ID: &str = "dot-project-settings";
 const SETTING_SOURCES: &str = "--setting-sources";
@@ -56,8 +57,10 @@ impl Trust {
         permissions: &dyn Permissions,
         cancellation: &Cancellation,
     ) -> Sources {
-        let Some(shipped) = shipped(folder, self.home.as_deref()) else {
-            return Sources::All;
+        let shipped = match shipped(folder, self.home.as_deref()) {
+            Ok(Some(shipped)) => shipped,
+            Ok(None) => return Sources::All,
+            Err(unreadable) => return refused(&unreadable),
         };
         if let Some(sources) = self.decided_for(&shipped) {
             return sources;
@@ -84,10 +87,11 @@ impl Trust {
     }
 
     pub(crate) fn decided_sources(&self, folder: &Path) -> Sources {
-        let Some(shipped) = shipped(folder, self.home.as_deref()) else {
-            return Sources::All;
-        };
-        self.decided_for(&shipped).unwrap_or(Sources::UserOnly)
+        match shipped(folder, self.home.as_deref()) {
+            Ok(Some(shipped)) => self.decided_for(&shipped).unwrap_or(Sources::UserOnly),
+            Ok(None) => Sources::All,
+            Err(unreadable) => refused(&unreadable),
+        }
     }
 
     pub(crate) fn forget(&mut self) {
@@ -102,6 +106,14 @@ impl Trust {
             })
             .map(|decided| decided.sources)
     }
+}
+
+fn refused(Unreadable(path): &Unreadable) -> Sources {
+    tracing::warn!(
+        path = %path.display(),
+        "Dot cannot read this project file whole: Claude Code starts with the user's settings only"
+    );
+    Sources::UserOnly
 }
 
 #[cfg(test)]

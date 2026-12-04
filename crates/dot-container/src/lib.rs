@@ -13,7 +13,7 @@
 //! no capability, gains no privilege, runs as the user, cannot change its image, and sees of this
 //! machine only the project's folder, read-only unless the agent's file says otherwise; even
 //! then, what the project holds of what runs later on this machine (`.git`, `.claude`, `.cargo`,
-//! `.vscode`, `.envrc`) stays read-only. Agents are never read from a project: opening one must
+//! `.vscode`, `.envrc`, git hook managers, `.mcp.json`, mise) stays read-only. Agents are never read from a project: opening one must
 //! not decide which images run or what they may see.
 //!
 //! [`serve`] offers the same calls to Claude over the Model Context Protocol; the `dot-agents`

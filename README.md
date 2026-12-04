@@ -91,7 +91,7 @@ The container has no privilege (`--cap-drop ALL`, `no-new-privileges`), runs as 
 only the project, at the same path as on the machine; the whole home folder, the root of the disk
 and a folder holding the agents' descriptions are refused. Inside, Claude Code asks for no
 permission: the container bounds the agent. An agent in `write` can change the project, but `.git`,
-`.claude`, `.cargo`, `.vscode` and `.envrc` at its top stay read-only when they exist (so it cannot
+`.claude`, `.cargo`, `.vscode`, `.envrc`, `.husky`, `.mcp.json` and the like at its top stay read-only when they exist (so it cannot
 commit); it can still create them when missing, and change the project's code, which runs later on
 the machine. Claude can call the agents in Dot when `dot-agents` sits beside `dot` and the
 connection goes through Claude Code; not yet with an API key. Unless the Agents setting says

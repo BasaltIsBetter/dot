@@ -94,7 +94,7 @@ O contêiner não tem nenhum privilégio (`--cap-drop ALL`, `no-new-privileges`)
 identidade do usuário e só enxerga o projeto, no mesmo caminho que na máquina; a pasta pessoal
 inteira, a raiz do disco e uma pasta que contém as descrições dos agentes são recusadas. Lá dentro,
 o Claude Code não pede permissão: é o contêiner que limita o agente. Um agente em `write` pode mudar
-o projeto, mas `.git`, `.claude`, `.cargo`, `.vscode` e `.envrc` na raiz dele ficam somente leitura
+o projeto, mas `.git`, `.claude`, `.cargo`, `.vscode`, `.envrc`, `.husky`, `.mcp.json` e afins na raiz dele ficam somente leitura
 quando existem (então ele não pode fazer commits); ainda pode criá-los se faltarem, e mudar o código
 do projeto, que depois roda na máquina. O Claude pode chamar os agentes no Dot quando `dot-agents`
 está ao lado de `dot` e a conexão passa pelo Claude Code; ainda não com uma chave de API. A menos

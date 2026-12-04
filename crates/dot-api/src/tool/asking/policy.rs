@@ -2,16 +2,26 @@ use std::path::{Component, Path};
 
 use crate::tool::asking::permission::{Action, Grant, PermissionMode};
 
-const PROTECTED_FOLDERS: [&str; 4] = [".git", ".claude", ".cargo", ".vscode"];
-const PROTECTED_FILES: [&str; 1] = [".envrc"];
+const PROTECTED_FOLDERS: [&str; 5] = [".git", ".claude", ".cargo", ".vscode", ".husky"];
+const PROTECTED_FILES: [&str; 8] = [
+    ".envrc",
+    ".mcp.json",
+    ".pre-commit-config.yaml",
+    "lefthook.yml",
+    ".lefthook.yml",
+    "lefthook-local.yml",
+    "mise.toml",
+    ".mise.toml",
+];
 const DOT: char = '.';
 
 /// The one place that decides what Claude may do without asking, for one window.
 ///
 /// Built from the [`PermissionMode`] of the user's settings, it gathers the "yes, always"
-/// answers the user gives along the way. Changes to what makes code run later in the folder (git hooks and
-/// settings, Claude Code, Cargo and editor settings, `.envrc`) are protected: a "yes, always" on
-/// the folder's changes does not cover them, each asks for itself. Starting Claude Code with the
+/// answers the user gives along the way. Changes to what makes code run later in the folder (git
+/// hooks and settings, git hook managers, Claude Code and its MCP servers, Cargo, editor, direnv
+/// and mise settings) are protected: a "yes, always" on the folder's changes does not cover
+/// them, each asks for itself. Starting Claude Code with the
 /// settings a project brings along ([`Action::TrustProject`]) is never allowed by
 /// [`PermissionMode::Bypass`]: only a "yes, always" for that project covers it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,9 +104,10 @@ impl Policy {
 }
 
 /// Returns whether changing `path`, inside the session's folder, can make code run later:
-/// anything in a `.git`, `.claude`, `.cargo` or `.vscode` folder, or a `.envrc` file, whatever
-/// the case of their names: the disks of macOS do not tell `.GIT` from `.git`, nor `.vſcode`
-/// (long s) from `.vscode`.
+/// anything in a `.git`, `.claude`, `.cargo`, `.vscode` or `.husky` folder, or a `.envrc`,
+/// `.mcp.json`, `.pre-commit-config.yaml`, `lefthook.yml`, `.lefthook.yml`, `lefthook-local.yml`,
+/// `mise.toml` or `.mise.toml` file, whatever the case of their names: the disks of macOS do not
+/// tell `.GIT` from `.git`, nor `.vſcode` (long s) from `.vscode`.
 ///
 /// Names are compared as the disk would: invisible characters left out, letters folded by
 /// Unicode case. Any other name that starts with a dot and holds a character beyond ASCII is

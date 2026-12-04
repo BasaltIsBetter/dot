@@ -57,8 +57,41 @@ fn always_on_changes_never_covers_a_protected_file() {
         ".vscode/tasks.json",
         ".envrc",
         "tools/.envrc",
+        ".husky/pre-commit",
+        ".mcp.json",
+        ".pre-commit-config.yaml",
+        "lefthook.yml",
+        ".lefthook.yml",
+        "lefthook-local.yml",
+        "mise.toml",
+        ".mise.toml",
+        ".config/mise.toml",
     ] {
         assert_eq!(policy.judge(&change(path)), Verdict::Ask, "{path}");
+    }
+}
+
+#[test]
+fn protects_hook_managers_mcp_servers_and_mise_whatever_the_case() {
+    for path in [
+        ".HUSKY/pre-push",
+        "web/.husky/_/husky.sh",
+        ".MCP.json",
+        "Lefthook.YML",
+        "MISE.toml",
+        ".Pre-Commit-Config.yaml",
+    ] {
+        assert!(is_protected(path), "{path}");
+    }
+    for path in [
+        "husky/pre-commit",
+        "docs/mcp.json",
+        ".mcp.json.example",
+        "lefthook.yml.bak",
+        "src/mise.rs",
+        ".pre-commit-config.yml.orig",
+    ] {
+        assert!(!is_protected(path), "{path}");
     }
 }
 

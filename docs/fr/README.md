@@ -94,7 +94,7 @@ Le conteneur n'a aucun privilège (`--cap-drop ALL`, `no-new-privileges`), tourn
 l'utilisateur et ne voit que le projet, au même chemin que sur la machine ; le dossier personnel
 entier, la racine du disque et un dossier qui contient les descriptions des agents sont refusés.
 Dedans, Claude Code ne demande pas de permission : c'est le conteneur qui borne l'agent. Un agent en
-`write` peut changer le projet, mais `.git`, `.claude`, `.cargo`, `.vscode` et `.envrc` à sa racine
+`write` peut changer le projet, mais `.git`, `.claude`, `.cargo`, `.vscode`, `.envrc`, `.husky`, `.mcp.json` et leurs semblables à sa racine
 restent en lecture seule quand ils existent (il ne peut donc pas commiter) ; il peut encore les créer
 s'ils manquent, et changer le code du projet, qui tourne ensuite sur la machine. Claude peut appeler
 les agents dans Dot quand `dot-agents` est à côté de `dot` et que la connexion passe par Claude

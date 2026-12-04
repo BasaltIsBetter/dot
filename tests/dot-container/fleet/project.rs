@@ -85,10 +85,10 @@ fn a_project_that_holds_the_agents_is_refused_even_before_they_exist() {
 #[test]
 fn finds_what_decides_what_runs_later_at_the_top_of_the_project() {
     let scratch = Scratch::new("project-protected");
-    for folder in [".git", ".claude", "src", ".github"] {
+    for folder in [".git", ".claude", "src", ".github", ".husky"] {
         fs::create_dir(scratch.path().join(folder)).unwrap();
     }
-    for file in [".envrc", ".gitignore", "Cargo.toml"] {
+    for file in [".envrc", ".gitignore", "Cargo.toml", ".mcp.json"] {
         scratch.write(file, "");
     }
     let project = Project::new(scratch.path(), None, None).unwrap();
@@ -101,7 +101,13 @@ fn finds_what_decides_what_runs_later_at_the_top_of_the_project() {
         .collect();
     assert_eq!(
         names,
-        [Path::new(".claude"), Path::new(".envrc"), Path::new(".git")]
+        [
+            Path::new(".claude"),
+            Path::new(".envrc"),
+            Path::new(".git"),
+            Path::new(".husky"),
+            Path::new(".mcp.json")
+        ]
     );
 }
 

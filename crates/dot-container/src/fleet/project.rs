@@ -70,9 +70,9 @@ impl Project {
     }
 
     /// What, at the top of the project, decides what runs later on this machine, as Dot protects
-    /// it (`.git`, `.claude`, `.cargo`, `.vscode`, `.envrc`): an agent that may change the
-    /// project sees these read-only. What is missing is not created: an agent can still create
-    /// it, as it can change them deeper in the project.
+    /// it ([`dot_api::is_protected`]: `.git`, `.claude`, `.envrc`, `.mcp.json`…): an agent that
+    /// may change the project sees these read-only. What is missing is not created: an agent can
+    /// still create it, as it can change them deeper in the project.
     ///
     /// # Errors
     ///

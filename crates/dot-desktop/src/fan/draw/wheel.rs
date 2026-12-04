@@ -41,7 +41,6 @@ impl Fan {
         pen.figure(Outline::Ring(dashed), gate_paint);
         pen.figure(disc(pen.points(ORIGIN_RADIUS)), Paint::ink(Ink::Full));
 
-        self.write_labels(pen, aim, look.translator);
         if let Some(index) = aim
             .sector
             .filter(|&index| self.sectors[index].refusal.is_none())
@@ -75,6 +74,7 @@ impl Fan {
             pen.figure(link, paint);
         }
 
+        self.write_labels(pen, aim, look.translator);
         let offset = pen.points(READOUT_OFFSET);
         let readout = self.wheel_readout(aim, look);
         pen.readout([self.hand[0] + offset, self.hand[1] + offset], readout);
@@ -94,7 +94,7 @@ impl Fan {
             };
             let at = point_at(self.origin, sector.degrees, pen.points(LABEL_RADIUS));
             let name = named(sector.choice, translator);
-            pen.write(at, anchor_for(sector.degrees), vec![Span::new(name, ink)]);
+            pen.write_on_a_plate(at, anchor_for(sector.degrees), vec![Span::new(name, ink)]);
         }
     }
 

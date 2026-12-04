@@ -119,6 +119,10 @@ impl Fan {
             .map(|(scale, _)| (scale.visual_of(scale.picked(self.hand)), scale.dial.count()))
     }
 
+    pub(crate) const fn shows_a_scale(&self) -> bool {
+        self.menu.is_some()
+    }
+
     pub(crate) fn is_moving(&self, now: Instant) -> bool {
         let since = |at: Instant| now.saturating_duration_since(at) < FADE;
         since(self.opened_at) || self.menu.is_some_and(|(_, at)| since(at))

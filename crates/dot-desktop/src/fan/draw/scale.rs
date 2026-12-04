@@ -11,7 +11,8 @@ const ACROSS_BACKDROP: [f32; 4] = [70.0, 24.0, 70.0, 40.0];
 const DOWN_BACKDROP: [f32; 4] = [100.0, 22.0, 30.0, 22.0];
 const TICK: f32 = 5.0;
 const TICK_STROKE: f32 = 1.5;
-const CURRENT_RADIUS: f32 = 3.0;
+const CURSOR_REACH: f32 = 9.0;
+const CURSOR_STROKE: f32 = 2.5;
 const LABEL_GAP: f32 = 18.0;
 const ACROSS_READOUT_BELOW: f32 = 48.0;
 const DOWN_READOUT_BESIDE: f32 = 32.0;
@@ -48,10 +49,16 @@ impl Fan {
         pen.figure(line, Paint::ink(Ink::Faint));
 
         let picked = scale.picked(self.hand);
+        let reached = Outline::Segment {
+            from: scale.point(scale.visual_of(0)),
+            to: scale.point(scale.visual_of(picked)),
+            width: pen.stroke(),
+        };
+        pen.figure(reached, Paint::ink(Ink::Live));
         for visual in 0..scale.dial.count() {
-            let value = scale.visual_of(visual);
-            draw_step(pen, scale, (visual, value == picked), translator);
+            draw_step(pen, scale, (visual, picked), translator);
         }
+        draw_cursor(pen, scale, picked);
 
         let mut readout = vec![figure(shown_name(scale.dial, picked, translator))];
         if picked == scale.current {
@@ -72,30 +79,27 @@ impl Fan {
 fn draw_step(
     pen: &mut Pen<'_>,
     scale: &Scale,
-    (visual, picked): (usize, bool),
+    (visual, picked): (usize, usize),
     translator: &impl Translator,
 ) {
     let across = scale.dial.is_across();
     let value = scale.visual_of(visual);
     let [x, y] = scale.point(visual);
-    let tick = pen.points(TICK);
-    let (from, to) = if across {
-        ([x, y - tick], [x, y + tick])
-    } else {
-        ([x - tick, y], [x + tick, y])
-    };
-    let tick_ink = if picked { Ink::Live } else { Ink::Faint };
-    let width = pen.points(TICK_STROKE);
-    pen.figure(Outline::Segment { from, to, width }, Paint::ink(tick_ink));
-    if value == scale.current {
-        let dot = Outline::Disc {
-            centre: [x, y],
-            radius: pen.points(CURRENT_RADIUS),
+    if value != picked {
+        let tick_ink = if value < picked {
+            Ink::Live
+        } else {
+            Ink::Faint
         };
-        pen.figure(dot, Paint::ink(Ink::Full));
+        let tick = across_the_line(
+            scale,
+            [x, y],
+            [TICK, TICK_STROKE].map(|size| pen.points(size)),
+        );
+        pen.figure(tick, Paint::ink(tick_ink));
     }
 
-    let ink = if picked {
+    let ink = if value == picked {
         Ink::Live
     } else if value == scale.current {
         Ink::Full
@@ -109,6 +113,21 @@ fn draw_step(
     } else {
         pen.write([x - gap, y], Anchor::End, label);
     }
+}
+
+fn draw_cursor(pen: &mut Pen<'_>, scale: &Scale, picked: usize) {
+    let at = scale.point(scale.visual_of(picked));
+    let size = [CURSOR_REACH, CURSOR_STROKE].map(|size| pen.points(size));
+    pen.figure(across_the_line(scale, at, size), Paint::ink(Ink::Live));
+}
+
+fn across_the_line(scale: &Scale, [x, y]: [f32; 2], [reach, width]: [f32; 2]) -> Outline {
+    let (from, to) = if scale.dial.is_across() {
+        ([x, y - reach], [x, y + reach])
+    } else {
+        ([x - reach, y], [x + reach, y])
+    };
+    Outline::Segment { from, to, width }
 }
 
 fn shown_name(dial: Dial, value: usize, translator: &impl Translator) -> String {

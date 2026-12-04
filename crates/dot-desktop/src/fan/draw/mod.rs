@@ -109,12 +109,24 @@ impl Pen<'_> {
         if spans.is_empty() {
             return;
         }
+        let width = self.width_of(&spans) + 2.0 * self.points(READOUT_PADDING);
+        let rightmost = self.layout.width() - width - self.points(READOUT_OFFSET);
+        let left = left.min(rightmost);
+        let middle = top.round() + self.points(READOUT_HEIGHT) / 2.0;
+        self.write_on_a_plate([left, middle], Anchor::Start, spans);
+    }
+
+    fn write_on_a_plate(&mut self, [x, middle]: [f32; 2], anchor: Anchor, spans: Vec<Span>) {
         let padding = self.points(READOUT_PADDING);
         let width = self.width_of(&spans) + 2.0 * padding;
-        let rightmost = self.layout.width() - width - self.points(READOUT_OFFSET);
-        let left = left.min(rightmost).round();
-        let top = top.round();
+        let left = match anchor {
+            Anchor::Start => x,
+            Anchor::Middle => x - width / 2.0,
+            Anchor::End => x - width,
+        }
+        .round();
         let height = self.points(READOUT_HEIGHT);
+        let top = (middle - height / 2.0).round();
         let plate = Outline::Plate {
             left,
             top,

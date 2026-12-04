@@ -115,6 +115,9 @@ impl<P: Parts> DesktopApp<'_, P> {
         if over_text && !opened {
             return None;
         }
+        if self.fan.as_ref().is_some_and(Fan::shows_a_scale) {
+            return None;
+        }
         let live = opened || browsing || (chatting && conversation.is_dragging());
         let scale = to_f32(self.window.scale_factor) * self.size();
         Some(Pointer::at(cursor, scale, live))

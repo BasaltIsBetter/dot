@@ -50,8 +50,14 @@ fn draws_a_backdrop_two_circles_the_centre_and_four_labels() {
             },
         ]
     );
-    assert_eq!(shown.figures.len(), 4);
+    assert_eq!(shown.figures.len(), 8);
     assert_eq!(shown.figures[0].color, Paint::veil(230));
+    assert!(
+        shown.figures[4..]
+            .iter()
+            .all(|figure| matches!(figure.outline, Outline::Plate { .. })
+                && figure.color == Paint::veil(OPAQUE))
+    );
     assert_eq!(
         texts(&shown),
         ["⌫ fan-clear", "◇ fan-effort", "◆ fan-model", "◈ fan-skills"]
@@ -69,8 +75,46 @@ fn labels_sit_on_their_circle_anchored_away_from_the_centre() {
     let model = &shown.overlay[2];
     let up = point_at(ORIGIN, -90.0, 60.0);
     assert!(clear.left < up[0] && clear.left > up[0] - 100.0);
-    assert!((effort.left - point_at(ORIGIN, 0.0, 60.0)[0].round()).abs() < 1.0);
+    assert!((effort.left - (point_at(ORIGIN, 0.0, 60.0)[0].round() + 3.0)).abs() < 1.0);
     assert!(model.left < point_at(ORIGIN, 180.0, 60.0)[0]);
+}
+
+#[test]
+fn each_label_sits_on_a_plate_drawn_over_the_lines_it_crosses() {
+    let now = Instant::now();
+    let mut fan = fan_at(now, None);
+    fan.move_to(point_at(ORIGIN, 0.0, 80.0), now);
+
+    let shown = drawn(&fan, settled(now));
+
+    let link = shown
+        .figures
+        .iter()
+        .position(|figure| matches!(figure.outline, Outline::Segment { .. }))
+        .unwrap();
+    let plates: Vec<(usize, Outline)> = shown
+        .figures
+        .iter()
+        .enumerate()
+        .filter(|(_, figure)| matches!(figure.outline, Outline::Plate { .. }))
+        .map(|(at, figure)| (at, figure.outline))
+        .collect();
+    assert_eq!(plates.len(), 5);
+    assert!(plates.iter().all(|&(at, _)| at > link));
+    for (&(_, plate), label) in plates.iter().zip(&shown.overlay) {
+        let Outline::Plate {
+            left,
+            right,
+            top,
+            bottom,
+        } = plate
+        else {
+            unreachable!()
+        };
+        let placed = &label.lines[0];
+        assert!(label.left > left && label.left < right);
+        assert!(placed.top >= top - 1.0 && placed.top < bottom);
+    }
 }
 
 #[test]

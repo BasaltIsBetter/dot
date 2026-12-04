@@ -100,6 +100,21 @@ fn the_pointer_is_live_while_the_wheel_is_open() {
 }
 
 #[test]
+fn the_pointer_gives_way_to_the_bar_once_a_scale_opens() {
+    let mut app = connected_with_status();
+    opened(&mut app);
+    let inside = toward(&app, 50.0, 60.0);
+    point(&mut app, inside);
+    assert!(canvas_of(&app).pointer.is_some());
+
+    let past = toward(&app, 0.0, 100.0);
+    point(&mut app, past);
+
+    assert!(app.fan.as_ref().is_some_and(Fan::shows_a_scale));
+    assert_eq!(canvas_of(&app).pointer, None);
+}
+
+#[test]
 fn a_wheel_released_in_place_stays_open_until_a_right_click() {
     let mut app = connected_with_status();
     opened(&mut app);

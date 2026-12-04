@@ -6,7 +6,7 @@ use dot_api::{Action, Permission, Questions, ToolKind, Toolbox};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::neighbours::{MESSAGE_TOOL, SERVER};
+use crate::neighbours::{AGENTS_ASK_TOOL, MESSAGE_TOOL, SERVER};
 use crate::question::{ASK_USER_QUESTION, questions_of};
 use crate::tool::described;
 
@@ -77,7 +77,7 @@ impl ControlRequest {
     pub(crate) fn uses_dot_s_tool(&self) -> bool {
         let request = &self.request;
         request.subtype == CAN_USE_TOOL
-            && request.tool_name == MESSAGE_TOOL
+            && [MESSAGE_TOOL, AGENTS_ASK_TOOL].contains(&request.tool_name.as_str())
             && request
                 .mcp_server
                 .as_ref()

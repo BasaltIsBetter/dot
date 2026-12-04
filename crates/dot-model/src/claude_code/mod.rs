@@ -193,7 +193,7 @@ impl ClaudeCodeChat {
         let handed = self.handed(folder, sources);
         let typed_text = prompt.text.get(..typed).unwrap_or_default();
         let agents = self.agents_of(hands.toolbox.folder(), typed_text);
-        let servers = servers(agents, hands.neighbours.is_some());
+        let servers = servers(agents, true);
         let told = (handed.as_ref(), servers.as_deref());
         let options = self.options(told, sources, self.summary_window(), live.as_ref());
         let launch = command(program, folder, self.model.id, self.effort, options);

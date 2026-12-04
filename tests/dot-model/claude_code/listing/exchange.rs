@@ -143,7 +143,7 @@ fn asks_what_claude_code_has_then_hides_all_but_what_was_named() {
     assert_eq!(
         claude.settings(),
         Some(&json!({
-            "skillOverrides": {"compact": "off", "m01-ownership": "off", "simplify": "off"},
+            "skillOverrides": {"compact": "name-only", "m01-ownership": "name-only", "simplify": "name-only"},
             "skillListingBudgetFraction": 1e-9,
             "permissions": {"deny": []},
         }))
@@ -162,7 +162,7 @@ fn lists_from_then_on_what_an_earlier_prompt_named() {
     assert_eq!(rewrites, []);
     assert_eq!(
         later.settings().unwrap()["skillOverrides"],
-        json!({"compact": "off", "m01-ownership": "off"})
+        json!({"compact": "name-only", "m01-ownership": "name-only"})
     );
     assert_eq!(
         later.settings().unwrap()["permissions"]["deny"],
@@ -241,7 +241,7 @@ fn hides_the_skills_it_knows_when_the_menu_is_refused() {
 
     assert_eq!(
         claude.settings().unwrap()["skillOverrides"],
-        json!({"compact": "off", "simplify": "off"})
+        json!({"compact": "name-only", "simplify": "name-only"})
     );
 }
 

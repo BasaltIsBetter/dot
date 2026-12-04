@@ -6,7 +6,7 @@ use crate::claude_code::listing::{Listings, Named};
 use crate::tool::READER;
 
 const SKILL_OVERRIDES: &str = "skillOverrides";
-const OFF: &str = "off";
+const NAME_ONLY: &str = "name-only";
 const LISTING_BUDGET: &str = "skillListingBudgetFraction";
 const BUDGET_THAT_LISTS_NAMES_ALONE: f64 = 1e-9;
 const PERMISSIONS: &str = "permissions";
@@ -20,7 +20,8 @@ pub(crate) fn hidden(listings: Listings, offered: &Offered, named: &Named) -> Op
         let overrides: Map<String, Value> = offered
             .skills()
             .filter(|skill| !named.skills.contains(*skill))
-            .map(|skill| (skill.to_owned(), Value::from(OFF)))
+            .filter(|skill| !offered.is_closed_by_the_user(skill))
+            .map(|skill| (skill.to_owned(), Value::from(NAME_ONLY)))
             .collect();
         settings.insert(SKILL_OVERRIDES.to_owned(), Value::Object(overrides));
         settings.insert(

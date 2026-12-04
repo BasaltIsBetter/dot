@@ -7,6 +7,8 @@ const AGENTS: &str = "agents";
 const SKILLS: &str = "skills";
 const NAME: &str = "name";
 const ADVERTISED: &str = "advertised";
+const STATE: &str = "state";
+const OPEN_TO_CLAUDE: [&str; 2] = ["on", "name-only"];
 const MOST_LISTED: usize = 4_096;
 const LONGEST_NAME: usize = 256;
 const BREAKS_A_RULE: [char; 2] = ['(', ')'];
@@ -20,6 +22,7 @@ pub(crate) enum Typed {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Offered {
     skills: BTreeMap<String, Typed>,
+    closed_by_the_user: BTreeSet<String>,
     agents: BTreeSet<String>,
 }
 
@@ -44,6 +47,10 @@ impl Offered {
                 Typed::ByClaudeOnly
             };
             self.skills.entry(name.to_owned()).or_insert(typed);
+            let state = entry.get(STATE).and_then(Value::as_str);
+            if state.is_some_and(|state| !OPEN_TO_CLAUDE.contains(&state)) {
+                self.closed_by_the_user.insert(name.to_owned());
+            }
         }
     }
 
@@ -57,6 +64,10 @@ impl Offered {
 
     pub(crate) fn skills(&self) -> impl Iterator<Item = &str> {
         self.skills.keys().map(String::as_str)
+    }
+
+    pub(crate) fn is_closed_by_the_user(&self, name: &str) -> bool {
+        self.closed_by_the_user.contains(name)
     }
 
     pub(crate) fn agents(&self) -> impl Iterator<Item = &str> {

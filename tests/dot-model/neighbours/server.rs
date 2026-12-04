@@ -23,7 +23,7 @@ fn the_tool_given_to_the_api_is_valid_json_and_named_as_dot_runs_it() {
 fn claude_code_gets_the_same_tool_under_its_own_spelling() {
     let api: Value = serde_json::from_str(MESSAGE_DEFINITION).unwrap();
 
-    let served = definition();
+    let served = definition(MESSAGE_DEFINITION);
 
     assert_eq!(served["name"], api["name"]);
     assert_eq!(served["description"], api["description"]);
@@ -56,15 +56,63 @@ fn acknowledges_a_notification_without_an_identifier() {
 }
 
 #[test]
-fn lists_the_message_tool_only_among_other_sessions() {
+fn lists_the_question_tool_always_and_the_message_tool_only_among_other_sessions() {
     let witness = Witness::default();
     let list = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/list"});
 
-    let among = answer(&list, Some(&witness));
-    let alone = answer(&list, None);
+    let names = |answered: Value| -> Vec<String> {
+        answered["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
 
-    assert_eq!(among["result"]["tools"][0]["name"], MESSAGE_SESSION);
-    assert_eq!(alone["result"]["tools"], json!([]));
+    assert_eq!(
+        names(answer(&list, Some(&witness))),
+        [ASK_TOOL, MESSAGE_SESSION]
+    );
+    assert_eq!(names(answer(&list, None)), [ASK_TOOL]);
+}
+
+#[test]
+fn offers_agents_the_question_tool_of_the_api_under_its_own_description() {
+    let api: Value = serde_json::from_str(ASK_DEFINITION).unwrap();
+
+    let served = agents_ask_definition();
+
+    assert_eq!(served["name"], ASK_TOOL);
+    assert_eq!(served["inputSchema"], api["input_schema"]);
+    assert_eq!(served["description"], AGENTS_ASK_DESCRIPTION);
+    assert!(AGENTS_ASK_DESCRIPTION.contains("subagents have no AskUserQuestion"));
+    assert_eq!(AGENTS_ASK_TOOL, format!("mcp__{SERVER}__{ASK_TOOL}"));
+}
+
+#[test]
+fn recognises_a_call_of_the_question_tool_and_nothing_else() {
+    let questions = json!({"questions": []});
+    let ask = json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": ASK_TOOL, "arguments": questions}});
+    let listing =
+        json!({"jsonrpc": "2.0", "id": 9, "method": "tools/list", "params": {"name": ASK_TOOL}});
+    let unnamed = json!({"jsonrpc": "2.0", "method": "tools/call", "params": {"name": ASK_TOOL}});
+
+    assert_eq!(asked(&ask), Some((&json!(9), &questions)));
+    assert_eq!(asked(&call(&json!({}))), None);
+    assert_eq!(asked(&listing), None);
+    assert_eq!(asked(&unnamed), None);
+}
+
+#[test]
+fn a_tool_result_says_its_text_and_whether_it_failed() {
+    assert_eq!(
+        tool_result(&json!(4), "blue", false),
+        json!({"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "blue"}], "isError": false}})
+    );
+    assert_eq!(
+        tool_result(&json!(4), "no", true)["result"]["isError"],
+        true
+    );
 }
 
 #[test]

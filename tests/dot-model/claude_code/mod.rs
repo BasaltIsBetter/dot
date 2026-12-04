@@ -1098,12 +1098,19 @@ fn among_other_sessions_claude_code_is_handed_dot_s_own_server() {
 }
 
 #[test]
-fn alone_claude_code_is_handed_no_server() {
+fn alone_claude_code_is_handed_only_dot_s_server() {
     let claude = FakeClaude::printing("alone", &whole_reply(), "");
 
     reply_to(&mut claude.chat(), "go").0.unwrap();
 
-    assert!(!claude.read("arguments.txt").contains("--mcp-config"));
+    let arguments = claude.read("arguments.txt");
+    let mut lines = arguments.lines();
+    lines.find(|line| *line == "--mcp-config").unwrap();
+    let servers: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
+    assert_eq!(
+        servers,
+        serde_json::json!({"mcpServers": {"dot": {"type": "sdk", "name": "dot"}}})
+    );
 }
 
 const EARLY_REQUEST: &str = r#"{"type":"control_request","request_id":"req-early","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"true"},"tool_use_id":"toolu_0"}}"#;
@@ -1186,7 +1193,7 @@ fn hides_what_the_user_did_not_name_before_handing_over_the_prompt() {
     assert_eq!(
         received[3]["request"]["settings"],
         serde_json::json!({
-            "skillOverrides": {"compact": "off", "m01-ownership": "off"},
+            "skillOverrides": {"compact": "name-only", "m01-ownership": "name-only"},
             "skillListingBudgetFraction": 1e-9,
             "permissions": {"deny": ["Agent(planner)"]},
         })
@@ -1270,7 +1277,7 @@ fn brings_the_agents_of_containers_along_once_the_user_names_one() {
         let declared = fs::read_to_string(&launched)
             .unwrap()
             .lines()
-            .filter(|line| *line == "--mcp-config")
+            .filter(|line| line.contains("dot-agents"))
             .count();
         fs::remove_file(launched).unwrap();
         declared

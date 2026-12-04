@@ -10,11 +10,13 @@ use dot_api::{Detail, Neighbours, Prompt, ReplyEvent, ToolEnd, ToolKind, ToolUse
 
 use crate::tool::relative;
 
-pub(crate) use self::server::{MESSAGE_DEFINITION, MESSAGE_SESSION, MESSAGE_TOOL, SERVER};
+pub(crate) use self::server::{
+    AGENTS_ASK_TOOL, MESSAGE_DEFINITION, MESSAGE_SESSION, MESSAGE_TOOL, SERVER,
+};
 pub(crate) use self::sightings::Sightings;
 
 pub(crate) mod tool {
-    pub(crate) use super::server::{answer, run};
+    pub(crate) use super::server::{answer, asked, run, tool_result};
     pub(crate) use super::words::sending;
 }
 

@@ -137,3 +137,10 @@ fn tells_claude_that_a_note_anywhere_but_the_last_line_comes_from_the_command() 
     assert!(CLAUDE_CODE_NOTE.contains("always in a dot-whole folder"));
     assert!(CLAUDE_CODE_NOTE.contains("Run your commands as usual, without asking for whole"));
 }
+
+#[test]
+fn tells_claude_code_to_relay_the_questions_of_its_subagents() {
+    assert!(CLAUDE_CODE_NOTE.contains("Subagents have no AskUserQuestion"));
+    assert!(CLAUDE_CODE_NOTE.contains("mcp__dot__ask_user_question"));
+    assert!(CLAUDE_CODE_NOTE.contains("returns its questions to you"));
+}

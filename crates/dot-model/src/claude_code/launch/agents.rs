@@ -52,14 +52,15 @@ impl AgentServer {
 }
 
 /// The MCP configuration handed to Claude Code: the agents' server when there is one, and Dot's
-/// own, served over Claude Code's input and output, when the session meets others; `None` when
-/// there is neither.
-pub(crate) fn servers(agents: Option<Value>, among_others: bool) -> Option<String> {
+/// own, served over Claude Code's input and output, when `with_dot` (a reply, where Dot answers:
+/// its tools for subagents' questions and, among other sessions, for messages); `None` when there
+/// is neither.
+pub(crate) fn servers(agents: Option<Value>, with_dot: bool) -> Option<String> {
     let mut servers = Map::new();
     if let Some(agents) = agents {
         servers.insert(AGENTS_SERVER.to_owned(), agents);
     }
-    if among_others {
+    if with_dot {
         servers.insert(
             SERVER.to_owned(),
             json!({"type": SERVED_BY_DOT, "name": SERVER}),

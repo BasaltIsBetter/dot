@@ -29,19 +29,38 @@ fn named(skills: &[&str], agents: &[&str]) -> Named {
 }
 
 #[test]
-fn hides_every_skill_and_every_agent_of_the_user_until_named() {
+fn shows_only_the_names_of_skills_and_hides_agents_until_named() {
     let settings = hidden(WHEN_NAMED, &offered(), &Named::default());
 
     assert_eq!(
         settings,
         Some(json!({
-            "skillOverrides": {"dataviz": "off", "m01-ownership": "off", "simplify": "off"},
+            "skillOverrides": {"dataviz": "name-only", "m01-ownership": "name-only", "simplify": "name-only"},
             "skillListingBudgetFraction": 1e-9,
             "permissions": {"deny": [
                 "Agent(planner)", "Agent(reviewer)", "Agent(statusline-setup)",
             ]},
         }))
     );
+}
+
+#[test]
+fn leaves_alone_the_skills_the_user_closed_to_claude() {
+    let mut offered = offered();
+    offered.add_menu(&json!({"skills": [
+        {"name": "deploy", "advertised": true, "state": "user-invocable-only"},
+        {"name": "secret", "advertised": false, "state": "off"},
+        {"name": "brief", "advertised": false, "state": "name-only"},
+        {"name": "tdd", "advertised": false, "state": "on"},
+    ]}));
+
+    let settings = hidden(WHEN_NAMED, &offered, &Named::default()).unwrap();
+
+    let overrides = &settings["skillOverrides"];
+    assert!(overrides.get("deploy").is_none(), "{overrides}");
+    assert!(overrides.get("secret").is_none(), "{overrides}");
+    assert_eq!(overrides["brief"], "name-only");
+    assert_eq!(overrides["tdd"], "name-only");
 }
 
 #[test]
@@ -52,7 +71,7 @@ fn lists_again_what_the_conversation_named() {
 
     assert_eq!(
         settings["skillOverrides"],
-        json!({"dataviz": "off", "m01-ownership": "off"})
+        json!({"dataviz": "name-only", "m01-ownership": "name-only"})
     );
     assert_eq!(
         settings["permissions"]["deny"],

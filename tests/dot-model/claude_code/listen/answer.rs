@@ -79,7 +79,7 @@ fn serves_dot_s_own_mcp_server() {
     assert_eq!(inner["subtype"], "success");
     assert_eq!(inner["request_id"], "req-1");
     assert_eq!(
-        inner["response"]["mcp_response"]["result"]["tools"][0]["name"],
+        inner["response"]["mcp_response"]["result"]["tools"][1]["name"],
         "message_session"
     );
     assert_eq!(answered.asked, 0);
@@ -332,4 +332,78 @@ fn asks_permission_for_questions_it_cannot_read() {
 
     assert_eq!(questioned.put, 0);
     assert_eq!(questioned.asked, 1);
+}
+
+fn asked_by_an_agent(arguments: &Value) -> Value {
+    json!({"subtype": "mcp_message", "server_name": "dot", "message": {"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {"name": "ask_user_question", "arguments": arguments}}})
+}
+
+fn an_agent_s_question() -> Value {
+    asking(None)["input"].clone()
+}
+
+#[test]
+fn puts_an_agent_s_questions_to_the_user_and_hands_back_the_answers() {
+    let given = Answers::Given(vec![Answer {
+        picked: vec![1],
+        own: String::new(),
+    }]);
+
+    let questioned = questioned(&asked_by_an_agent(&an_agent_s_question()), given);
+
+    let served = &questioned.response["response"]["response"]["mcp_response"];
+    assert_eq!(served["id"], 12);
+    assert_eq!(served["result"]["isError"], false);
+    let text = served["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains(r#""Which library?"="jiff""#), "{text}");
+    assert_eq!(questioned.put, 1);
+    assert_eq!(questioned.asked, 0);
+    assert_eq!(questioned.refused, Vec::<String>::new());
+    let [ReplyEvent::Answered { answers, .. }] = questioned.events.as_slice() else {
+        panic!("one answered event: {:?}", questioned.events);
+    };
+    assert_eq!(answers[0].picked, ["jiff"]);
+}
+
+#[test]
+fn tells_an_agent_to_wait_when_the_user_closes_its_questions() {
+    let questioned = questioned(&asked_by_an_agent(&an_agent_s_question()), Answers::Closed);
+
+    let result = &questioned.response["response"]["response"]["mcp_response"]["result"];
+    assert_eq!(result["isError"], true);
+    assert_eq!(
+        result["content"][0]["text"],
+        crate::question::QUESTIONS_CLOSED
+    );
+    assert_eq!(questioned.events, Vec::<ReplyEvent>::new());
+}
+
+#[test]
+fn tells_an_agent_how_to_write_questions_dot_cannot_read() {
+    let questioned = questioned(
+        &asked_by_an_agent(&json!({"questions": []})),
+        Answers::Closed,
+    );
+
+    let result = &questioned.response["response"]["response"]["mcp_response"]["result"];
+    assert_eq!(result["isError"], true);
+    assert_eq!(
+        result["content"][0]["text"],
+        crate::question::QUESTIONS_UNREADABLE
+    );
+    assert_eq!(questioned.put, 0);
+}
+
+#[test]
+fn lets_dot_s_question_tool_run_without_asking_the_user() {
+    let body = json!({"subtype": "can_use_tool", "tool_name": "mcp__dot__ask_user_question", "mcp_server": {"name": "dot", "source": "sdk"}, "input": an_agent_s_question(), "tool_use_id": "toolu_a"});
+
+    let questioned = questioned(&body, Answers::Closed);
+
+    assert_eq!(
+        questioned.response["response"]["response"]["behavior"],
+        "allow"
+    );
+    assert_eq!(questioned.asked, 0);
+    assert_eq!(questioned.put, 0);
 }

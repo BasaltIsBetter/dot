@@ -1,6 +1,7 @@
 use std::io::{self, Write};
 
 use dot_api::{Answers, Decision, Questions, ReplyEvent, Toolbox};
+use serde_json::Value;
 
 use crate::claude_code::control::ControlRequest;
 use crate::claude_code::listen::{Early, Incoming, Kept, Listener, NO_LONGER_ANSWERED};
@@ -8,7 +9,11 @@ use crate::claude_code::listing::Inbox;
 use crate::claude_code::output::{Line, parse};
 use crate::messages::Hands;
 use crate::neighbours::{self, tool};
-use crate::question::{QUESTIONS_CLOSED, answered_event};
+use crate::question::{
+    QUESTIONS_CLOSED, QUESTIONS_UNREADABLE, answered_event, questions_of, result_text,
+};
+
+const AGENT_S_QUESTIONS: &str = "dot-agent-questions";
 
 pub(super) struct Opened<'e, 'r, 'l, 'h, T> {
     pub(super) listener: &'e mut Listener<'l, 'h, T>,
@@ -22,6 +27,9 @@ pub(super) fn answer<T: Toolbox>(
     to: &mut impl Write,
 ) -> io::Result<()> {
     if let Some(message) = request.served_by_dot() {
+        if let Some(asked) = tool::asked(message) {
+            return request.serve(&asked_by_an_agent(hands, asked, on_event), to);
+        }
         return request.serve(&tool::answer(message, hands.neighbours), to);
     }
     if let Some(questions) = request.questions() {
@@ -50,6 +58,26 @@ pub(super) fn answer<T: Toolbox>(
         _ => {}
     }
     request.answer(decision, to)
+}
+
+fn asked_by_an_agent<T: Toolbox>(
+    hands: &Hands<'_, T>,
+    (id, arguments): (&Value, &Value),
+    on_event: &mut dyn FnMut(ReplyEvent),
+) -> Value {
+    let Some(questions) = questions_of(AGENT_S_QUESTIONS, arguments) else {
+        return tool::tool_result(id, QUESTIONS_UNREADABLE, true);
+    };
+    match hands
+        .permissions
+        .put_questions(&questions, hands.cancellation)
+    {
+        Answers::Given(answers) => {
+            on_event(answered_event(&questions, &answers));
+            tool::tool_result(id, &result_text(&questions, &answers), false)
+        }
+        Answers::Closed => tool::tool_result(id, QUESTIONS_CLOSED, true),
+    }
 }
 
 fn put<T: Toolbox>(

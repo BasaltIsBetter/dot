@@ -35,7 +35,7 @@ const TUNING: Tuning = Tuning {
     effort: Effort::High,
     summaries: Summaries::WhenTheyPay,
     compaction: OutputCompaction::FULL,
-    skills: Listing::Always,
+    skills: Listing::WhenNamed,
     agents: Listing::Always,
 };
 const PERMISSIONS: PermissionMode = PermissionMode::Bypass;

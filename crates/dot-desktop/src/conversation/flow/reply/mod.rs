@@ -29,8 +29,20 @@ use dot_transcript::Kind;
 
 impl Conversation {
     pub(crate) fn hear(&mut self, event: ReplyEvent, now: Instant, translator: &impl Translator) {
-        if let ReplyEvent::Thinking(piece) | ReplyEvent::Text(piece) = &event {
-            self.instrument.hear(piece.chars().count(), now);
+        match &event {
+            ReplyEvent::Thinking(piece) | ReplyEvent::Text(piece) => {
+                self.instrument.hear(piece.chars().count(), now);
+            }
+            ReplyEvent::Unshown(characters) => {
+                let characters = usize::try_from(*characters).unwrap_or(usize::MAX);
+                self.instrument.hear(characters, now);
+                return;
+            }
+            ReplyEvent::Counted(tokens) => {
+                self.instrument.count(*tokens, now);
+                return;
+            }
+            _ => {}
         }
         self.count_agent(&event, now);
         if let Some(event) = self.hold(event) {
@@ -85,6 +97,7 @@ impl Conversation {
                 let aside = self.footnote(&answers, now, translator);
                 self.answered.push((id, aside));
             }
+            ReplyEvent::Unshown(_) | ReplyEvent::Counted(_) => {}
             ReplyEvent::Compacted { before, after } => {
                 let notice = compacted(before, after, translator);
                 self.transcript.hear(Kind::Notice, &notice, now);

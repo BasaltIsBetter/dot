@@ -58,6 +58,12 @@ impl Instrument {
         }
     }
 
+    pub(crate) fn count(&mut self, tokens: u64, now: Instant) {
+        if let Some(meter) = self.meter.as_mut() {
+            meter.count(tokens, now);
+        }
+    }
+
     pub(crate) fn hear_tokens(&mut self, tokens: u64, now: Instant) {
         if let Some(meter) = self.meter.as_mut() {
             meter.hear_tokens(tokens, now);

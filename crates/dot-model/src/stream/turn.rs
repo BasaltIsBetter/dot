@@ -74,7 +74,12 @@ impl<'a> Turn<'a> {
                 self.stop_reason = delta.stop_reason.or(self.stop_reason.take());
                 self.usage.merge(usage);
             }
-            Event::MessageStop => self.finished = true,
+            Event::MessageStop => {
+                self.finished = true;
+                if self.usage.output() > 0 {
+                    on_event(ReplyEvent::Counted(self.usage.output()));
+                }
+            }
             Event::Error { .. } | Event::Other => {}
         }
     }
@@ -179,6 +184,12 @@ impl<'a> Turn<'a> {
             ) => kept.push_str(&signature),
             (Delta::InputJson { partial_json }, Some(Content::ToolUse(tool))) => {
                 tool.written.push_str(&partial_json);
+                let characters = partial_json.chars().count();
+                if characters > 0 {
+                    on_event(ReplyEvent::Unshown(
+                        u64::try_from(characters).unwrap_or(u64::MAX),
+                    ));
+                }
             }
             (Delta::Citation { citation }, Some(Content::Text { citations, .. })) => {
                 citations.push(citation);

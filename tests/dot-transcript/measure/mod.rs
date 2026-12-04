@@ -339,3 +339,53 @@ fn an_ended_reply_keeps_its_measures_and_forgets_its_pieces() {
     assert!(meter.arrivals.is_empty());
     assert!(!meter.is_flashing(after(sent, 1_000)));
 }
+
+#[test]
+fn settles_the_estimate_with_each_message_claude_counted_without_a_burst_of_rate() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+    meter.hear(CHARACTERS_OF_TEN_TOKENS, &calibration(), after(sent, 500));
+
+    meter.count(400, after(sent, 900));
+    meter.hear(CHARACTERS_OF_TEN_TOKENS, &calibration(), after(sent, 1_200));
+
+    let measures = meter.measures(after(sent, 1_300));
+    assert_eq!(measures.tokens, 410);
+    assert_eq!(measures.rate, Some(20));
+}
+
+#[test]
+fn a_count_starts_the_measures_of_a_reply_that_showed_nothing_yet() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+
+    meter.count(250, after(sent, 2_000));
+
+    let measures = meter.measures(after(sent, 2_100));
+    assert_eq!(measures.tokens, 250);
+    assert_eq!(measures.rate, Some(0));
+}
+
+#[test]
+fn counts_nothing_once_the_reply_ended_and_ends_with_claude_s_total() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+    meter.count(400, after(sent, 900));
+    meter.count(0, after(sent, 950));
+    meter.end(Some(1_000), after(sent, 2_000));
+
+    meter.count(500, after(sent, 2_500));
+
+    assert_eq!(meter.measures(after(sent, 3_000)).tokens, 1_000);
+}
+
+#[test]
+fn adds_the_counts_of_each_message_one_after_the_other() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+
+    meter.count(300, after(sent, 900));
+    meter.count(200, after(sent, 1_900));
+
+    assert_eq!(meter.measures(after(sent, 2_000)).tokens, 500);
+}

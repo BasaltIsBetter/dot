@@ -33,7 +33,11 @@ fn read(stream: &str, cancellation: &Cancellation) -> (Result<(), ReplyError>, V
     let result = read_stream(
         Cursor::new(stream.as_bytes().to_vec()),
         &mut turn,
-        &mut |event| heard.push(event),
+        &mut |event| {
+            if !event.only_measures() {
+                heard.push(event);
+            }
+        },
         cancellation,
     );
     (result, heard)
@@ -234,7 +238,11 @@ proptest! {
         let mut heard = Vec::new();
         let chunked = std::io::BufReader::with_capacity(split, Cursor::new(REPLY.as_bytes().to_vec()));
 
-        read_stream(chunked, &mut turn, &mut |event| heard.push(event), &Cancellation::new()).unwrap();
+        read_stream(chunked, &mut turn, &mut |event| {
+            if !event.only_measures() {
+                heard.push(event);
+            }
+        }, &Cancellation::new()).unwrap();
 
         prop_assert_eq!(heard, vec![ReplyEvent::Text("Bonjour".into())]);
     }

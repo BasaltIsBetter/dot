@@ -564,3 +564,26 @@ fn the_box_rises_in_again_when_its_session_is_shown_again() {
     );
     assert_eq!(escape, None);
 }
+
+#[test]
+fn counts_what_claude_writes_out_of_sight_as_it_comes_without_showing_it() {
+    let now = Instant::now();
+    let mut conversation = sent("write it", now);
+    let rows = flow_texts(&scene_at(&mut conversation, after(now, 100)));
+
+    hear(
+        &mut conversation,
+        ReplyEvent::Unshown(2_300),
+        after(now, 200),
+    );
+    let unshown = conversation.measures(after(now, 300)).unwrap().tokens;
+    hear(&mut conversation, ReplyEvent::Counted(900), after(now, 400));
+    let counted = conversation.measures(after(now, 500)).unwrap().tokens;
+
+    assert!(unshown > 0, "{unshown}");
+    assert_eq!(counted, 900);
+    assert_eq!(
+        flow_texts(&scene_at(&mut conversation, after(now, 600))),
+        rows
+    );
+}

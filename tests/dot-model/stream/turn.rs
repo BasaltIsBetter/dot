@@ -22,6 +22,12 @@ const REFUSED: &str =
     r#"{"type":"message_delta","delta":{"stop_reason":"refusal"},"usage":{"output_tokens":2}}"#;
 
 fn play(turn: &mut Turn, events: &[&str]) -> Vec<ReplyEvent> {
+    let mut heard = play_measured(turn, events);
+    heard.retain(|event| !event.only_measures());
+    heard
+}
+
+fn play_measured(turn: &mut Turn, events: &[&str]) -> Vec<ReplyEvent> {
     let mut heard = Vec::new();
     for event in events {
         turn.apply(serde_json::from_str(event).unwrap(), &mut |event| {
@@ -489,4 +495,61 @@ fn ignores_a_block_index_past_any_block() {
     );
 
     assert_eq!(turn.replayed(), []);
+}
+
+#[test]
+fn counts_the_input_of_a_tool_call_as_unshown_characters_as_it_is_written() {
+    let mut turn = Turn::listening(None);
+
+    let heard = play_measured(
+        &mut turn,
+        &[
+            r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":3,"output_tokens":1}}}"#,
+            r#"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"Bash","input":{}}}"#,
+            r#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"command\":"}}"#,
+            r#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":""}}"#,
+            r#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"\"é\"}"}}"#,
+        ],
+    );
+
+    assert_eq!(heard, [ReplyEvent::Unshown(11), ReplyEvent::Unshown(4)]);
+}
+
+#[test]
+fn hands_over_the_tokens_claude_counted_once_a_message_stops() {
+    let mut turn = Turn::listening(None);
+
+    let heard = play_measured(
+        &mut turn,
+        &[
+            r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":3,"output_tokens":1}}}"#,
+            r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+            r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#,
+            r#"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":42}}"#,
+            STOP,
+        ],
+    );
+
+    assert_eq!(
+        heard,
+        [ReplyEvent::Text("Hi".into()), ReplyEvent::Counted(42)]
+    );
+    assert!(ReplyEvent::Counted(42).only_measures());
+    assert!(ReplyEvent::Unshown(1).only_measures());
+    assert!(!ReplyEvent::Text("Hi".into()).only_measures());
+}
+
+#[test]
+fn hands_over_no_count_for_a_message_that_wrote_nothing() {
+    let mut turn = Turn::listening(None);
+
+    let heard = play_measured(
+        &mut turn,
+        &[
+            r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":3}}}"#,
+            STOP,
+        ],
+    );
+
+    assert_eq!(heard, []);
 }

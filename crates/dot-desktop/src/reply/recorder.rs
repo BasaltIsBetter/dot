@@ -83,6 +83,7 @@ impl<J: Journal> Recorder<J> {
             ReplyEvent::Text(piece) => (false, piece),
             ReplyEvent::Thinking(piece) => (true, piece),
             ReplyEvent::ToolOutput { .. } => return,
+            other if other.only_measures() => return,
             other => {
                 self.write_the_piece();
                 self.write(Happened::Heard(Cow::Borrowed(other)), now);

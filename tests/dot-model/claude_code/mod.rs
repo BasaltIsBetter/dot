@@ -142,7 +142,9 @@ fn reply_with(
         neighbours: None,
     };
     let result = chat.reply(typed(prompt), &hands, &mut |event| {
-        heard.push(event);
+        if !event.only_measures() {
+            heard.push(event);
+        }
     });
     (result, heard)
 }
@@ -503,7 +505,11 @@ fn reads_a_line_of_claude_code_up_to_sixteen_mebibytes() {
         in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
-        on_event: &mut |event| heard.push(event),
+        on_event: &mut |event| {
+            if !event.only_measures() {
+                heard.push(event);
+            }
+        },
     }
     .listen(&arrivals(stream.as_bytes()))
     .unwrap();

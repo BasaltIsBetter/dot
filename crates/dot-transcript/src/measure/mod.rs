@@ -18,8 +18,9 @@ const SHORTEST_REPLY: Duration = Duration::from_millis(1);
 /// What one reply of Claude measured: what the instrument beside the reading line shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Measures {
-    /// Tokens Claude wrote: estimated from what it shows while it writes, exact once Claude
-    /// counted them at the end of the reply; with those its agents wrote, counted as they come.
+    /// Tokens Claude wrote: exact for each message of the reply Claude counted, estimated from
+    /// what it writes for the message in progress, its tool calls' input included, exact for the
+    /// whole reply once it ended; with those its agents wrote, counted as they come.
     pub tokens: u64,
     /// Tokens per second: over the last second while Claude writes; once the reply ended, its
     /// tokens over its whole time, from the prompt sent, so that it never counts tokens Claude
@@ -39,6 +40,7 @@ pub struct Meter {
     first: Option<Instant>,
     ended: Option<Instant>,
     estimated: f64,
+    counted_messages: u64,
     exact: Option<u64>,
     characters: u64,
     counted: u64,
@@ -55,6 +57,7 @@ impl Meter {
             first: None,
             ended: None,
             estimated: 0.0,
+            counted_messages: 0,
             exact: None,
             characters: 0,
             counted: 0,
@@ -85,6 +88,18 @@ impl Meter {
         }
         self.counted = self.counted.saturating_add(tokens);
         self.arrive(to_f64(tokens), now);
+    }
+
+    /// Settles the estimate with the `tokens` Claude counted for a message of the reply that
+    /// just ended, at `now`: what it wrote out of sight is counted from then on, without
+    /// counting it as written in this moment.
+    pub fn count(&mut self, tokens: u64, now: Instant) {
+        if self.ended.is_some() || tokens == 0 {
+            return;
+        }
+        self.first.get_or_insert(now);
+        self.counted_messages = self.counted_messages.saturating_add(tokens);
+        self.estimated = 0.0;
     }
 
     fn arrive(&mut self, tokens: f64, now: Instant) {
@@ -147,7 +162,10 @@ impl Meter {
 
     fn measured(&self, now: Instant) -> Measures {
         let until = self.ended.unwrap_or(now);
-        let own = self.exact.unwrap_or_else(|| to_count(self.estimated));
+        let own = self.exact.unwrap_or_else(|| {
+            self.counted_messages
+                .saturating_add(to_count(self.estimated))
+        });
         let tokens = own.saturating_add(self.counted);
         Measures {
             tokens,

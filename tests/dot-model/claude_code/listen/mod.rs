@@ -63,7 +63,11 @@ fn heard_and_spent(
         in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
-        on_event: &mut |event| heard.push(event),
+        on_event: &mut |event| {
+            if !event.only_measures() {
+                heard.push(event);
+            }
+        },
     }
     .listen(&arrivals(lines.join("\n").as_bytes()))
     .unwrap()
@@ -598,7 +602,11 @@ fn listened(receiver: &Receiver<Incoming>) -> Vec<ReplyEvent> {
         in_context: &mut InContext::default(),
         stdin: &mut stdin,
         hands: &hands,
-        on_event: &mut |event| events.push(event),
+        on_event: &mut |event| {
+            if !event.only_measures() {
+                events.push(event);
+            }
+        },
     }
     .listen(receiver)
     .unwrap();

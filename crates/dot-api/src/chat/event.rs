@@ -71,6 +71,12 @@ pub enum ReplyEvent {
         /// What the agent did.
         event: AgentEvent,
     },
+    /// Claude wrote this many characters that the reply does not show, such as the input of a
+    /// tool call it is writing: they count among the tokens it writes as they come.
+    Unshown(u64),
+    /// One message of the reply ended, and Claude counted the tokens it wrote in it, the
+    /// unshown ones included (input of its tool calls, hidden thinking).
+    Counted(u64),
     /// The conversation grew long and was summarized: from here on Claude reads the summary and
     /// the latest messages instead of everything said before.
     Compacted {
@@ -79,6 +85,15 @@ pub enum ReplyEvent {
         /// Tokens the summary and what it keeps take.
         after: u64,
     },
+}
+
+impl ReplyEvent {
+    /// Returns whether the event only measures the reply, [`ReplyEvent::Unshown`] or
+    /// [`ReplyEvent::Counted`]: nothing shows it, and the journal does not keep it.
+    #[must_use]
+    pub const fn only_measures(&self) -> bool {
+        matches!(self, Self::Unshown(_) | Self::Counted(_))
+    }
 }
 
 /// What an agent that Claude handed a task to does, between the start and the end of the call

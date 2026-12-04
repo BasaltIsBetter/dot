@@ -132,7 +132,11 @@ fn reply_to(chat: &mut MessagesChat, prompt: &str) -> (Result<Reply, ReplyError>
             compactor: &Untouched,
             neighbours: None,
         },
-        &mut |event| heard.push(event),
+        &mut |event| {
+            if !event.only_measures() {
+                heard.push(event);
+            }
+        },
     );
     (result, heard)
 }
@@ -608,7 +612,11 @@ fn reply_with_tools(
         text("Lance les tests"),
         Authorization::ApiKey(&key),
         &mut hands,
-        &mut |event| heard.push(event),
+        &mut |event| {
+            if !event.only_measures() {
+                heard.push(event);
+            }
+        },
     );
     (result, heard)
 }

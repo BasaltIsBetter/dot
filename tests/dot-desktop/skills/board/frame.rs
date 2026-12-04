@@ -54,9 +54,11 @@ fn the_map_starts_at_its_edge_or_just_left_of_the_text_column() {
 }
 
 #[test]
-fn a_tiny_window_keeps_the_shortest_map_and_the_narrowest_list() {
+fn a_tiny_window_keeps_the_shortest_map_and_fits_the_list_inside() {
     let frame = Frame::of(&sized(400, 200));
 
     assert!((frame.whole.bottom() - (TOP + SHORTEST_MAP)).abs() < 0.01);
-    assert!((frame.list[1] - (frame.list[0] + NARROWEST_LIST)).abs() < 0.01);
+    assert!((frame.whole.left - COMPACT_EDGE).abs() < 0.01);
+    assert!(frame.list[1] - frame.list[0] >= NARROWEST_LIST);
+    assert!(frame.list[1] <= 400.0);
 }

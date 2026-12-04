@@ -67,11 +67,11 @@ fn leaves_the_tree_out_of_a_narrow_window() {
     assert_eq!(frame.tree, None);
     assert_eq!(
         [frame.pane, frame.numbers, frame.rule, frame.code],
-        [0.0, 26.0, 98.0, 120.0]
+        [0.0, 26.0, 94.0, 116.0]
     );
     assert_eq!(frame.digits, 1);
-    assert_eq!(frame.width(), TextWidth::new(67));
-    assert_eq!(frame.visible(), 16);
+    assert_eq!(frame.width(), TextWidth::new(73));
+    assert_eq!(frame.visible(), 20);
     assert_eq!(Frame::of(&narrow(), 10).digits, 2);
     assert_eq!(Frame::of(&narrow(), 0).digits, 1);
 }

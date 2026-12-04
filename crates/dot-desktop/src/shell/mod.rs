@@ -12,8 +12,8 @@ use self::linux as native;
 use self::macos as native;
 
 pub(crate) use self::native::{
-    COPY_KEY, choose_folder, copy_text, native_keystroke, native_modifiers, open_main_window,
-    pasted_image, pasted_text, press_moves, quits, translate_menu,
+    COPY_KEY, TITLE_BAR_BUTTONS, choose_folder, copy_text, native_keystroke, native_modifiers,
+    open_main_window, pasted_image, pasted_text, press_moves, quits, translate_menu,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]

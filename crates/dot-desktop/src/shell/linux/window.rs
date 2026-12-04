@@ -10,6 +10,8 @@ use winit::window::{Window, WindowAttributes};
 use crate::error::DesktopError;
 use crate::shell::window::window_attributes;
 
+pub(crate) const TITLE_BAR_BUTTONS: f32 = 0.0;
+
 const APPLICATION: &str = "dev.dot.desktop";
 const INSTANCE: &str = "dot";
 const WSL_VARIABLE: &str = "WSL_DISTRO_NAME";

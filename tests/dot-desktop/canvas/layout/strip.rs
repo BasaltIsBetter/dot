@@ -6,9 +6,17 @@ use crate::canvas::layout::tests::{RETINA, close, layout};
 
 #[test]
 fn a_reflowed_strip_keeps_its_full_height_in_a_small_window() {
-    let small = Layout::reflowed(PhysicalSize::new(960, 640), RETINA);
+    let small = Layout::reflowed(PhysicalSize::new(1100, 800), RETINA);
 
-    assert!(close(small.strip_top(), 595.0));
+    assert!(close(small.strip_top(), 755.0));
+}
+
+#[test]
+fn a_reflowed_strip_is_lower_in_the_smallest_window_which_is_compact() {
+    let smallest = Layout::reflowed(PhysicalSize::new(960, 640), RETINA);
+
+    assert!(smallest.is_compact());
+    assert!(close(smallest.strip_top(), 601.0));
 }
 
 #[test]

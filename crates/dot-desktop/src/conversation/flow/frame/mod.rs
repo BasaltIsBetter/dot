@@ -241,6 +241,9 @@ impl Conversation {
         now: Instant,
         translator: &impl Translator,
     ) -> Option<Pane> {
+        if layout.is_compact() {
+            return None;
+        }
         let lines = self.help.lines(translator, now);
         if lines.is_empty() {
             return None;

@@ -120,22 +120,31 @@ fn a_reflowed_column_is_centred_in_a_wide_window_without_sessions_column() {
 
 #[test]
 fn a_reflowed_column_keeps_the_text_full_size_on_its_teleprompter_rows() {
-    let smallest = Layout::reflowed(PhysicalSize::new(960, 640), RETINA);
+    let narrow = Layout::reflowed(PhysicalSize::new(1100, 800), RETINA);
 
-    assert!(close(smallest.font_size(), 20.8));
-    assert!(close(smallest.line_height(), 35.2));
+    assert!(close(narrow.font_size(), 20.8));
+    assert!(close(narrow.line_height(), 35.2));
     assert!(close(layout().line_height(), 32.0));
 }
 
 #[test]
+fn the_smallest_window_writes_compact_on_shorter_rows() {
+    let smallest = Layout::reflowed(PhysicalSize::new(960, 640), RETINA);
+
+    assert!(smallest.is_compact());
+    assert!(close(smallest.font_size(), 19.2));
+    assert!(close(smallest.line_height(), 28.8));
+}
+
+#[test]
 fn a_reflowed_column_narrows_to_the_window_minus_its_margins() {
-    let narrow = Layout::reflowed(PhysicalSize::new(960, 640), RETINA);
+    let narrow = Layout::reflowed(PhysicalSize::new(1100, 800), RETINA);
 
     assert_eq!(narrow.room(), Room::Narrow);
-    assert_eq!(narrow.columns(), 64);
+    assert_eq!(narrow.columns(), 75);
     assert!(narrow.x(0) >= 76.8);
-    assert!(narrow.x(narrow.columns()) <= 960.0 - 76.8);
-    assert!(narrow.x(narrow.columns() + 1) > 960.0 - 76.8);
+    assert!(narrow.x(narrow.columns()) <= 1100.0 - 76.8);
+    assert!(narrow.x(narrow.columns() + 1) > 1100.0 - 76.8);
 }
 
 #[test]
@@ -324,4 +333,50 @@ fn turns_each_size_into_its_share_of_the_screen_points() {
     for (share, expected) in shares.iter().zip(expected) {
         assert!((share - expected).abs() < 1e-6, "{share} {expected}");
     }
+}
+
+fn fitted(width: u32, height: u32) -> Layout {
+    let fit = Fit {
+        size: 1.0,
+        reading: 0.3,
+        ..Fit::default()
+    };
+    Layout::fitted(PhysicalSize::new(width, height), 1.0, fit)
+}
+
+#[test]
+fn a_compact_window_writes_smaller_on_shorter_rows_and_reads_two_thirds_down() {
+    let compact = fitted(600, 400);
+    let full = fitted(1_000, 700);
+
+    assert!(compact.is_compact());
+    assert!(close(compact.font_size(), 12.0));
+    assert!(close(compact.advance(), 7.2));
+    assert!(close(compact.line_height(), 18.0));
+    assert!(close(compact.reading_line(), 272.0));
+    assert!(compact.x(0) >= 14.0 && compact.x(0) < 14.0 + compact.advance());
+    assert!(!full.is_compact());
+    assert!(close(full.font_size(), 13.0));
+    assert!(close(full.line_height(), 22.0));
+    assert!(close(full.reading_line(), 210.0));
+}
+
+#[test]
+fn a_compact_window_has_a_lower_bar_without_its_middle_and_a_shorter_gauge() {
+    let compact = fitted(1_200, 400);
+    let full = fitted(1_200, 800);
+
+    assert!(close(compact.strip_top(), 376.0));
+    assert!(!compact.has_room_for_the_middle_zone());
+    assert_eq!(compact.gauge_size(), [28.0, 4.0]);
+    assert!(close(full.strip_top(), 772.0));
+    assert!(full.has_room_for_the_middle_zone());
+    assert_eq!(full.gauge_size(), [50.0, 5.0]);
+}
+
+#[test]
+fn the_ribbon_shows_where_the_rail_has_no_room() {
+    assert!(fitted(1_000, 700).has_ribbon());
+    assert!(!fitted(1_200, 700).has_ribbon());
+    assert!(fitted(1_200, 400).has_ribbon());
 }

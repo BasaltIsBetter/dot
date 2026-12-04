@@ -1,3 +1,4 @@
+mod arrangement;
 mod room;
 mod strip;
 mod text;
@@ -6,12 +7,17 @@ use dot_api::InterfaceSize;
 use dot_transcript::to_f32;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 
+use self::arrangement::Arrangement;
+
 pub(crate) use self::room::Room;
 pub(crate) use self::text::TextSize;
 
 const TEXT_SIZE: f32 = 13.0;
 const LINE_HEIGHT: f32 = 20.0;
 const READING_LINE_HEIGHT: f32 = 22.0;
+const COMPACT_TEXT_SIZE: f32 = 12.0;
+const COMPACT_LINE_HEIGHT: f32 = 18.0;
+const COMPACT_READING: f32 = 0.68;
 const ADVANCE_PER_SIZE: f32 = 0.6;
 const MARGIN: f32 = 24.0;
 const SMALLEST_FIT: f32 = 0.5;
@@ -26,8 +32,11 @@ pub(crate) struct Layout {
     left: f32,
     top: f32,
     columns: u16,
+    text_points: f32,
     line_points: f32,
     room: Room,
+    compact: bool,
+    ribbon: bool,
     reading: f32,
     strip_hidden: bool,
 }
@@ -60,7 +69,7 @@ impl Layout {
         let [width, height] = window;
         let rows_below_centre = 2 * Self::ROWS - Self::CENTRED_ROWS;
         let margins = 2.0 * MARGIN * screen_scale;
-        let fit = ((width - margins) / column_width(Self::GRID_COLUMNS, screen_scale))
+        let fit = ((width - margins) / column_width(Self::GRID_COLUMNS, screen_scale, TEXT_SIZE))
             .min((height - margins) / rows_height(rows_below_centre, screen_scale))
             .clamp(SMALLEST_FIT, 1.0);
 
@@ -75,24 +84,33 @@ impl Layout {
     pub(crate) fn fitted(size: PhysicalSize<u32>, scale_factor: f64, fit: Fit) -> Self {
         let scale = interface_scale(scale_factor, fit.size);
         let window = window_of(size);
-        let room = Room::of(window[0] / scale, fit.rail);
-        let reserves = room.reserves().map(|reserve| reserve * scale);
+        let arrangement = Arrangement::of(window.map(|side| side / scale), fit.rail);
+        let (text_points, line_points, reading) = if arrangement.compact {
+            (COMPACT_TEXT_SIZE, COMPACT_LINE_HEIGHT, COMPACT_READING)
+        } else {
+            (TEXT_SIZE, READING_LINE_HEIGHT, fit.reading.clamp(0.0, 1.0))
+        };
+        let reserves = arrangement.reserves().map(|reserve| reserve * scale);
         let usable = window[0] - reserves[0] - reserves[1];
         let widest = fit
             .widest
             .clamp(Self::NARROWEST_COLUMN, Self::WIDEST_COLUMN);
-        let columns =
-            whole_columns(usable / column_width(1, scale)).clamp(Self::NARROWEST_COLUMN, widest);
-        let free = window[0] - column_width(columns, scale);
+        let columns = whole_columns(usable / column_width(1, scale, text_points))
+            .clamp(Self::NARROWEST_COLUMN, widest);
+        let free = window[0] - column_width(columns, scale, text_points);
         let centred = Self::with_centred_column(window, scale, columns);
 
         Self {
-            left: (centred.left + room::shift(free, reserves))
-                .max(0.0)
-                .floor(),
-            line_points: READING_LINE_HEIGHT,
-            room,
-            reading: fit.reading.clamp(0.0, 1.0),
+            left: (centered(window[0], column_width(columns, scale, text_points))
+                + room::shift(free, reserves))
+            .max(0.0)
+            .floor(),
+            text_points,
+            line_points,
+            room: arrangement.room,
+            compact: arrangement.compact,
+            ribbon: arrangement.ribbon,
+            reading,
             strip_hidden: !fit.strip,
             ..centred
         }
@@ -103,11 +121,14 @@ impl Layout {
             scale,
             width,
             height,
-            left: centered(width, column_width(columns, scale)),
+            left: centered(width, column_width(columns, scale, TEXT_SIZE)),
             top: centered(height, rows_height(Self::CENTRED_ROWS, scale)),
             columns,
+            text_points: TEXT_SIZE,
             line_points: LINE_HEIGHT,
             room: Room::default(),
+            compact: false,
+            ribbon: false,
             reading: Fit::MIDDLE,
             strip_hidden: false,
         }
@@ -115,6 +136,14 @@ impl Layout {
 
     pub(crate) const fn room(&self) -> Room {
         self.room
+    }
+
+    pub(crate) const fn is_compact(&self) -> bool {
+        self.compact
+    }
+
+    pub(crate) const fn has_ribbon(&self) -> bool {
+        self.ribbon
     }
 
     pub(crate) fn reading_line(&self) -> f32 {
@@ -130,7 +159,7 @@ impl Layout {
     }
 
     pub(crate) fn font_size(&self) -> f32 {
-        TEXT_SIZE * self.scale
+        self.text_points * self.scale
     }
 
     pub(crate) fn line_height(&self) -> f32 {
@@ -189,8 +218,8 @@ fn window_of(size: PhysicalSize<u32>) -> [f32; 2] {
     [saturating_f32(size.width), saturating_f32(size.height)]
 }
 
-fn column_width(columns: u16, scale: f32) -> f32 {
-    f32::from(columns) * TEXT_SIZE * ADVANCE_PER_SIZE * scale
+fn column_width(columns: u16, scale: f32, text_points: f32) -> f32 {
+    f32::from(columns) * text_points * ADVANCE_PER_SIZE * scale
 }
 
 fn rows_height(rows: usize, scale: f32) -> f32 {

@@ -14,6 +14,8 @@ use crate::shell::window::window_attributes;
 
 const OPENED_ON_THE_MAIN_THREAD: &str = "winit opens the window on the main thread";
 
+pub(crate) const TITLE_BAR_BUTTONS: f32 = 78.0;
+
 pub(crate) fn open_main_window(
     event_loop: &ActiveEventLoop,
     translator: &impl Translator,

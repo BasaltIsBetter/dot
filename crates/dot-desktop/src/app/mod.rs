@@ -21,7 +21,7 @@ use winit::keyboard::ModifiersState;
 
 use crate::app::input::Editing;
 use crate::canvas::{Canvas, GpuCanvas, Layout, Strip};
-use crate::conversation::Recall;
+use crate::conversation::{Pulse, Recall};
 use crate::editor::DiskNews;
 use crate::error::DesktopError;
 use crate::event::{Delivery, Flow, WindowAction};
@@ -105,6 +105,7 @@ pub(crate) struct DesktopApp<'a, P: Parts> {
     canvas: Option<P::Canvas>,
     window: WindowState,
     wake_at: Option<Instant>,
+    ribbon_pulse: Pulse,
     title_mark: Option<&'static str>,
     entitled: bool,
     failure: Option<DesktopError>,
@@ -212,6 +213,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             canvas: None,
             window: WindowState::default(),
             wake_at: None,
+            ribbon_pulse: Pulse::default(),
             title_mark: None,
             entitled: false,
             failure: None,

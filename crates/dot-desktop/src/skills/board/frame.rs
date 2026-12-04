@@ -4,6 +4,7 @@ use crate::skills::board::Area;
 const TOP: f32 = 88.0;
 const BOTTOM: f32 = 132.0;
 const EDGE: f32 = 80.0;
+const COMPACT_EDGE: f32 = 28.0;
 const SIDE: f32 = 140.0;
 const LIST_WIDTH: f32 = 320.0;
 const LIST_GAP: f32 = 40.0;
@@ -26,8 +27,13 @@ impl Frame {
     pub(crate) fn of(layout: &Layout) -> Self {
         let scale = layout.scale();
         let points = |value: f32| value * scale;
-        let left = points(EDGE).max(layout.x(0) - points(SIDE));
-        let widest_right = layout.width() - points(EDGE / 2.0 + LIST_WIDTH + LIST_GAP);
+        let edge = if layout.is_compact() {
+            COMPACT_EDGE
+        } else {
+            EDGE
+        };
+        let left = points(edge).max(layout.x(0) - points(SIDE));
+        let widest_right = layout.width() - points(edge / 2.0 + LIST_WIDTH + LIST_GAP);
         let right = widest_right.max(left + points(SMALLEST_MAP));
         let top = points(TOP);
         let bottom = (layout.height() - points(BOTTOM)).max(top + points(SHORTEST_MAP));
@@ -39,7 +45,7 @@ impl Frame {
         };
         let list_left = right + points(LIST_GAP);
         let list_right =
-            (layout.width() - points(EDGE / 2.0)).max(list_left + points(NARROWEST_LIST));
+            (layout.width() - points(edge / 2.0)).max(list_left + points(NARROWEST_LIST));
         Self {
             scale,
             whole,

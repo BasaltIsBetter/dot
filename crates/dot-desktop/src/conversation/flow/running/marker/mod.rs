@@ -125,7 +125,7 @@ impl Conversation {
 }
 
 fn side_of(top: f32, stage: &Stage) -> Option<Side> {
-    if top < stage.points(MARGIN) {
+    if top < stage.ceiling + stage.points(MARGIN) {
         return Some(Side::Above);
     }
     (top + stage.row > stage.lowest_row_bottom()).then_some(Side::Below)

@@ -2,7 +2,10 @@ use dot_transcript::{Band, Ink, TEXT_INDENT, TextWidth, index, opacity, rows, to
 
 use crate::canvas::{Layout, Paint, Rectangle};
 
+pub(crate) const RIBBON_HEIGHT: f32 = 26.0;
+pub(crate) const RIBBON_FADE: f32 = 24.0;
 const BOTTOM_CLEARANCE: f32 = 64.0;
+const COMPACT_BOTTOM_CLEARANCE: f32 = 34.0;
 const BAND_HALF_HEIGHT: f32 = 15.0;
 const TICK_LEFT: f32 = 16.0;
 const TICK_WIDTH: f32 = 16.0;
@@ -26,6 +29,8 @@ pub(crate) struct Stage {
     pub(crate) column: [f32; 2],
     pub(crate) gutter: Option<[f32; 2]>,
     pub(crate) rail: Option<[f32; 2]>,
+    pub(crate) ceiling: f32,
+    clearance: f32,
     scale: f32,
 }
 
@@ -52,6 +57,16 @@ impl Stage {
             column,
             gutter,
             rail,
+            ceiling: if layout.has_ribbon() {
+                layout.scaled(RIBBON_HEIGHT + RIBBON_FADE)
+            } else {
+                0.0
+            },
+            clearance: if layout.is_compact() {
+                COMPACT_BOTTOM_CLEARANCE
+            } else {
+                BOTTOM_CLEARANCE
+            },
             scale,
         }
     }
@@ -86,12 +101,12 @@ impl Stage {
     }
 
     pub(crate) fn rows_in_view(&self) -> usize {
-        let above = (self.centre - self.row / 2.0) / self.row;
+        let above = (self.centre - self.row / 2.0 - self.ceiling).max(0.0) / self.row;
         index(f64::from(above.floor())) + 1 + self.rows_below()
     }
 
     pub(crate) fn lowest_row_bottom(&self) -> f32 {
-        self.height - self.points(BOTTOM_CLEARANCE)
+        self.height - self.points(self.clearance)
     }
 
     pub(crate) fn reading_band(&self, rows_away: f64) -> Rectangle {

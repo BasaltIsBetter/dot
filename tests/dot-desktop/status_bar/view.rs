@@ -557,3 +557,21 @@ fn shows_the_session_s_own_name_in_place_of_the_folder_warm_once_renamed() {
     );
     assert_eq!(folder.spans[0].ink, Ink::Full);
 }
+
+#[test]
+fn keeps_only_the_model_the_state_the_context_and_the_cost_when_compact() {
+    let mut activity = writing();
+    activity.sessions = Some("1/4".to_owned());
+    let full = items(&with_limits(), &activity, &ShortTranslator);
+
+    let compact = compacted(full);
+
+    assert_eq!(
+        fields(&compact),
+        [Field::Model, Field::State, Field::Context, Field::Cost]
+    );
+    let context = item_of(&compact, Field::Context);
+    assert_eq!(context.spans.len(), 2);
+    assert_eq!(context.spans[0].text, " ".repeat(6));
+    assert!(context.gauge.is_some());
+}

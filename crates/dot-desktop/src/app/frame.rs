@@ -6,7 +6,7 @@ use crate::app::settings::settings_frame;
 use crate::app::{DesktopApp, Parts, Screen};
 use crate::canvas::{Bounds, Canvas, Layout, Scene};
 use crate::conversation::Stage;
-use crate::sessions::{CardLook, Rail};
+use crate::sessions::{CardLook, Rail, Ribbon};
 use crate::status_bar::{Activity, StatusBar};
 use dot_transcript::{Ink, OPAQUE, opacity, to_f32};
 
@@ -86,6 +86,23 @@ impl<P: Parts> DesktopApp<'_, P> {
             now,
             self.translator,
         )
+    }
+
+    pub(super) fn ribbon(&self, layout: &Layout, now: Instant) -> Option<Ribbon> {
+        if !layout.has_ribbon() {
+            return None;
+        }
+        let look = CardLook {
+            renaming: None,
+            states: self.settings.state_colors.is_on(),
+        };
+        let cards = self.sessions.cards(look, now, self.translator);
+        let hover = self
+            .window
+            .cursor
+            .map(|cursor| [to_f32(cursor.x), to_f32(cursor.y)]);
+        let pulse = self.ribbon_pulse.alpha(now);
+        Ribbon::of(&cards, (&Stage::of(layout), layout), (hover, pulse), now)
     }
 
     pub(super) fn pacing_wake(&self, now: Instant) -> Option<Instant> {
@@ -171,13 +188,26 @@ impl<P: Parts> DesktopApp<'_, P> {
                 let blink = self.sessions.next_blink(now).filter(|_| focused);
                 wake_at = wake_at.into_iter().chain(blink).min();
             }
+            None if layout.has_ribbon() => {}
             None => activity.sessions = Some(self.sessions.count()),
+        }
+        let ribbon = self.ribbon(layout, now);
+        let pulses = ribbon.as_ref().is_some_and(|ribbon| ribbon.pulses);
+        self.ribbon_pulse.pace(pulses, now);
+        if ribbon.is_some() {
+            let blink = self.sessions.next_blink(now).filter(|_| focused);
+            let pulse = self.ribbon_pulse.next_change(now).filter(|_| focused);
+            wake_at = wake_at.into_iter().chain(blink).chain(pulse).min();
         }
         let alert = self.sessions.next_alert(now).filter(|_| focused);
         wake_at = wake_at.into_iter().chain(alert).min();
         self.wake_at = wake_at.into_iter().chain(self.pacing_wake(now)).min();
         self.settings_over(&mut scene, layout, now);
         self.skills_over(&mut scene, layout, now);
+        if let Some(ribbon) = ribbon {
+            scene.veils.extend(ribbon.veils);
+            scene.overlay.extend(ribbon.overlay);
+        }
         self.fan_over(&mut scene, layout, now);
         [activity.model_heat, activity.effort_heat] = self.tuned_heats(now);
         scene.strip = if self.settings_screen.is_open() {

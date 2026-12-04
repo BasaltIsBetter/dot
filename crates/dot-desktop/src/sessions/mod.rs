@@ -3,6 +3,7 @@ mod identity;
 mod key;
 mod rail;
 mod restore;
+mod ribbon;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -30,6 +31,7 @@ pub(crate) use self::key::SessionKey;
 pub(crate) use self::rail::{Hit, Rail, RailScroll};
 use self::restore::Unseen;
 pub(crate) use self::restore::{Making, Wiring};
+pub(crate) use self::ribbon::Ribbon;
 
 const BLINK_STEP: Duration = Duration::from_millis(50);
 const UNREAD_MARK: &str = "◆";

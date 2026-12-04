@@ -105,7 +105,7 @@ pub(super) fn placement(
     let width = leading + width_of(&text);
     let left = ((column_left + column_right - width) / 2.0).round();
     let top = match sighting.side {
-        Side::Above => stage.points(FROM_THE_TOP),
+        Side::Above => stage.points(FROM_THE_TOP).max(stage.ceiling),
         Side::Below => (stage.height - stage.points(FROM_THE_BOTTOM) - stage.row).round(),
     };
     Placement {

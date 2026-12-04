@@ -475,7 +475,7 @@ fn fits_the_status_bar_again_when_the_window_resizes() {
 }
 
 #[test]
-fn keeps_the_conversation_full_size_in_the_smallest_window() {
+fn writes_the_conversation_compact_in_the_smallest_window() {
     let mut app = connected_with_status();
     let smallest = PhysicalSize::new(960, 640);
 
@@ -483,7 +483,8 @@ fn keeps_the_conversation_full_size_in_the_smallest_window() {
 
     let layout = canvas_of(&app).shown.layout;
     assert_eq!(layout, Layout::reflowed(smallest, RETINA));
-    assert!((layout.font_size() - FULL_SIZE_TEXT).abs() < f32::EPSILON);
+    assert!(layout.is_compact());
+    assert!((layout.font_size() - FULL_SIZE_TEXT * 12.0 / 13.0).abs() < 0.001);
 }
 
 #[test]
@@ -516,15 +517,15 @@ fn reflows_the_prompt_into_a_narrower_window() {
     act(&mut app, typed(&"word ".repeat(14)));
     let wide = flow_texts(&app);
 
-    act(&mut app, WindowAction::Resize(PhysicalSize::new(880, 1800)));
+    act(
+        &mut app,
+        WindowAction::Resize(PhysicalSize::new(1030, 1800)),
+    );
 
     assert_eq!(wide[0], format!("› {}", "word ".repeat(14)));
     assert_eq!(
         flow_texts(&app)[..2],
-        [
-            format!("› {}w", "word ".repeat(11)),
-            "ord word word ".to_owned()
-        ]
+        [format!("› {}wor", "word ".repeat(13)), "d ".to_owned()]
     );
 }
 

@@ -7,7 +7,7 @@ use crate::canvas::{Layout, Strip};
 use crate::sessions::SessionKey;
 use crate::status_bar::arrange::arrange;
 use crate::status_bar::view::{
-    Activity, Browsing, Searching, browsing_items, items, searching_items,
+    Activity, Browsing, Searching, browsing_items, compacted, items, searching_items,
 };
 use crate::worker::{Mailbox, Workers};
 use dot_transcript::{Glide, Ink, Motion, Palette, SETTLE, opacity};
@@ -39,6 +39,7 @@ struct Shown {
     tuning: Tuning,
     columns: u16,
     middle: bool,
+    compact: bool,
     strip: Strip,
 }
 
@@ -152,15 +153,20 @@ impl<M: Mailbox<StatusNews>> StatusBar<M> {
 
         let columns = layout.strip_columns();
         let middle_shown = layout.has_room_for_the_middle_zone();
+        let compact = layout.is_compact();
         let unchanged = self.shown.as_ref().is_some_and(|shown| {
             shown.columns == columns
                 && shown.middle == middle_shown
+                && shown.compact == compact
                 && shown.status == status
                 && &shown.activity == activity
                 && &shown.tuning == tuning
         });
         if !unchanged {
-            let items = items(&status, (activity, tuning), translator);
+            let mut items = items(&status, (activity, tuning), translator);
+            if compact {
+                items = compacted(items);
+            }
             let strip = arrange(items, columns, middle_shown);
             self.shown = Some(Shown {
                 status,
@@ -168,6 +174,7 @@ impl<M: Mailbox<StatusNews>> StatusBar<M> {
                 tuning: *tuning,
                 columns,
                 middle: middle_shown,
+                compact,
                 strip,
             });
         }

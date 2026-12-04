@@ -246,6 +246,14 @@ impl<P: Parts> DesktopApp<'_, P> {
             self.settings_press(at, layout, now);
             return;
         }
+        if let Some(ribbon) = self.ribbon(layout, now).filter(|ribbon| ribbon.covers(at)) {
+            match ribbon.hit(at) {
+                Some(Hit::Switch(index)) => self.sessions.switch_to(index, self.translator),
+                Some(Hit::Open) => self.open_session(),
+                _ => {}
+            }
+            return;
+        }
         let hit = self.rail(layout, now).and_then(|rail| rail.hit(at));
         if self.card_press(hit, now) {
             return;

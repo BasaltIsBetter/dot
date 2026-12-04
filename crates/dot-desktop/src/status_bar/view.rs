@@ -38,6 +38,9 @@ const BLANK: &str = " ";
 pub(crate) const GAP: u16 = 1;
 pub(crate) const ICON_COLUMNS: u16 = 2;
 pub(crate) const GAUGE_COLUMNS: u16 = 8;
+const COMPACT_GAUGE_COLUMNS: u16 = 5;
+const CONTEXT_SPANS_WHEN_COMPACT: usize = 2;
+const KEPT_WHEN_COMPACT: [Field; 4] = [Field::Model, Field::State, Field::Context, Field::Cost];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Field {
@@ -224,6 +227,17 @@ pub(crate) fn items(
     let cost = translator.with(Text::CostDollars, &dollars(usage.cost, translator));
     items.push(Item::plain(Field::Cost, vec![value(cost)]));
     items.push(Item::plain(Field::Gear, vec![quiet(SETTINGS_MARK)]).aiming(Target::Settings));
+    items
+}
+
+pub(crate) fn compacted(mut items: Vec<Item>) -> Vec<Item> {
+    items.retain(|item| KEPT_WHEN_COMPACT.contains(&item.field));
+    if let Some(context) = items.iter_mut().find(|item| item.field == Field::Context) {
+        context.spans.truncate(CONTEXT_SPANS_WHEN_COMPACT);
+        if let Some(gauge) = context.spans.first_mut() {
+            *gauge = blank(COMPACT_GAUGE_COLUMNS + GAP);
+        }
+    }
     items
 }
 

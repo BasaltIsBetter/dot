@@ -104,7 +104,7 @@ fn heat_of_a_column_sampled(milliseconds_ago: u64) -> u8 {
 }
 
 #[test]
-fn ends_with_the_tokens_claude_counted_and_its_rate_over_all_of_its_writing() {
+fn ends_with_the_tokens_claude_counted_and_their_rate_over_the_whole_reply() {
     let sent = Instant::now();
     let mut meter = Meter::new(sent);
     meter.hear(CHARACTERS_OF_TEN_TOKENS, &calibration(), after(sent, 500));
@@ -114,7 +114,7 @@ fn ends_with_the_tokens_claude_counted_and_its_rate_over_all_of_its_writing() {
     let measures = meter.measures(after(sent, 9_000));
     assert!(!meter.is_live());
     assert_eq!(measures.tokens, 300);
-    assert_eq!(measures.rate, Some(150));
+    assert_eq!(measures.rate, Some(120));
     assert_eq!(measures.elapsed, Duration::from_millis(2_500));
     assert_eq!(measures.spark.flash, 0);
     assert_eq!(meter.counted(), (23, Some(300)));
@@ -129,8 +129,31 @@ fn keeps_its_estimate_when_claude_counted_nothing() {
     meter.end(Some(0), after(sent, 1_500));
 
     assert_eq!(meter.measures(after(sent, 1_500)).tokens, 10);
-    assert_eq!(meter.measures(after(sent, 1_500)).rate, Some(10));
+    assert_eq!(meter.measures(after(sent, 1_500)).rate, Some(7));
     assert_eq!(meter.counted(), (23, None));
+}
+
+#[test]
+fn never_counts_tokens_written_out_of_sight_as_written_while_the_text_showed() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+    meter.hear(CHARACTERS_OF_TEN_TOKENS, &calibration(), after(sent, 9_550));
+
+    meter.end(Some(1_400), after(sent, 10_000));
+
+    let measures = meter.measures(after(sent, 10_000));
+    assert_eq!(measures.tokens, 1_400);
+    assert_eq!(measures.rate, Some(140));
+}
+
+#[test]
+fn rates_a_reply_that_showed_no_text_by_the_tokens_claude_counted() {
+    let sent = Instant::now();
+    let mut meter = Meter::new(sent);
+
+    meter.end(Some(500), after(sent, 5_000));
+
+    assert_eq!(meter.measures(after(sent, 5_000)).rate, Some(100));
 }
 
 #[test]

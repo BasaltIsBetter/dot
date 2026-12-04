@@ -13,6 +13,7 @@ pub use self::spark::{SPARK_CELLS, SPARK_COLUMNS, Spark};
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 const KEPT: Duration = Duration::from_secs(6);
 const TICK: Duration = Duration::from_millis(100);
+const SHORTEST_REPLY: Duration = Duration::from_millis(1);
 
 /// What one reply of Claude measured: what the instrument beside the reading line shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,8 +21,10 @@ pub struct Measures {
     /// Tokens Claude wrote: estimated from what it shows while it writes, exact once Claude
     /// counted them at the end of the reply; with those its agents wrote, counted as they come.
     pub tokens: u64,
-    /// Tokens per second, over the last second while Claude writes, over all of its writing
-    /// once the reply ended; `None` before anything was written.
+    /// Tokens per second: over the last second while Claude writes; once the reply ended, its
+    /// tokens over its whole time, from the prompt sent, so that it never counts tokens Claude
+    /// wrote out of sight (thinking, tool calls) as written in the moments its text showed.
+    /// `None` before anything was written, and for a reply that ended without a token.
     pub rate: Option<u64>,
     /// From the prompt sent to the end of the reply, or to now while it lasts.
     pub elapsed: Duration,
@@ -166,14 +169,17 @@ impl Meter {
     }
 
     fn rate(&self, tokens: u64, until: Instant) -> Option<u64> {
-        let first = self.first?;
         if self.ended.is_none() {
+            self.first?;
             return Some(to_count(self.written_over(until)));
         }
-        let writing = until
-            .saturating_duration_since(first)
-            .max(Duration::from_millis(1));
-        Some(to_count(to_f64(tokens) / writing.as_secs_f64()))
+        if tokens == 0 {
+            return None;
+        }
+        let lasted = until
+            .saturating_duration_since(self.sent)
+            .max(SHORTEST_REPLY);
+        Some(to_count(to_f64(tokens) / lasted.as_secs_f64()))
     }
 
     fn written_over(&self, until: Instant) -> f64 {

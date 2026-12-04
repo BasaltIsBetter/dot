@@ -1,4 +1,5 @@
 mod aside;
+mod footnote;
 mod rows;
 
 use std::ops::Range;
@@ -12,6 +13,8 @@ use crate::transcript::tool::{Mark, Tool};
 use crate::wrap::{normalized, wrap};
 
 use self::rows::narrowed;
+
+pub(crate) use self::footnote::{FOOTNOTE_HANG, Footnote};
 
 const LONGEST_TEXT: usize = u32::MAX as usize;
 
@@ -33,6 +36,9 @@ pub enum Kind {
     Notice,
     /// A tool Claude runs, and for a command once it ended, a line that sums it up.
     Tool,
+    /// The answers the user gave to Claude's questions, a footnote under the prompt that led to
+    /// them.
+    Footnote,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +56,7 @@ pub(crate) struct Entry {
     pub(crate) ended: Option<Instant>,
     pub(crate) mark: Option<Box<Mark>>,
     markdown: Option<Box<Markdown>>,
+    footnote: Option<Box<Footnote>>,
 }
 
 impl Entry {
@@ -68,6 +75,7 @@ impl Entry {
             ended: None,
             mark: None,
             markdown: reads_markdown(kind).then(Box::default),
+            footnote: None,
         }
     }
 
@@ -86,6 +94,7 @@ impl Entry {
                 summary: None,
             })),
             markdown: None,
+            footnote: None,
         }
     }
 

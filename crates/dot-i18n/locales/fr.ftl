@@ -290,6 +290,7 @@ question-previews = ▦ chaque choix a un aperçu : descends dessus pour le voir
 question-keys-pick = ⏎ choisir · ↑↓ bouger · ←→ question · échap fermer
 question-keys-check = ⏎ cocher · ↑↓ bouger · ←→ question · échap fermer
 questions-missing = Il manque : { $value }
+footnote-label = { $value }{"\u00a0"}:
 
 ## Settings
 settings-title = Réglages

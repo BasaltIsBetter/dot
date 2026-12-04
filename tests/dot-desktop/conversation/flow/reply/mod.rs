@@ -413,7 +413,7 @@ fn puts_claude_s_questions_in_a_box_in_place_of_the_prompt() {
 }
 
 #[test]
-fn hands_back_the_answers_and_sums_them_up_where_the_call_ends() {
+fn hands_back_the_answers_and_notes_them_under_the_prompt() {
     let now = Instant::now();
     let mut conversation = questioned(now);
 
@@ -451,12 +451,17 @@ fn hands_back_the_answers_and_sums_them_up_where_the_call_ends() {
     );
     assert!(!conversation.is_asking());
     let texts = flow_texts(&scene_at(&mut conversation, after(now, 3_000)));
+    let prompt = texts.iter().position(|row| row == "› audit*");
+    let prompt = prompt.unwrap_or_else(|| panic!("{texts:?}"));
+    assert_eq!(
+        texts[prompt + 1],
+        "* footnote-label Scope tests, quote-openand docsquote-close"
+    );
     assert!(
-        texts
-            .iter()
-            .any(|row| row.starts_with("? 1. Scope  tests, quote-openand docsquote-close")),
+        !texts.iter().any(|row| row.starts_with("? 1.")),
         "{texts:?}"
     );
+    assert_eq!(conversation.transcript.exchanges(), 1);
 }
 
 #[test]

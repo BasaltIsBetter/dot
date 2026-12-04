@@ -1,4 +1,5 @@
 mod agent;
+mod answered;
 mod code;
 mod pace;
 mod tool;
@@ -21,17 +22,10 @@ pub(in crate::conversation) use self::agent::{name_of, summary};
 pub(in crate::conversation::flow) use self::code::Words;
 
 pub(crate) use self::pace::Pacer;
-use crate::conversation::flow::reveal::revealed;
 use crate::reply::Answer;
 use crate::status_bar::token_count;
 
 use dot_transcript::Kind;
-
-const QUESTION_MARK: &str = "? ";
-const NUMBER_END: &str = ". ";
-const ANSWER_GAP: &str = "  ";
-const ANSWERS_GAP: &str = " · ";
-const LIST: &str = ", ";
 
 impl Conversation {
     pub(crate) fn hear(&mut self, event: ReplyEvent, now: Instant, translator: &impl Translator) {
@@ -74,7 +68,7 @@ impl Conversation {
                 let answered = self.answered.iter().position(|(asking, _)| *asking == id);
                 let answered = answered.map(|at| self.answered.swap_remove(at).1);
                 let aside = match (self.agents.get(&id), answered) {
-                    (_, Some(answers)) => Some(Summed::whole(answers)),
+                    (_, Some(answers)) => answers.map(Summed::whole),
                     (Some(agent), None) => {
                         Some(Summed::whole(agent::aside(agent, now, translator)))
                     }
@@ -88,7 +82,8 @@ impl Conversation {
             }
             ReplyEvent::Agent { id, event } => self.follow_agent(&id, event, translator),
             ReplyEvent::Answered { id, answers } => {
-                self.answered.push((id, answered(&answers, translator)));
+                let aside = self.footnote(&answers, now, translator);
+                self.answered.push((id, aside));
             }
             ReplyEvent::Compacted { before, after } => {
                 let notice = compacted(before, after, translator);
@@ -223,27 +218,23 @@ impl Conversation {
     pub(crate) fn close_inquiry(&mut self) {
         self.inquiry = None;
     }
-}
 
-fn answered(answers: &[AnsweredQuestion], translator: &impl Translator) -> String {
-    let (open, close) = (
-        translator.translate(Text::QuoteOpen),
-        translator.translate(Text::QuoteClose),
-    );
-    let said: Vec<String> = answers
-        .iter()
-        .enumerate()
-        .map(|(at, answer)| {
-            let mut parts = answer.picked.clone();
-            if !answer.own.is_empty() {
-                parts.push(format!("{open}{}{close}", answer.own));
-            }
-            let header = revealed(&answer.header);
-            let parts = revealed(&parts.join(LIST));
-            format!("{}{NUMBER_END}{header}{ANSWER_GAP}{parts}", at + 1)
-        })
-        .collect();
-    format!("{QUESTION_MARK}{}", said.join(ANSWERS_GAP))
+    fn footnote(
+        &mut self,
+        answers: &[AnsweredQuestion],
+        now: Instant,
+        translator: &impl Translator,
+    ) -> Option<String> {
+        let lines = answered::footnote(answers, translator);
+        let pairs: Vec<(&str, &str)> = lines
+            .iter()
+            .map(|(label, answer)| (label.as_str(), answer.as_str()))
+            .collect();
+        if self.transcript.footnote(&pairs, now) {
+            return None;
+        }
+        Some(answered::summed_up(answers, translator))
+    }
 }
 
 fn compacted(before: u64, after: u64, translator: &impl Translator) -> String {

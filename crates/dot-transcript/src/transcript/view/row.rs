@@ -10,6 +10,7 @@ use crate::transcript::entry::{Arrival, Entry, Kind};
 use crate::transcript::fade::{heat, is_fresh};
 use crate::transcript::ghost::Ghost;
 use crate::transcript::tool::Replaced;
+use crate::transcript::view::footnote::mark_of;
 use crate::transcript::view::place::{Motion, Place};
 
 const CARET: &str = "_";
@@ -25,6 +26,7 @@ pub(super) struct TextRow<'a> {
     pub(super) rolling: Option<&'a Ghost>,
     pub(super) caret: bool,
     pub(super) marker: Option<&'static str>,
+    pub(super) footnoted: Option<Instant>,
     pub(super) alpha: f64,
 }
 
@@ -45,6 +47,7 @@ pub(super) fn push_row(
         rolling,
         caret,
         marker,
+        footnoted,
         alpha,
     } = text_row;
     let ink = ink_of(entry.kind);
@@ -90,6 +93,11 @@ pub(super) fn push_row(
         line.spans
             .insert(0, Span::new(marker, marker_ink(entry.kind)).heated(heat));
         line.indent = 0;
+    }
+    if let Some(footnoted) = footnoted
+        && let Some(last) = placed[first..].last_mut()
+    {
+        last.line.spans.push(mark_of(footnoted, now));
     }
     if caret && let Some(last) = placed[first..].last_mut() {
         last.line.spans.push(Span::new(CARET, CARET_INK));
@@ -182,7 +190,9 @@ const fn marker_ink(kind: Kind) -> Ink {
 const fn ink_of(kind: Kind) -> Ink {
     match kind {
         Kind::Prompt | Kind::Answer => Ink::Full,
-        Kind::Note | Kind::Thinking | Kind::Attachment | Kind::Tool => Ink::Secondary,
+        Kind::Note | Kind::Thinking | Kind::Attachment | Kind::Tool | Kind::Footnote => {
+            Ink::Secondary
+        }
         Kind::Notice => Ink::Receding,
     }
 }

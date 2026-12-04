@@ -1,3 +1,4 @@
+mod footnote;
 mod reply;
 mod rows;
 mod tool;
@@ -11,6 +12,8 @@ use crate::motion::SETTLE;
 use crate::transcript::entry::{Entry, Kind};
 use crate::transcript::fade::is_fresh;
 use crate::transcript::ghost::Ghost;
+
+pub(crate) use self::footnote::shifted;
 
 /// The conversation as it is shown: every entry, wrapped, the reply being written over the
 /// question it answers, and the tools Claude calls along the way.

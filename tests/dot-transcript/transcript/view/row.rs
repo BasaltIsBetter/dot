@@ -91,6 +91,7 @@ fn drawn(entry: &Entry, caret: bool, since_replaced: u64, start: Instant) -> Vec
         rolling: None,
         caret,
         marker: None,
+        footnoted: None,
         alpha: 1.0,
     };
     let now = start + Duration::from_secs(2) + Duration::from_millis(since_replaced);
@@ -278,6 +279,7 @@ fn draws_a_row_in_its_looks() {
         rolling: None,
         caret: false,
         marker: None,
+        footnoted: None,
         alpha: 1.0,
     };
     let mut placed = Vec::new();

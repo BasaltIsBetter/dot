@@ -4,6 +4,7 @@ use std::time::Instant;
 use crate::line::columns;
 use crate::motion::SETTLE;
 use crate::transcript::entry::Entry;
+use crate::transcript::history::shifted;
 
 const SPACE: char = ' ';
 const PAST_EVERY_WORD: Cell = (usize::MAX, usize::MAX);
@@ -47,6 +48,10 @@ impl Ghost {
 
     pub(crate) const fn is_complete(&self) -> bool {
         self.completed.is_some()
+    }
+
+    pub(crate) fn shift_from(&mut self, position: usize) {
+        self.question = shifted(&self.question, position);
     }
 
     pub(crate) fn hides(&self, position: usize) -> bool {

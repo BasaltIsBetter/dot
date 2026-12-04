@@ -56,7 +56,7 @@ pub(crate) struct Conversation {
     question: Option<Question>,
     inquiry: Option<Inquiry>,
     held_inquiry: Option<Inquiry>,
-    answered: Vec<(String, String)>,
+    answered: Vec<(String, Option<String>)>,
     suggestions: Suggestions,
     blink: Blink,
     help: Help,

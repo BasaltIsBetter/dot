@@ -290,6 +290,7 @@ question-previews = ▦ each choice has a preview: move down onto it to see it
 question-keys-pick = ⏎ pick · ↑↓ move · ←→ question · esc close
 question-keys-check = ⏎ check · ↑↓ move · ←→ question · esc close
 questions-missing = Still missing: { $value }
+footnote-label = { $value }:
 
 ## Settings
 settings-title = Settings

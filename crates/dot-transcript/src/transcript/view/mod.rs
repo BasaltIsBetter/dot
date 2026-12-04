@@ -1,3 +1,4 @@
+mod footnote;
 mod ghost;
 mod place;
 mod row;
@@ -9,6 +10,7 @@ use crate::line::{Band, MARKER, NOTE_MARKER, Placed, TEXT_INDENT};
 use crate::reading::{Window, rows};
 use crate::transcript::entry::Kind;
 use crate::transcript::history::{Row, Transcript};
+use crate::transcript::view::footnote::push_footnote_row;
 use crate::transcript::view::place::{Motion, Place};
 use crate::transcript::view::row::{TextRow, push_row};
 
@@ -83,6 +85,19 @@ pub fn lines(
             );
             continue;
         }
+        if entry.kind == Kind::Footnote {
+            push_footnote_row(
+                &mut placed,
+                (entry, row),
+                (place, place.top_at(down)),
+                alpha,
+                now,
+            );
+            continue;
+        }
+        let footnoted = (entry.kind == Kind::Prompt && row + 1 == entry.row_count())
+            .then(|| transcript.footnoted(position))
+            .flatten();
         let text_row = TextRow {
             entry,
             row,
@@ -92,6 +107,7 @@ pub fn lines(
                 .filter(|_| transcript.is_in_reply(position)),
             caret: shows_caret && transcript.is_last_row(index),
             marker: marker_of(entry.kind).filter(|_| row == 0),
+            footnoted,
             alpha,
         };
         push_row(&mut placed, text_row, place, now);

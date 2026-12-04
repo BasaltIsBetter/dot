@@ -190,7 +190,9 @@ fn gap_between(previous: &Entry, entry: &Entry) -> bool {
         && previous.code().is_none()
         && entry.code().is_none();
     let blocks_in_a_stack = previous.code().is_some() && entry.code().is_some();
-    entry.kind != Kind::Attachment && !asides_in_a_row && !blocks_in_a_stack
+    !matches!(entry.kind, Kind::Attachment | Kind::Footnote)
+        && !asides_in_a_row
+        && !blocks_in_a_stack
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use crate::line::{TextWidth, WIDEST_COLUMN};
+use crate::transcript::entry::footnote::footnote_rows;
 use crate::transcript::entry::{Entry, Kind};
 use crate::wrap::wrap;
 
@@ -11,6 +12,10 @@ impl Entry {
             return;
         }
         if self.kind == Kind::Tool && self.text.is_empty() {
+            return;
+        }
+        if self.kind == Kind::Footnote {
+            self.rows = narrowed(footnote_rows(&self.text, width), 0);
             return;
         }
         if let Some(summary) = self

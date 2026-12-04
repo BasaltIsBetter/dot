@@ -27,7 +27,11 @@ impl Transcript {
             .unwrap_or(self.entries.len());
         (opening + 1..next)
             .find(|&position| {
-                self.takes_rows(position) && self.entries[position].kind != Kind::Attachment
+                self.takes_rows(position)
+                    && !matches!(
+                        self.entries[position].kind,
+                        Kind::Attachment | Kind::Footnote
+                    )
             })
             .and_then(|position| self.first_row_of(position))
     }

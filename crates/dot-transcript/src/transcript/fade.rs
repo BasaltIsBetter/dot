@@ -36,7 +36,7 @@ impl Entry {
             Kind::Tool => self
                 .ended
                 .map_or(HOTTEST, |ended| heat(now.saturating_duration_since(ended))),
-            Kind::Prompt | Kind::Attachment => 0,
+            Kind::Prompt | Kind::Attachment | Kind::Footnote => 0,
             Kind::Note | Kind::Thinking | Kind::Answer | Kind::Notice => {
                 arrival.map_or(0, |arrival| heat(now.saturating_duration_since(arrival.at)))
             }
@@ -44,7 +44,7 @@ impl Entry {
     }
 
     pub(crate) const fn cools(&self) -> bool {
-        !matches!(self.kind, Kind::Prompt | Kind::Attachment)
+        !matches!(self.kind, Kind::Prompt | Kind::Attachment | Kind::Footnote)
     }
 
     pub(crate) fn arrive(&mut self, changed: usize, now: Instant) {

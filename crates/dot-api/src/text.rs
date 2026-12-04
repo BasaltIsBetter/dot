@@ -460,6 +460,9 @@ texts! {
     QuestionKeysCheck = "question-keys-check",
     /// Claude's questions: the questions still without an answer, named.
     QuestionsMissing = "questions-missing",
+    /// Claude's questions: a question's header in the footnote of answers under the prompt,
+    /// before the answer: the header is the value.
+    FootnoteLabel = "footnote-label",
     /// Help: the gesture that opens the settings.
     HelpSettingsKey = "help-settings-key",
     /// Help: what that gesture does.

@@ -1,7 +1,10 @@
 mod cue;
 #[cfg_attr(
     all(not(target_os = "macos"), not(test)),
-    expect(dead_code, reason = "only the macOS speaker plays the engine; Linux is silent")
+    expect(
+        dead_code,
+        reason = "only the macOS speaker plays the engine; Linux is silent"
+    )
 )]
 mod engine;
 mod speaker;

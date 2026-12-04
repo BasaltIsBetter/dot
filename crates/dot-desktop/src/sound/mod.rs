@@ -78,10 +78,11 @@ pub(crate) struct Sounds<O> {
 
 impl<O: Output> Sounds<O> {
     pub(crate) fn new(mut output: O, (sound, volume): (Toggle, Volume)) -> Self {
-        output.send(Command::Gain(gain(sound, volume)));
+        let gain = gain(sound, volume);
+        output.send(Command::Gain(gain));
         Self {
             output,
-            on: sound.is_on(),
+            on: is_heard(gain),
             next_sound: 0,
             words: WordTicks::default(),
             cascade: Cascade::default(),
@@ -90,8 +91,9 @@ impl<O: Output> Sounds<O> {
     }
 
     pub(crate) fn tune(&mut self, sound: Toggle, volume: Volume) {
-        self.on = sound.is_on();
-        self.output.send(Command::Gain(gain(sound, volume)));
+        let gain = gain(sound, volume);
+        self.on = is_heard(gain);
+        self.output.send(Command::Gain(gain));
         if !self.on {
             self.stop_bed();
         }
@@ -236,6 +238,10 @@ pub(crate) fn gain(sound: Toggle, volume: Volume) -> f32 {
         return 0.0;
     }
     f32::from(volume.percent()) / PERCENT
+}
+
+fn is_heard(gain: f32) -> bool {
+    gain > 0.0
 }
 
 pub(crate) fn pan_at(x: f32, width: f32) -> f64 {

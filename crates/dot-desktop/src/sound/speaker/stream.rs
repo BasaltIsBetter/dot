@@ -5,7 +5,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{BufferSize, SupportedBufferSize};
+use cpal::{BufferSize, ErrorKind, SupportedBufferSize};
 
 use crate::sound::{Bed, Command, Engine, Output};
 
@@ -193,7 +193,11 @@ fn open(gain: f32, seed: u64) -> Option<Opened> {
             engine.render(data, channels);
             heard_idle.store(engine.is_idle(), Ordering::Relaxed);
         },
-        |error| tracing::warn!(%error, "the sound output failed"),
+        |error: cpal::Error| {
+            if !is_routine(error.kind()) {
+                tracing::warn!(%error, "the sound output failed");
+            }
+        },
         None,
     );
     match built {
@@ -209,3 +213,11 @@ fn open(gain: f32, seed: u64) -> Option<Opened> {
         }
     }
 }
+
+fn is_routine(kind: ErrorKind) -> bool {
+    matches!(kind, ErrorKind::Xrun | ErrorKind::DeviceChanged)
+}
+
+#[cfg(test)]
+#[path = "../../../../../tests/dot-desktop/sound/speaker/stream.rs"]
+mod tests;

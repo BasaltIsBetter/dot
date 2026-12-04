@@ -41,7 +41,10 @@ impl<P: Parts> DesktopApp<'_, P> {
                 self.window.focused = true;
                 self.refresh_status();
             }
-            WindowAction::Blur => self.window.focused = false,
+            WindowAction::Blur => {
+                self.window.focused = false;
+                self.sounds.stop_bed();
+            }
             WindowAction::Leave => self.window.cursor = None,
             WindowAction::Modifiers(modifiers) => self.window.modifiers = modifiers,
             WindowAction::Key(keystroke) => self.type_key(&keystroke, now),

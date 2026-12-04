@@ -37,6 +37,7 @@ impl<P: Parts> DesktopApp<'_, P> {
     }
 
     pub(super) fn close_skills(&mut self) {
+        self.sounds.stop_bed();
         self.skills_page.close();
     }
 

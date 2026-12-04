@@ -10,5 +10,6 @@ exclude_re = [
     "open_window",
     "<impl Drop for Secret>::drop",
     "choose_folder",
+    "sound/speaker/stream\\.rs.*\\bopen\\b",
 ]
 exclude_globs = ["crates/*/src/bench/**"]

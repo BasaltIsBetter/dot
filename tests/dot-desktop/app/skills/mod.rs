@@ -22,6 +22,7 @@ use crate::reply::tests::{ScriptedChat, connected, wait_until};
 use crate::settings::tests::MemoryPreferences;
 use crate::sign_in::Report;
 use crate::skills::Held;
+use crate::sound::{Bed, Command};
 
 const PATIENCE: Duration = Duration::from_secs(5);
 const ORIGIN: [f32; 2] = [1_200.0, 700.0];
@@ -393,6 +394,39 @@ fn dragging_the_conversation_out_forgets_it_but_keeps_the_skills() {
         "the skill stays loaded once the conversation is forgotten",
         || loaded.lock().unwrap().contains(&"rust-router".to_owned()),
     );
+}
+
+#[test]
+fn closing_the_page_or_leaving_the_window_in_the_middle_of_a_drag_stops_its_clicks() {
+    for closing in [
+        named(NamedKey::Escape),
+        command("k"),
+        WindowAction::PressRight,
+        WindowAction::Blur,
+    ] {
+        let mut opened = read_and_opened();
+        with_an_exchange(&mut opened);
+        let at = largest_block(&opened.app);
+        point(&mut opened.app, at);
+        act(&mut opened.app, WindowAction::Press);
+        point(&mut opened.app, [at[0] - 40.0, at[1]]);
+        assert!(opened.app.skills_page.is_dragging());
+
+        act(&mut opened.app, closing);
+
+        let beds: Vec<&Command> = opened
+            .app
+            .sounds
+            .output()
+            .iter()
+            .filter(|command| matches!(command, Command::Bed(_)))
+            .collect();
+        assert!(matches!(
+            beds.first(),
+            Some(Command::Bed(Bed::Start { .. }))
+        ));
+        assert!(matches!(beds.last(), Some(Command::Bed(Bed::Stop))));
+    }
 }
 
 #[test]

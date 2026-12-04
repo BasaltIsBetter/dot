@@ -71,6 +71,27 @@ fn nothing_plays_while_the_sound_is_off() {
 }
 
 #[test]
+fn nothing_plays_at_a_silent_volume_until_it_rises() {
+    let mut sounds = Sounds::new(Vec::new(), (Toggle::On, volume(0)));
+    assert_eq!(sounds.play(Cue::Pin, 0.0, Instant::now()), None);
+    sounds.write(3, 0.0, Instant::now());
+    sounds.start_bed((0.5, 0.5), 0.0);
+    assert_eq!(sounds.output().len(), 1);
+
+    sounds.tune(Toggle::On, volume(5));
+    assert!(sounds.play(Cue::Pin, 0.0, Instant::now()).is_some());
+    assert_eq!(played(sounds.output()).len(), Cue::Pin.voices().len());
+}
+
+#[test]
+fn lowering_the_volume_to_nothing_stops_the_bed() {
+    let mut sounds = Sounds::new(Vec::new(), (Toggle::On, volume(70)));
+    sounds.start_bed((0.5, 0.5), 0.0);
+    sounds.tune(Toggle::On, volume(0));
+    assert_eq!(sounds.output().last(), Some(&Command::Bed(Bed::Stop)));
+}
+
+#[test]
 fn written_words_tick_at_the_writing_speed() {
     let mut sounds = Sounds::new(Vec::new(), (Toggle::On, volume(70)));
     sounds.write(2, 0.25, Instant::now());

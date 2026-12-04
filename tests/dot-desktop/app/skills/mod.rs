@@ -236,9 +236,9 @@ fn the_wheel_opens_the_page_once_the_pointer_passes_the_circle() {
     point(&mut opened.app, ORIGIN);
     act(&mut opened.app, WindowAction::PressRight);
 
-    point(&mut opened.app, [ORIGIN[0] - 50.0 * scale, ORIGIN[1]]);
+    point(&mut opened.app, [ORIGIN[0], ORIGIN[1] + 50.0 * scale]);
     assert!(opened.app.fan.is_some());
-    point(&mut opened.app, [ORIGIN[0] - 100.0 * scale, ORIGIN[1]]);
+    point(&mut opened.app, [ORIGIN[0], ORIGIN[1] + 100.0 * scale]);
 
     assert!(opened.app.fan.is_none());
     assert!(opened.app.skills_page.is_open());

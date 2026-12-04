@@ -12,7 +12,7 @@ fn settled(now: Instant) -> Instant {
 
 fn on_the_model_scale(now: Instant) -> (Fan, [f32; 2]) {
     let mut fan = fan_at(now, None);
-    let past = point_at(ORIGIN, 120.0, 100.0);
+    let past = point_at(ORIGIN, 180.0, 100.0);
     fan.move_to(past, now);
     (fan, past)
 }
@@ -108,7 +108,7 @@ fn a_model_scale_sits_on_a_backdrop_with_its_readout_below() {
 fn an_effort_scale_writes_its_levels_left_of_the_line_and_its_readout_beside_the_hand() {
     let now = Instant::now();
     let mut fan = fan_at(now, None);
-    let past = point_at(ORIGIN, 60.0, 100.0);
+    let past = point_at(ORIGIN, 0.0, 100.0);
     fan.move_to(past, now);
 
     let shown = drawn(&fan, settled(now));

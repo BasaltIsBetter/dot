@@ -210,7 +210,7 @@ fn picking_a_model_on_its_scale_tunes_the_shown_session_and_lights_the_bar() {
     let (mut app, _receiver) = chatting(chat);
     opened(&mut app);
     act(&mut app, WindowAction::ReleaseRight);
-    let past = toward(&app, 120.0, 100.0);
+    let past = toward(&app, 180.0, 100.0);
     point(&mut app, past);
     assert!(overlay_texts(&app).contains(&"Opus 5.5 · fan-current".to_owned()));
 
@@ -232,7 +232,7 @@ fn dragging_up_the_effort_scale_and_letting_go_thinks_more() {
     let mut app = connected_with_status();
     let before = app.sessions.tuning().effort;
     opened(&mut app);
-    let past = toward(&app, 60.0, 100.0);
+    let past = toward(&app, 0.0, 100.0);
     point(&mut app, past);
 
     let step = 34.0 * scale_of(&app);
@@ -256,7 +256,7 @@ fn letting_go_on_the_current_effort_changes_nothing() {
     let before = app.sessions.tuning();
     opened(&mut app);
 
-    let aimed = toward(&app, 60.0, 100.0);
+    let aimed = toward(&app, 0.0, 100.0);
     point(&mut app, aimed);
     act(&mut app, WindowAction::ReleaseRight);
 

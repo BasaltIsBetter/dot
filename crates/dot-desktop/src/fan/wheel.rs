@@ -53,9 +53,9 @@ impl Choice {
     const fn degrees(self) -> f32 {
         match self {
             Self::Clear => -90.0,
-            Self::Effort => 60.0,
-            Self::Model => 120.0,
-            Self::Skills => 180.0,
+            Self::Effort => 0.0,
+            Self::Model => 180.0,
+            Self::Skills => 90.0,
         }
     }
 }

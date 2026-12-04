@@ -69,8 +69,8 @@ fn labels_sit_on_their_circle_anchored_away_from_the_centre() {
     let model = &shown.overlay[2];
     let up = point_at(ORIGIN, -90.0, 60.0);
     assert!(clear.left < up[0] && clear.left > up[0] - 100.0);
-    assert!((effort.left - point_at(ORIGIN, 60.0, 60.0)[0].round()).abs() < 1.0);
-    assert!(model.left < point_at(ORIGIN, 120.0, 60.0)[0]);
+    assert!((effort.left - point_at(ORIGIN, 0.0, 60.0)[0].round()).abs() < 1.0);
+    assert!(model.left < point_at(ORIGIN, 180.0, 60.0)[0]);
 }
 
 #[test]
@@ -175,13 +175,13 @@ fn the_readout_says_what_each_gesture_will_do() {
     assert_eq!(readout(&fan).as_deref(), Some("fan-exchanges · fan-all"));
 
     let mut fan = fan_at(now, None);
-    fan.move_to(point_at(ORIGIN, 60.0, 50.0), now);
+    fan.move_to(point_at(ORIGIN, 0.0, 50.0), now);
     assert_eq!(
         readout(&fan).as_deref(),
         Some("◇ fan-effort · fan-pass-the-circle")
     );
 
-    fan.move_to(point_at(ORIGIN, 180.0, 50.0), now);
+    fan.move_to(point_at(ORIGIN, 90.0, 50.0), now);
     assert_eq!(
         readout(&fan).as_deref(),
         Some("◈ fan-skills · fan-pass-the-circle")

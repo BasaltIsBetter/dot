@@ -1,4 +1,8 @@
 mod cue;
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "only the macOS speaker plays the engine; Linux is silent")
+)]
 mod engine;
 mod speaker;
 mod ticks;
@@ -9,6 +13,7 @@ use std::time::{Duration, Instant};
 use dot_api::{Toggle, Volume};
 
 pub(crate) use self::cue::Cue;
+#[cfg(target_os = "macos")]
 pub(crate) use self::engine::Engine;
 pub(crate) use self::speaker::Speaker;
 pub(crate) use self::voice::Voice;

@@ -296,3 +296,25 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn strikes_through_when_a_piece_ends_between_the_two_tildes() {
+    let whole = read_whole(&["a ~~b~~ c"]);
+
+    let cut = read_whole(&["a ~", "~b~~ c"]);
+
+    assert_eq!(cut, whole);
+    assert_eq!(marked(&cut.0, &cut.1), "a <s>b</> c");
+}
+
+#[test]
+fn shows_a_lone_tilde_once_the_reply_ends() {
+    let mut markdown = Markdown::default();
+    let mut text = String::new();
+    markdown.feed("a ~", &mut text);
+    assert_eq!(text, "a ");
+
+    markdown.finish(&mut text);
+
+    assert_eq!(text, "a ~");
+}

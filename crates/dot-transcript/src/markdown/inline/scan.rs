@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use crate::markdown::inline::link::{Brackets, Link};
-use crate::markdown::inline::run::{Run, counts_as_run, is_delimiter};
+use crate::markdown::inline::run::{Run, counts_as_run, is_delimiter, may_grow_into_a_run};
 
 const BACKTICK: char = '`';
 const BACKSLASH: char = '\\';
@@ -63,7 +63,7 @@ impl<'a> Scanner<'a> {
                 BACKSLASH => self.escape(index),
                 BACKTICK => self.code(index),
                 OPEN_BRACKET if !self.in_link => self.link(index),
-                delimiter if is_delimiter(delimiter) => Some(self.run(index, delimiter, before)),
+                delimiter if is_delimiter(delimiter) => self.run(index, delimiter, before),
                 other => Some(index + other.len_utf8()),
             };
             let Some(next) = next else {
@@ -153,11 +153,15 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    fn run(&mut self, index: usize, delimiter: char, before: Option<char>) -> usize {
+    fn run(&mut self, index: usize, delimiter: char, before: Option<char>) -> Option<usize> {
         let length = run_length(self.raw, index, delimiter);
         let after = index + length;
+        if self.open && after == self.raw.len() && may_grow_into_a_run(delimiter, length) {
+            self.flush(index);
+            return None;
+        }
         if !counts_as_run(delimiter, length) {
-            return after;
+            return Some(after);
         }
         let previous = self.raw[..index].chars().next_back().or(before);
         let next = self.raw[after..].chars().next();
@@ -169,7 +173,7 @@ impl<'a> Scanner<'a> {
             start: index,
         };
         self.scanned.runs.push(run);
-        self.token(index, token, after)
+        Some(self.token(index, token, after))
     }
 }
 

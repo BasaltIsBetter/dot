@@ -137,6 +137,10 @@ pub(super) const fn counts_as_run(character: char, length: usize) -> bool {
     character != TILDE || length == STRIKE_LENGTH
 }
 
+pub(super) const fn may_grow_into_a_run(character: char, length: usize) -> bool {
+    character == TILDE && length < STRIKE_LENGTH
+}
+
 pub(super) const fn slot_of(character: char) -> usize {
     match character {
         STAR => 0,

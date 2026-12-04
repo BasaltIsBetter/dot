@@ -95,3 +95,12 @@ fn skips_an_opener_the_rule_of_three_forbids() {
     assert!(star(3, [Some('a'), Some('b')]).fits(&star(3, [Some('c'), Some('d')])));
     assert!(!Run::new(TILDE, 2, [None, Some('a')], false).fits(&star(2, [Some('a'), None])));
 }
+
+#[test]
+fn only_a_lone_tilde_may_still_grow_into_a_run() {
+    assert!(may_grow_into_a_run(TILDE, 1));
+    assert!(!may_grow_into_a_run(TILDE, STRIKE_LENGTH));
+    assert!(!may_grow_into_a_run(TILDE, 3));
+    assert!(!may_grow_into_a_run(STAR, 1));
+    assert!(!may_grow_into_a_run(UNDERSCORE, 1));
+}

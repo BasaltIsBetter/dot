@@ -109,6 +109,9 @@ impl Inquiry {
     }
 
     pub(crate) fn press(&mut self, row: usize, now: Instant) -> Option<Answers> {
+        if now.saturating_duration_since(self.arrived_at) < ANSWER_GUARD {
+            return None;
+        }
         let answers = match self.laid.rows.get(row)?.target? {
             Target::Question(question) => {
                 self.show(question, now);

@@ -162,6 +162,7 @@ impl Conversation {
         let mut question = Question::new(permission, width, now, translator);
         question.fit_to(self.rows_in_view);
         self.question = Some(question);
+        self.close_agent(now);
         self.audible.asked();
         self.reader.come_back();
     }
@@ -204,6 +205,7 @@ impl Conversation {
         if let Some(mut inquiry) = self.held_inquiry.take() {
             inquiry.show_from(now);
             self.inquiry = Some(inquiry);
+            self.close_agent(now);
             self.audible.asked();
             self.reader.come_back();
         }

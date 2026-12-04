@@ -241,6 +241,26 @@ fn tab_and_arrows_go_from_question_to_question_within_bounds() {
 }
 
 #[test]
+fn takes_no_click_in_the_moment_it_appears() {
+    let now = Instant::now();
+    let single = Questions {
+        tool_id: "toolu_q".to_owned(),
+        asked: vec![question("Scope", &["src", "tests"], false)],
+    };
+    let mut inquiry = Inquiry::new(&single, WIDTH, now, &IdTranslator).expect("a question");
+    let src = inquiry
+        .laid
+        .rows
+        .iter()
+        .position(|row| row.target == Some(Target::Option(0)))
+        .expect("a row for the first choice");
+
+    assert_eq!(inquiry.press(src, now), None);
+    assert_eq!(inquiry.asked[0].picked, [] as [usize; 0]);
+    assert!(inquiry.press(src, later(now)).is_some());
+}
+
+#[test]
 fn a_click_on_a_choice_picks_it_and_on_an_answer_shows_its_question() {
     let now = Instant::now();
     let at = later(now);

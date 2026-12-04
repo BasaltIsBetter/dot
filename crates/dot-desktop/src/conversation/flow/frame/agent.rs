@@ -16,7 +16,7 @@ impl Conversation {
     }
 
     pub(crate) fn open_agent(&mut self, id: &str, now: Instant) {
-        if self.agents.get(id).is_some() {
+        if self.agents.get(id).is_some() && !self.puts_a_question() {
             self.agent_view = Some(AgentView::open(id.to_owned(), now));
             self.back_from_agent = None;
             self.selecting = None;

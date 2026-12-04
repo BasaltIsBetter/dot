@@ -1,5 +1,5 @@
 use dot_api::AgentEvent;
-use dot_api::{ReplyEvent, Text};
+use dot_api::{Action, Choice, Permission, Question, Questions, ReplyEvent, Text};
 use winit::dpi::PhysicalPosition;
 use winit::keyboard::NamedKey;
 
@@ -61,6 +61,63 @@ fn a_click_on_the_header_of_the_agents_opens_nothing() {
     let spot = lane_spot(&mut conversation, 1, after(now, 100));
 
     conversation.press(spot, &layout(), after(now, 100));
+
+    assert!(conversation.agent_view.is_none());
+}
+
+fn questions() -> Questions {
+    Questions {
+        tool_id: "q1".to_owned(),
+        asked: vec![Question {
+            header: "Scope".to_owned(),
+            text: "Which scope?".to_owned(),
+            details: String::new(),
+            choices: vec![Choice::default(), Choice::default()],
+            several: false,
+        }],
+    }
+}
+
+fn permission() -> Permission {
+    Permission {
+        tool_id: "p1".to_owned(),
+        action: Action::Run {
+            command: "cargo test".to_owned(),
+        },
+    }
+}
+
+#[test]
+fn claude_s_questions_close_the_agent_view_to_be_seen() {
+    let now = Instant::now();
+    let mut conversation = with_agents(now);
+    conversation.open_agent("toolu_1", after(now, 100));
+
+    conversation.put_questions(&questions(), after(now, 200), &IdTranslator);
+
+    assert!(conversation.agent_view.is_none());
+    assert!(conversation.inquiry.is_some());
+}
+
+#[test]
+fn a_permission_question_closes_the_agent_view_to_be_seen() {
+    let now = Instant::now();
+    let mut conversation = with_agents(now);
+    conversation.open_agent("toolu_1", after(now, 100));
+
+    conversation.ask(&permission(), after(now, 200), &IdTranslator);
+
+    assert!(conversation.agent_view.is_none());
+    assert!(conversation.question.is_some());
+}
+
+#[test]
+fn opens_no_agent_view_over_a_question_waiting_for_its_answer() {
+    let now = Instant::now();
+    let mut conversation = with_agents(now);
+    conversation.ask(&permission(), after(now, 100), &IdTranslator);
+
+    conversation.open_agent("toolu_1", after(now, 200));
 
     assert!(conversation.agent_view.is_none());
 }

@@ -127,6 +127,50 @@ fn opens_a_curtain_under_the_answer_while_a_command_runs() {
 }
 
 #[test]
+fn leaves_an_empty_row_between_the_answer_and_a_running_command() {
+    let now = Instant::now();
+    let mut conversation = sent("test it", now);
+    conversation.hear(ReplyEvent::Text("Running.".into()), now, &IdTranslator);
+    start(
+        &mut conversation,
+        "toolu_1",
+        ToolKind::Run,
+        "cargo test",
+        now,
+    );
+
+    let scene = scene_at(&mut conversation, after(now, 50));
+
+    let row = stage().row;
+    let answer = top_of(&scene, "Running.");
+    let header = top_of(&scene, "⌘ cargo test");
+    assert!(
+        (header - answer - 2.0 * row).abs() < row / 2.0,
+        "{answer} {header}"
+    );
+}
+
+#[test]
+fn keeps_a_single_empty_row_above_commands_running_together() {
+    let now = Instant::now();
+    let mut conversation = sent("test it", now);
+    start(&mut conversation, "toolu_1", ToolKind::Run, "ls", now);
+    start(&mut conversation, "toolu_2", ToolKind::Run, "pwd", now);
+
+    let rows = conversation.running_rows(now);
+
+    let shapes: Vec<&str> = rows
+        .iter()
+        .map(|row| match row {
+            RunningRow::Gap => "gap",
+            RunningRow::Command(label) => label,
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(shapes, ["gap", "ls", "pwd"]);
+}
+
+#[test]
 fn shows_the_output_small_and_quiet_one_row_each_under_the_header() {
     let now = Instant::now();
     let mut conversation = sent("test it", now);
@@ -218,7 +262,7 @@ fn the_band_follows_the_running_rows_and_the_prompt_goes_under_them() {
     let plan = conversation.plan(&stage(), after(now, 300));
 
     assert_eq!(busy.running, Some(conversation.transcript.end_row()));
-    assert_eq!(busy.draft, quiet.draft + 4);
+    assert_eq!(busy.draft, quiet.draft + 5);
     assert_eq!(plan.writing, busy.running);
 }
 
@@ -275,8 +319,8 @@ fn opens_the_curtain_one_row_every_tenth_of_a_second_under_a_command() {
     );
     let printing = [0, 150, 250, 300, 5_000].map(|at| rows_at(&conversation, at));
 
-    assert_eq!(silent, [1, 1, 2, 2, 3, 3, 4, 4]);
-    assert_eq!(printing, [1, 2, 3, 4, 4]);
+    assert_eq!(silent, [2, 2, 3, 3, 4, 4, 5, 5]);
+    assert_eq!(printing, [2, 3, 4, 5, 5]);
 }
 
 #[test]
@@ -424,7 +468,7 @@ fn sets_a_running_command_flush_with_the_answer_and_the_commands_that_ended() {
     assert_eq!(header.line.indent, TEXT_INDENT);
     assert_eq!(header.line.indent, answer.line.indent);
     assert_eq!(header.line.indent, ended.line.indent);
-    assert_eq!(conversation.running_rows(after(now, 2_000)).len(), 4);
+    assert_eq!(conversation.running_rows(after(now, 2_000)).len(), 5);
 }
 
 #[test]

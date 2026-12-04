@@ -39,9 +39,13 @@ pub(super) struct RunningScene {
 impl Conversation {
     pub(super) fn running_rows(&self, now: Instant) -> Vec<RunningRow<'_>> {
         let mut rows = Vec::new();
+        let spaced_from_above = self.transcript.end_row() > 0;
         for running in self.transcript.running() {
             if running.tool.glyph != Glyph::Command {
                 continue;
+            }
+            if rows.is_empty() && spaced_from_above {
+                rows.push(RunningRow::Gap);
             }
             rows.push(RunningRow::Command(&running.tool.label));
             let shown = running.output.len().min(LIVE_OUTPUT_LINES);

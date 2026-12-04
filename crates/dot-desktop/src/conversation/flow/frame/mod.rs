@@ -114,7 +114,7 @@ impl Conversation {
             panes.extend(beside.panes);
             marks.extend(beside.marks);
         }
-        panes.extend(self.loaded_pane((&stage, layout), view.top, instrument, now));
+        panes.extend(self.loaded_pane((&stage, layout), instrument, now));
         panes.extend(self.help_pane(&stage, layout, now, translator));
         let selected = self.selection_drawn((&stage, layout), view.top, now, translator);
         panes.extend(selected.panes);

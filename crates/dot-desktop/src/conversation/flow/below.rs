@@ -7,6 +7,7 @@ use crate::conversation::blink::Caret;
 use crate::conversation::flow::Conversation;
 use crate::conversation::flow::pause::Queued;
 use crate::conversation::flow::question::Question;
+use crate::conversation::flow::running::RunningRow;
 use crate::conversation::prompter::Mark;
 use crate::conversation::stage::{Stage, rows_in_sight, within_columns};
 use crate::conversation::suggestion::Hint;
@@ -49,7 +50,7 @@ impl Conversation {
         };
         let writing = match (below.note, below.running) {
             (Some(_), _) => Some(self.caret_row(now)),
-            (None, Some(running)) => Some(running),
+            (None, Some(running)) => Some(running + self.running_gap(now)),
             (None, None) => self.transcript.writing_row(),
         };
         Plan {
@@ -84,6 +85,13 @@ impl Conversation {
             draft: next,
             last: next + draft_rows.max(1) - 1,
         }
+    }
+
+    fn running_gap(&self, now: Instant) -> usize {
+        self.running_rows(now)
+            .iter()
+            .position(|row| !matches!(row, RunningRow::Gap))
+            .unwrap_or_default()
     }
 
     fn first_row_below(&self, end: usize) -> usize {

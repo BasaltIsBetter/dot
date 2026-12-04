@@ -176,7 +176,7 @@ fn raises_an_added_line_whole() {
 }
 
 #[test]
-fn lets_a_removed_line_leave_and_keeps_its_row() {
+fn lets_a_removed_line_leave_and_tells_what_left_on_its_row() {
     let start = Instant::now();
     let block = block(vec![same("a"), removed("b"), same("c")], start);
 
@@ -193,11 +193,30 @@ fn lets_a_removed_line_leave_and_keeps_its_row() {
         ["      │ "]
     );
     let settled = still_line(&block, 2, sight(after(start, 900), false));
-    assert_eq!(text_of(&settled), "──    │ ");
+    assert_eq!(text_of(&settled), "──    │ −1 line");
     assert_eq!(settled.spans[0].ink, Ink::Full);
     let hovered = still_line(&block, 2, sight(after(start, 900), true));
-    assert_eq!(text_of(&hovered), "──    │ b");
+    assert_eq!(text_of(&hovered), "──    │ b  −1 line");
     assert_eq!(hovered.spans[1].ink, Ink::Receding);
+}
+
+#[test]
+fn shortens_a_run_of_removed_lines_to_one_row() {
+    let start = Instant::now();
+    let block = block(
+        vec![
+            same("a"),
+            removed("b"),
+            removed("c"),
+            removed("d"),
+            same("e"),
+        ],
+        start,
+    );
+    let later = sight(after(start, 5_000), false);
+
+    assert_eq!(text_of(&still_line(&block, 2, later)), "──    │ −3 lines");
+    assert!(text_of(&still_line(&block, 3, later)).ends_with("│ e"));
 }
 
 #[test]
@@ -283,7 +302,7 @@ fn tells_the_largest_number_of_each_kind_of_line() {
     assert_eq!(Shown::Gap { count: 9 }.last_number(), 0);
     assert_eq!(
         Shown::Removed {
-            old: String::new(),
+            old: vec![String::new()],
             order: 0
         }
         .last_number(),

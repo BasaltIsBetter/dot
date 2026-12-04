@@ -18,6 +18,8 @@ const CHANGING: Duration = Duration::from_millis(1_800);
 const CHANGED_MARK: &str = "── ";
 const ADDED_MARK: &str = "─  ";
 const OPENS: &str = " ↗";
+const REMOVED: &str = "−";
+const GONE_GAP: &str = "  ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Shown {
@@ -37,7 +39,7 @@ pub(super) enum Shown {
         order: usize,
     },
     Removed {
-        old: String,
+        old: Vec<String>,
         order: usize,
     },
     Fold {
@@ -334,21 +336,30 @@ impl Row<'_, '_> {
         }
     }
 
-    fn removed(&self, old: &str, span: Range<Duration>, emit: &mut dyn FnMut(Drawn)) {
+    fn removed(&self, old: &[String], span: Range<Duration>, emit: &mut dyn FnMut(Drawn)) {
         let elapsed = self.look.elapsed;
         let (mark, ink) = self.mark_of(CHANGED_MARK);
+        let first = old.first().map_or("", String::as_str);
         if elapsed < span.start {
-            emit(Drawn::Still(self.line(mark, "", ink, Some(old))));
+            emit(Drawn::Still(self.line(mark, "", ink, Some(first))));
             return;
         }
         let mut line = self.line(mark, "", ink, None);
-        if self.settled && self.look.hovered {
-            line.spans.extend(self.dimmed_if(true, old));
+        if self.settled {
+            let count = u64::try_from(old.len()).unwrap_or(u64::MAX);
+            let gone = format!("{REMOVED}{count} {}", self.look.words.lines(count));
+            if self.look.hovered {
+                line.spans.extend(self.dimmed_if(true, first));
+                line.spans
+                    .push(Span::new(format!("{GONE_GAP}{gone}"), Ink::Faint));
+            } else {
+                line.spans.push(Span::new(gone, Ink::Receding));
+            }
         }
         emit(Drawn::Still(line));
         if let Some(eased) = SETTLE.eased(elapsed.saturating_sub(span.start)) {
-            let old = self.cut(old);
-            let spans = sliced(&old, self.look.language, 0..old.len());
+            let leaving = self.cut(first);
+            let spans = sliced(&leaving, self.look.language, 0..leaving.len());
             emit(Drawn::Leaving(
                 Line::new(self.gutter_columns(), spans),
                 eased,

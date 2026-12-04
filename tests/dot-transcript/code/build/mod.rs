@@ -94,7 +94,7 @@ fn keeps_the_removed_lines_before_a_changed_line_in_their_place() {
         edit.lines,
         [
             Shown::Removed {
-                old: "    debug();".to_owned(),
+                old: vec!["    debug();".to_owned()],
                 order: 0,
             },
             changed(3, new, old, 1),
@@ -114,7 +114,7 @@ fn keeps_a_removed_line_without_a_pair_and_gives_it_no_number() {
         [
             changed(1, "A", "a", 0),
             Shown::Removed {
-                old: "b".to_owned(),
+                old: vec!["b".to_owned()],
                 order: 1,
             },
             same_at(2, "c"),
@@ -140,12 +140,59 @@ fn ends_a_pairing_at_the_next_removed_line() {
         [
             changed(1, "A", "a", 0),
             Shown::Removed {
-                old: "b".to_owned(),
+                old: vec!["b".to_owned()],
                 order: 1,
             },
             changed(2, "C", "c", 2),
         ]
     );
+}
+
+#[test]
+fn gathers_lines_removed_in_a_row_on_a_single_row() {
+    let edit = edit_of(vec![hunk(
+        1,
+        vec![
+            same("a"),
+            removed("b"),
+            removed("c"),
+            removed("d"),
+            same("e"),
+        ],
+    )]);
+
+    assert_eq!(
+        edit.lines,
+        [
+            same_at(1, "a"),
+            Shown::Removed {
+                old: vec!["b".to_owned(), "c".to_owned(), "d".to_owned()],
+                order: 0,
+            },
+            same_at(2, "e"),
+        ]
+    );
+    assert_eq!(edit.changes, 1);
+}
+
+#[test]
+fn keeps_apart_removed_lines_a_changed_line_separates() {
+    let edit = edit_of(vec![hunk(
+        1,
+        vec![
+            removed("gone"),
+            removed("let x = 1;"),
+            added("let x = 2;"),
+            removed("also gone"),
+        ],
+    )]);
+
+    let removed_rows = edit
+        .lines
+        .iter()
+        .filter(|shown| matches!(shown, Shown::Removed { .. }))
+        .count();
+    assert_eq!(removed_rows, 2);
 }
 
 #[test]
@@ -157,7 +204,7 @@ fn removes_lines_left_unpaired_at_the_end_of_a_hunk() {
         [
             same_at(1, "a"),
             Shown::Removed {
-                old: "b".to_owned(),
+                old: vec!["b".to_owned()],
                 order: 0,
             },
         ]

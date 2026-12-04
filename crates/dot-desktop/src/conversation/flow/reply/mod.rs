@@ -77,8 +77,7 @@ impl Conversation {
                 self.touched.record(*change);
             }
             ReplyEvent::ToolEnded { id, end } => {
-                let exchange = self.transcript.exchanges().saturating_sub(1);
-                self.loaded.end(&id, end, exchange);
+                self.loaded.end(&id, end);
                 if !matches!(end, ToolEnd::Stopped) {
                     self.audible
                         .tool_ended(matches!(end, ToolEnd::Failed | ToolEnd::Refused));

@@ -24,37 +24,40 @@ impl Run {
             .into_iter()
             .enumerate()
             .peekable();
-        let mut change = |shown| raw.push(Raw::Change(shown));
         for (old_at, new_at) in pairs {
             while let Some((_, old)) = removed.next_if(|(at, _)| *at < old_at) {
-                change(removed_line(old, changes));
+                push_removed(raw, old, changes);
             }
             while let Some((_, text)) = added.next_if(|(at, _)| *at < new_at) {
-                change(added_line(number, text, changes));
+                raw.push(Raw::Change(added_line(number, text, changes)));
             }
             if let (Some((_, old)), Some((_, text))) = (removed.next(), added.next()) {
-                change(Shown::Changed {
+                raw.push(Raw::Change(Shown::Changed {
                     number: take_number(number),
                     text,
                     old,
                     order: next(changes),
-                });
+                }));
             }
         }
         for (_, old) in removed {
-            change(removed_line(old, changes));
+            push_removed(raw, old, changes);
         }
         for (_, text) in added {
-            change(added_line(number, text, changes));
+            raw.push(Raw::Change(added_line(number, text, changes)));
         }
     }
 }
 
-fn removed_line(old: String, changes: &mut usize) -> Shown {
-    Shown::Removed {
-        old,
-        order: next(changes),
+fn push_removed(raw: &mut Vec<Raw>, old: String, changes: &mut usize) {
+    if let Some(Raw::Change(Shown::Removed { old: run, .. })) = raw.last_mut() {
+        run.push(old);
+        return;
     }
+    raw.push(Raw::Change(Shown::Removed {
+        old: vec![old],
+        order: next(changes),
+    }));
 }
 
 fn added_line(number: &mut u64, text: String, changes: &mut usize) -> Shown {

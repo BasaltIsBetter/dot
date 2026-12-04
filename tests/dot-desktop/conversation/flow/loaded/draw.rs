@@ -163,26 +163,21 @@ fn glows_live_while_the_reply_loads_the_skill_then_rests() {
 }
 
 #[test]
-fn pins_the_skill_beside_the_answer_that_loaded_it() {
+fn a_loaded_skill_stays_put_when_the_conversation_scrolls() {
     let start = Instant::now();
     let mut conversation = answered_loading("tdd", start);
 
-    let scene = scene_at(&mut conversation, after(start, 2_000));
+    let before = scene_at(&mut conversation, after(start, 2_000));
+    conversation.reader.scroll_by(-2.0);
+    let scrolled = scene_at(&mut conversation, after(start, 4_000));
 
-    let pane = pins_of(&scene).unwrap();
-    assert_eq!(pane.lines.len(), 1);
-    let pin = &pane.lines[0];
-    assert_eq!(text_of(pin), "◇ tdd");
-    assert_eq!(pin.line.spans[1].ink, PINNED_INK);
-    let answer = scene.panes[0]
-        .lines
-        .iter()
-        .find(|placed| text_of(placed).contains("first line"))
-        .unwrap();
-    let layout = layout();
-    let middle_of =
-        |placed: &Placed, size: TextSize| placed.top + layout.line_height_of(size) / 2.0;
-    assert!((middle_of(pin, TextSize::Small) - middle_of(answer, TextSize::Regular)).abs() <= 1.0);
+    let pin_top = |scene: &Scene| {
+        let pane = pins_of(scene).unwrap();
+        assert_eq!(text_of(&pane.lines[0]), "◇ tdd");
+        assert_eq!(pane.lines[0].line.spans[1].ink, PINNED_INK);
+        pane.lines[0].top
+    };
+    assert!((pin_top(&before) - pin_top(&scrolled)).abs() < f32::EPSILON);
 }
 
 #[test]
@@ -208,30 +203,15 @@ fn never_writes_over_the_instrument_nor_out_of_the_window() {
     let stage = stage();
     let shape = |instrument| Shape {
         stage: &stage,
-        top_row: 0.0,
         instrument,
     };
-    let beside_row = |row| Spot::Beside { row, slot: 0 };
-    let top = stage.row_top(10, 0.0);
+    let under_the_line = stage.centre + stage.points(ABOVE_THE_READING_LINE);
 
-    assert_eq!(shape(None).top_of(beside_row(10)), Some(top));
     assert_eq!(
-        shape(Some([top + stage.row - 1.0, top + 200.0])).top_of(beside_row(10)),
-        None
+        shape(None).top_of(Spot::Pinned { place: 0 }),
+        Some(under_the_line)
     );
-    assert_eq!(
-        shape(Some([top - 200.0, top + 1.0])).top_of(beside_row(10)),
-        None
-    );
-    assert_eq!(
-        shape(Some([top + stage.row, top + 200.0])).top_of(beside_row(10)),
-        Some(top)
-    );
-    assert_eq!(
-        shape(Some([top - 200.0, top])).top_of(beside_row(10)),
-        Some(top)
-    );
-    assert_eq!(shape(None).top_of(beside_row(100_000)), None);
+    assert_eq!(shape(None).top_of(Spot::Pinned { place: 100_000 }), None);
     assert_eq!(
         shape(None).top_of(Spot::Waiting {
             place: 0,
@@ -242,16 +222,17 @@ fn never_writes_over_the_instrument_nor_out_of_the_window() {
 }
 
 #[test]
-fn stacks_the_skills_of_one_answer_a_row_apart() {
+fn hangs_the_loaded_skills_under_the_instrument_a_row_apart() {
     let stage = stage();
+    let lower = stage.centre + 30.0;
     let shape = Shape {
         stage: &stage,
-        top_row: 0.0,
-        instrument: None,
+        instrument: Some([stage.centre - 30.0, lower]),
     };
 
-    let first = shape.top_of(Spot::Beside { row: 5, slot: 0 }).unwrap();
-    let second = shape.top_of(Spot::Beside { row: 5, slot: 1 }).unwrap();
+    let first = shape.top_of(Spot::Pinned { place: 0 }).unwrap();
+    let second = shape.top_of(Spot::Pinned { place: 1 }).unwrap();
 
+    assert!((first - lower - stage.points(BELOW_THE_INSTRUMENT)).abs() < 0.01);
     assert!((second - first - stage.row).abs() < 0.01);
 }

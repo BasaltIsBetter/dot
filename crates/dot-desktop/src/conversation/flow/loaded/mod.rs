@@ -18,7 +18,6 @@ struct Shown {
 #[derive(Clone, Debug, PartialEq)]
 struct Launch {
     name: String,
-    exchange: usize,
     landed: Option<Instant>,
 }
 
@@ -34,7 +33,7 @@ pub(crate) struct LoadedSkills {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Spot {
     Waiting { place: usize, of: usize },
-    Beside { row: usize, slot: usize },
+    Pinned { place: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,17 +82,13 @@ impl LoadedSkills {
         self.loading.push((id.to_owned(), name.to_owned()));
     }
 
-    pub(crate) fn end(&mut self, id: &str, end: ToolEnd, exchange: usize) {
+    pub(crate) fn end(&mut self, id: &str, end: ToolEnd) {
         let Some(at) = self.loading.iter().position(|(started, _)| started == id) else {
             return;
         };
         let (_, name) = self.loading.remove(at);
         if matches!(end, ToolEnd::Done(_)) {
-            self.launches.push(Launch {
-                name,
-                exchange,
-                landed: None,
-            });
+            self.launches.push(Launch { name, landed: None });
         }
     }
 
@@ -114,14 +109,10 @@ impl LoadedSkills {
             .is_some_and(|landed| heat_after(now.saturating_duration_since(landed), COOLING) > 0)
     }
 
-    pub(crate) fn pins(
-        &self,
-        live: bool,
-        answer_row: impl Fn(usize) -> Option<usize>,
-    ) -> Vec<Pin<'_>> {
+    pub(crate) fn pins(&self, live: bool) -> Vec<Pin<'_>> {
         let waiting = self.shown.iter().filter(|shown| !shown.in_context).count();
         let mut place = 0;
-        let mut rows_taken: Vec<usize> = Vec::new();
+        let mut pinned = 0;
         let mut pins = Vec::with_capacity(self.shown.len());
         for shown in &self.shown {
             let name = shown.name.as_str();
@@ -135,31 +126,22 @@ impl LoadedSkills {
                 place += 1;
                 continue;
             }
-            let Some((landed, row)) = self.landed_beside(name, &answer_row) else {
-                continue;
-            };
-            let slot = rows_taken.iter().filter(|&&taken| taken == row).count();
-            rows_taken.push(row);
             pins.push(Pin {
                 name,
-                spot: Spot::Beside { row, slot },
-                glow: Glow::Landed(landed),
+                spot: Spot::Pinned { place: pinned },
+                glow: self.landed(name).map_or(Glow::Rest, Glow::Landed),
             });
+            pinned += 1;
         }
         pins
     }
 
-    fn landed_beside(
-        &self,
-        name: &str,
-        answer_row: &impl Fn(usize) -> Option<usize>,
-    ) -> Option<(Instant, usize)> {
-        let launch = self
-            .launches
+    fn landed(&self, name: &str) -> Option<Instant> {
+        self.launches
             .iter()
             .rev()
-            .find(|launch| launch.name == name && launch.landed.is_some())?;
-        Some((launch.landed?, answer_row(launch.exchange)?))
+            .filter(|launch| launch.name == name)
+            .find_map(|launch| launch.landed)
     }
 }
 

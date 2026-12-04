@@ -14,12 +14,12 @@ const GLYPH: &str = "◇ ";
 const LEFT_OF_THE_COLUMN: f32 = 24.0;
 const FROM_THE_EDGE: f32 = 16.0;
 const ABOVE_THE_READING_LINE: f32 = 41.0;
+const BELOW_THE_INSTRUMENT: f32 = 8.0;
 const WAITING_INK: Ink = Ink::Receding;
 const PINNED_INK: Ink = Ink::Secondary;
 
 struct Shape<'a> {
     stage: &'a Stage,
-    top_row: f64,
     instrument: Option<[f32; 2]>,
 }
 
@@ -27,21 +27,15 @@ impl Conversation {
     pub(in crate::conversation::flow) fn loaded_pane(
         &self,
         (stage, layout): (&Stage, &Layout),
-        top_row: f64,
         instrument: Option<[f32; 2]>,
         now: Instant,
     ) -> Option<Pane> {
         stage.gutter?;
-        let answer_row = |exchange| self.transcript.answer_row(exchange);
-        let pins = self.loaded.pins(self.transcript.is_live(), answer_row);
+        let pins = self.loaded.pins(self.transcript.is_live());
         if pins.is_empty() {
             return None;
         }
-        let shape = Shape {
-            stage,
-            top_row,
-            instrument,
-        };
+        let shape = Shape { stage, instrument };
         let advance = layout.advance_of(TextSize::Small);
         let right = stage.column[0] - stage.points(LEFT_OF_THE_COLUMN);
         let room = index(f64::from(
@@ -88,8 +82,12 @@ impl Shape<'_> {
                 let above = to_f32(rows(of - place)) * stage.row;
                 stage.centre - stage.points(ABOVE_THE_READING_LINE) - above
             }
-            Spot::Beside { row, slot } => {
-                stage.row_top(row, self.top_row) + to_f32(rows(slot)) * stage.row
+            Spot::Pinned { place } => {
+                let below = self.instrument.map_or(
+                    stage.centre + stage.points(ABOVE_THE_READING_LINE),
+                    |[_, lower]| lower + stage.points(BELOW_THE_INSTRUMENT),
+                );
+                below + to_f32(rows(place)) * stage.row
             }
         };
         let bottom = top + stage.row;
@@ -112,7 +110,7 @@ fn line_of(pin: &Pin<'_>, longest_name: usize, now: Instant) -> Line {
     };
     let ink = match pin.spot {
         Spot::Waiting { .. } => WAITING_INK,
-        Spot::Beside { .. } => PINNED_INK,
+        Spot::Pinned { .. } => PINNED_INK,
     };
     let name = truncated(&revealed(pin.name), longest_name);
     Line::new(0, vec![glyph, Span::new(name, ink)])

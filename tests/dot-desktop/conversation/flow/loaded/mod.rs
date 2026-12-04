@@ -16,20 +16,16 @@ fn seeing(loaded: &[&str], in_context: &[&str]) -> LoadedSkills {
     skills
 }
 
-fn row_of_exchange(exchange: usize) -> Option<usize> {
-    (exchange < 10).then_some(100 + exchange * 10)
-}
-
-fn launched(skills: &mut LoadedSkills, id: &str, name: &str, exchange: usize) {
+fn launched(skills: &mut LoadedSkills, id: &str, name: &str) {
     skills.start(id, name);
-    skills.end(id, DONE, exchange);
+    skills.end(id, DONE);
 }
 
 #[test]
 fn stacks_the_skills_claude_does_not_have_yet_in_their_order() {
     let skills = seeing(&["tdd", "simplify", "rust-router"], &["simplify"]);
 
-    let pins = skills.pins(false, row_of_exchange);
+    let pins = skills.pins(false);
 
     assert_eq!(
         pins,
@@ -37,6 +33,11 @@ fn stacks_the_skills_claude_does_not_have_yet_in_their_order() {
             Pin {
                 name: "tdd",
                 spot: Spot::Waiting { place: 0, of: 2 },
+                glow: Glow::Rest,
+            },
+            Pin {
+                name: "simplify",
+                spot: Spot::Pinned { place: 0 },
                 glow: Glow::Rest,
             },
             Pin {
@@ -54,15 +55,18 @@ fn sees_a_change_of_order_or_of_context() {
 
     skills.see(&names(&["b", "a"]), |_| false);
     let reordered: Vec<String> = skills
-        .pins(false, row_of_exchange)
+        .pins(false)
         .iter()
         .map(|pin| pin.name.to_owned())
         .collect();
     skills.see(&names(&["b", "a"]), |name| name == "a");
-    let held = skills.pins(false, row_of_exchange).len();
+    let spots: Vec<Spot> = skills.pins(false).iter().map(|pin| pin.spot).collect();
 
     assert_eq!(reordered, ["b", "a"]);
-    assert_eq!(held, 1);
+    assert_eq!(
+        spots,
+        [Spot::Waiting { place: 0, of: 1 }, Spot::Pinned { place: 0 }]
+    );
 }
 
 #[test]
@@ -71,8 +75,8 @@ fn glows_live_only_for_the_skills_the_reply_was_asked_to_load() {
     skills.ask();
     skills.see(&names(&["tdd", "loaded-during-the-reply"]), |_| false);
 
-    let live = skills.pins(true, row_of_exchange);
-    let at_rest = skills.pins(false, row_of_exchange);
+    let live = skills.pins(true);
+    let at_rest = skills.pins(false);
 
     assert_eq!(live[0].glow, Glow::Live);
     assert_eq!(live[1].glow, Glow::Rest);
@@ -86,95 +90,79 @@ fn asks_nothing_of_a_skill_claude_already_has() {
     skills.ask();
     skills.see(&names(&["tdd"]), |_| false);
 
-    assert_eq!(skills.pins(true, row_of_exchange)[0].glow, Glow::Rest);
+    assert_eq!(skills.pins(true)[0].glow, Glow::Rest);
 }
 
 #[test]
-fn pins_a_skill_claude_has_beside_the_answer_that_loaded_it() {
+fn pins_a_skill_claude_has_in_a_fixed_stack_whatever_the_answer() {
     let start = Instant::now();
     let mut skills = seeing(&["tdd"], &[]);
-    launched(&mut skills, "toolu_1", "tdd", 2);
+    launched(&mut skills, "toolu_1", "tdd");
     skills.land(start);
     skills.see(&names(&["tdd"]), |_| true);
 
-    let pins = skills.pins(false, row_of_exchange);
+    let pins = skills.pins(false);
 
     assert_eq!(
         pins,
         [Pin {
             name: "tdd",
-            spot: Spot::Beside { row: 120, slot: 0 },
+            spot: Spot::Pinned { place: 0 },
             glow: Glow::Landed(start),
         }]
     );
 }
 
 #[test]
-fn stacks_the_skills_one_answer_loaded_under_each_other() {
+fn stacks_the_skills_claude_has_in_their_order() {
     let start = Instant::now();
     let mut skills = LoadedSkills::default();
-    launched(&mut skills, "toolu_1", "tdd", 1);
-    launched(&mut skills, "toolu_2", "simplify", 1);
-    launched(&mut skills, "toolu_3", "rust-router", 3);
+    launched(&mut skills, "toolu_1", "tdd");
+    launched(&mut skills, "toolu_2", "simplify");
     skills.land(start);
-    skills.see(&names(&["tdd", "simplify", "rust-router"]), |_| true);
+    skills.see(&names(&["tdd", "waiting", "simplify", "page"]), |name| {
+        name != "waiting"
+    });
 
-    let spots: Vec<Spot> = skills
-        .pins(false, row_of_exchange)
-        .iter()
-        .map(|pin| pin.spot)
-        .collect();
+    let spots: Vec<Spot> = skills.pins(false).iter().map(|pin| pin.spot).collect();
 
     assert_eq!(
         spots,
         [
-            Spot::Beside { row: 110, slot: 0 },
-            Spot::Beside { row: 110, slot: 1 },
-            Spot::Beside { row: 130, slot: 0 },
+            Spot::Pinned { place: 0 },
+            Spot::Waiting { place: 0, of: 1 },
+            Spot::Pinned { place: 1 },
+            Spot::Pinned { place: 2 },
         ]
     );
 }
 
 #[test]
-fn pins_a_skill_loaded_again_beside_the_latest_answer() {
+fn a_skill_loaded_from_the_page_is_pinned_at_rest_and_a_relaunch_glows_anew() {
     let start = Instant::now();
     let mut skills = LoadedSkills::default();
-    launched(&mut skills, "toolu_1", "tdd", 1);
+    skills.see(&names(&["page"]), |_| true);
+    assert_eq!(skills.pins(false)[0].glow, Glow::Rest);
+
+    launched(&mut skills, "toolu_1", "page");
     skills.land(start);
-    launched(&mut skills, "toolu_2", "tdd", 4);
+    launched(&mut skills, "toolu_2", "page");
     let later = start + Duration::from_secs(9);
     skills.land(later);
-    skills.see(&names(&["tdd"]), |_| true);
 
-    let pins = skills.pins(false, row_of_exchange);
-
-    assert_eq!(pins[0].spot, Spot::Beside { row: 140, slot: 0 });
-    assert_eq!(pins[0].glow, Glow::Landed(later));
+    assert_eq!(skills.pins(false)[0].glow, Glow::Landed(later));
 }
 
 #[test]
 fn waits_again_when_a_summary_left_a_loaded_skill_out() {
     let mut skills = LoadedSkills::default();
-    launched(&mut skills, "toolu_1", "tdd", 1);
+    launched(&mut skills, "toolu_1", "tdd");
     skills.land(Instant::now());
     skills.see(&names(&["tdd"]), |_| false);
 
-    let pins = skills.pins(false, row_of_exchange);
+    let pins = skills.pins(false);
 
     assert_eq!(pins[0].spot, Spot::Waiting { place: 0, of: 1 });
-}
-
-#[test]
-fn pins_nothing_it_cannot_place() {
-    let mut skills = LoadedSkills::default();
-    launched(&mut skills, "toolu_1", "out-of-sight", 12);
-    skills.land(Instant::now());
-    launched(&mut skills, "toolu_2", "loading-now", 2);
-    skills.see(&names(&["unheard", "out-of-sight", "loading-now"]), |_| {
-        true
-    });
-
-    assert_eq!(skills.pins(false, row_of_exchange), []);
 }
 
 #[test]
@@ -184,10 +172,10 @@ fn keeps_only_the_launches_that_ended_well() {
     skills.start("toolu_2", "refused");
     skills.start("toolu_3", "stopped");
 
-    skills.end("toolu_1", ToolEnd::Failed, 0);
-    skills.end("toolu_2", ToolEnd::Refused, 0);
-    skills.end("toolu_3", ToolEnd::Stopped, 0);
-    skills.end("toolu_unknown", DONE, 0);
+    skills.end("toolu_1", ToolEnd::Failed);
+    skills.end("toolu_2", ToolEnd::Refused);
+    skills.end("toolu_3", ToolEnd::Stopped);
+    skills.end("toolu_unknown", DONE);
 
     assert_eq!(skills.launches, []);
     assert_eq!(skills.loading, []);
@@ -198,7 +186,7 @@ fn lands_each_launch_once_and_forgets_what_the_reply_asked() {
     let start = Instant::now();
     let mut skills = seeing(&["tdd"], &[]);
     skills.ask();
-    launched(&mut skills, "toolu_1", "tdd", 0);
+    launched(&mut skills, "toolu_1", "tdd");
     skills.start("toolu_2", "never-ended");
 
     skills.land(start);
@@ -214,7 +202,7 @@ fn cools_for_1_2_seconds_after_an_answer_loaded_a_skill() {
     let start = Instant::now();
     let mut skills = LoadedSkills::default();
     assert!(!skills.is_cooling(start));
-    launched(&mut skills, "toolu_1", "tdd", 0);
+    launched(&mut skills, "toolu_1", "tdd");
     assert!(!skills.is_cooling(start));
 
     skills.land(start);
@@ -229,5 +217,5 @@ fn a_conversation_sees_the_skills_its_session_loaded() {
 
     conversation.see_loaded(&names(&["tdd"]), |_| false);
 
-    assert_eq!(conversation.loaded.pins(false, row_of_exchange).len(), 1);
+    assert_eq!(conversation.loaded.pins(false).len(), 1);
 }

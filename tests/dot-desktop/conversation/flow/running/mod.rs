@@ -244,7 +244,7 @@ fn heads_the_agents_at_work_then_gives_each_a_lane() {
 }
 
 #[test]
-fn the_band_follows_the_running_rows_and_the_prompt_goes_under_them() {
+fn the_band_rests_on_the_running_command_and_the_prompt_goes_under_it() {
     let now = Instant::now();
     let mut conversation = sent("test it", now);
     conversation.hear(ReplyEvent::Text("Running.".into()), now, &IdTranslator);
@@ -263,7 +263,18 @@ fn the_band_follows_the_running_rows_and_the_prompt_goes_under_them() {
 
     assert_eq!(busy.running, Some(conversation.transcript.end_row()));
     assert_eq!(busy.draft, quiet.draft + 5);
-    assert_eq!(plan.writing, busy.running);
+    assert_eq!(plan.writing, busy.running.map(|first| first + 1));
+
+    let settled = after(now, 2_000);
+    let scene = scene_at(&mut conversation, settled);
+    let stage = stage();
+    let band = stage.reading_band(conversation.reader.band(settled));
+    let header = top_of(&scene, "⌘ cargo test");
+    let band_middle = band.top + band.height / 2.0;
+    assert!(
+        band_middle > header && band_middle < header + stage.row,
+        "band at {band_middle}, command from {header}"
+    );
 }
 
 #[test]

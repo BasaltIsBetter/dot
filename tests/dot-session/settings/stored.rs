@@ -25,6 +25,8 @@ pub(crate) fn defaults() -> Settings {
         sessions_column: SessionsColumn::Auto,
         status_bar: Toggle::On,
         skill_sprites: Toggle::On,
+        sound: Toggle::On,
+        volume: Volume::new(70).unwrap(),
     }
 }
 
@@ -56,6 +58,8 @@ fn everything_changed() -> Settings {
         sessions_column: SessionsColumn::Never,
         status_bar: Toggle::Off,
         skill_sprites: Toggle::Off,
+        sound: Toggle::Off,
+        volume: Volume::new(35).unwrap(),
     }
 }
 
@@ -106,9 +110,35 @@ fn names_every_value_it_writes() {
         "\"contents-cut\":\"never\"",
         "\"outputs-cut\":\"early\"",
         "\"skill-sprites\":\"off\"",
+        "\"sound\":\"off\"",
+        "\"volume\":\"35\"",
     ] {
         assert!(text.contains(name), "{name} manque dans {text}");
     }
+}
+
+#[test]
+fn a_volume_off_the_steps_keeps_the_default() {
+    for written in [
+        r#"{"volume":"72"}"#,
+        r#"{"volume":"150"}"#,
+        r#"{"volume":"loud"}"#,
+        r#"{"volume":70}"#,
+    ] {
+        assert_eq!(
+            read(written.as_bytes(), &defaults()).volume,
+            defaults().volume,
+            "{written}"
+        );
+    }
+    assert_eq!(
+        read(br#"{"volume":"0"}"#, &defaults()).volume,
+        Volume::new(0).unwrap()
+    );
+    assert_eq!(
+        read(br#"{"volume":"100"}"#, &defaults()).volume,
+        Volume::LOUDEST
+    );
 }
 
 #[test]
@@ -301,6 +331,10 @@ fn any_settings() -> impl Strategy<Value = Settings> {
             prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
             prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
         ),
+        (
+            prop::sample::select(TOGGLES.map(|(value, _)| value).to_vec()),
+            (0u8..=20).prop_map(|steps| Volume::new(steps * Volume::STEP).unwrap()),
+        ),
     )
         .prop_map(
             |(
@@ -316,6 +350,7 @@ fn any_settings() -> impl Strategy<Value = Settings> {
                     status_bar,
                     skill_sprites,
                 ),
+                (sound, volume),
             )| Settings {
                 tuning: Tuning {
                     model,
@@ -343,6 +378,8 @@ fn any_settings() -> impl Strategy<Value = Settings> {
                 sessions_column,
                 status_bar,
                 skill_sprites,
+                sound,
+                volume,
             },
         )
 }

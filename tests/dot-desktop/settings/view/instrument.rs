@@ -80,7 +80,7 @@ fn tells_the_default_and_the_place_of_the_setting_in_focus() {
         texts[0],
         format!("{}  {}", Text::SettingsDefault.id(), Text::EffortHigh.id())
     );
-    assert_eq!(texts[1], format!("{}  2 / 26", Text::SettingsRank.id()));
+    assert_eq!(texts[1], format!("{}  2 / 28", Text::SettingsRank.id()));
 }
 
 #[test]

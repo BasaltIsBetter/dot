@@ -103,7 +103,7 @@ fn lets_each_setting_be_clicked_into_focus() {
         .iter()
         .filter_map(|(_, hit)| match hit {
             Hit::Focus(place) => Some(*place),
-            Hit::Choose(..) => None,
+            Hit::Choose(..) | Hit::Slide(..) => None,
         })
         .collect();
     assert!(

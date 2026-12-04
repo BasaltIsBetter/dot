@@ -86,11 +86,12 @@ def section(title, text):
 
 
 def main():
-    manifest, output, font_license, rtk_license = sys.argv[1:5]
+    manifest, output, font_license, rtk_license, spaceship_license = sys.argv[1:6]
     parts = [
         "Dot uses the following third-party components, each under its own license.\n\n",
         section("JetBrains Mono (font), SIL Open Font License 1.1", pathlib.Path(font_license).read_text()),
         section("RTK (rules adapted in dot-compact), Apache License 2.0", pathlib.Path(rtk_license).read_text()),
+        section("Spaceship (sounds ported in dot-desktop), MIT License", pathlib.Path(spaceship_license).read_text()),
     ]
     apache = apache_terms(rtk_license)
     for package in shipped(metadata(manifest)):

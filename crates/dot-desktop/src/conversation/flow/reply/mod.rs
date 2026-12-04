@@ -7,7 +7,7 @@ mod tool;
 use std::time::Instant;
 
 use dot_api::{
-    AnsweredQuestion, Answers, Permission, Prompt, Questions, ReplyEvent, Text, ToolKind,
+    AnsweredQuestion, Answers, Permission, Prompt, Questions, ReplyEvent, Text, ToolEnd, ToolKind,
     Translator,
 };
 use winit::keyboard::{Key, ModifiersState};
@@ -55,6 +55,7 @@ impl Conversation {
             ReplyEvent::Thinking(piece) => self.transcript.hear(Kind::Thinking, &piece, now),
             ReplyEvent::Text(piece) => {
                 self.writing = true;
+                self.audible.wrote(&piece, self.prompter.width().columns());
                 self.transcript.hear(Kind::Answer, &piece, now);
             }
             ReplyEvent::ToolStarted { id, tool } => {
@@ -63,6 +64,9 @@ impl Conversation {
                 }
                 if tool.kind == ToolKind::Skill && self.transcript.is_live() {
                     self.loaded.start(&id, &tool.subject);
+                }
+                if self.transcript.is_live() {
+                    self.audible.tool_started(tool.kind == ToolKind::Delegate);
                 }
                 let tool = started(&tool, translator);
                 self.transcript.start_tool(id, tool, now);
@@ -75,6 +79,10 @@ impl Conversation {
             ReplyEvent::ToolEnded { id, end } => {
                 let exchange = self.transcript.exchanges().saturating_sub(1);
                 self.loaded.end(&id, end, exchange);
+                if !matches!(end, ToolEnd::Stopped) {
+                    self.audible
+                        .tool_ended(matches!(end, ToolEnd::Failed | ToolEnd::Refused));
+                }
                 let result = result(end, translator);
                 self.agents.end(&id, now);
                 let answered = self.answered.iter().position(|(asking, _)| *asking == id);
@@ -129,6 +137,8 @@ impl Conversation {
         written: Option<u64>,
         now: Instant,
     ) {
+        self.audible
+            .settled(notice.is_none() && self.transcript.is_live());
         self.question = None;
         self.inquiry = None;
         self.held_inquiry = None;
@@ -153,6 +163,7 @@ impl Conversation {
         let mut question = Question::new(permission, width, now, translator);
         question.fit_to(self.rows_in_view);
         self.question = Some(question);
+        self.audible.asked();
         self.reader.come_back();
     }
 
@@ -194,6 +205,7 @@ impl Conversation {
         if let Some(mut inquiry) = self.held_inquiry.take() {
             inquiry.show_from(now);
             self.inquiry = Some(inquiry);
+            self.audible.asked();
             self.reader.come_back();
         }
     }
@@ -222,6 +234,10 @@ impl Conversation {
         let answers = self.inquiry.as_mut()?.press(row, now);
         self.reader.come_back();
         answers
+    }
+
+    pub(crate) fn take_heard(&mut self) -> Vec<super::Heard> {
+        self.audible.take()
     }
 
     pub(crate) const fn is_questioning(&self) -> bool {

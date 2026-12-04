@@ -29,6 +29,10 @@ pub enum Toggle {
     Off,
 }
 
+/// How loud Dot's sounds are: a percentage from 0 to 100, in steps of [`Volume::STEP`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Volume(u8);
+
 /// Most characters on a line of the conversation; a narrow window holds fewer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Column {
@@ -116,6 +120,28 @@ impl Toggle {
     #[must_use]
     pub const fn is_on(self) -> bool {
         matches!(self, Self::On)
+    }
+}
+
+impl Volume {
+    /// The gap between two volumes, in percent.
+    pub const STEP: u8 = 5;
+    /// The loudest volume, 100 %.
+    pub const LOUDEST: Self = Self(100);
+
+    /// Returns the volume of `percent`, or `None` above 100 or off a step of [`Self::STEP`].
+    #[must_use]
+    pub const fn new(percent: u8) -> Option<Self> {
+        if percent > Self::LOUDEST.0 || !percent.is_multiple_of(Self::STEP) {
+            return None;
+        }
+        Some(Self(percent))
+    }
+
+    /// Returns the volume as a percentage, from 0 to 100.
+    #[must_use]
+    pub const fn percent(self) -> u8 {
+        self.0
     }
 }
 

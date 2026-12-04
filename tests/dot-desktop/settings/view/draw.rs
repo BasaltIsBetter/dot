@@ -64,9 +64,11 @@ fn opens_a_gap_before_each_section_but_the_first() {
     assert!(close(offsets[8], 8.0 * row + gap));
     assert!(close(offsets[19], 19.0 * row + gap));
     assert!(close(offsets[20], 20.0 * row + 2.0 * gap));
-    assert!(close(offsets[25], 25.0 * row + 2.0 * gap));
-    assert!(close(offsets[26], 26.0 * row + 3.0 * gap));
+    assert!(close(offsets[22], 22.0 * row + 2.0 * gap));
+    assert!(close(offsets[23], 23.0 * row + 3.0 * gap));
     assert!(close(offsets[28], 28.0 * row + 3.0 * gap));
+    assert!(close(offsets[29], 29.0 * row + 4.0 * gap));
+    assert!(close(offsets[32], 32.0 * row + 4.0 * gap));
 }
 
 #[test]

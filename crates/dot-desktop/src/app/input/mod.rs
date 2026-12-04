@@ -9,6 +9,7 @@ use crate::event::{Keystroke, Wheel, WindowAction};
 use crate::sessions::Hit;
 use crate::shell::{pasted_image, pasted_text};
 use crate::sign_in::{self, Input, KeyIntent, LONGEST_KEY};
+use crate::sound::Cue;
 use dot_transcript::to_f32;
 use winit::keyboard::{Key, ModifiersState};
 
@@ -71,11 +72,7 @@ impl<P: Parts> DesktopApp<'_, P> {
                     return;
                 }
                 self.input_under_cursor(Input::Point);
-                if self.window.pressing && self.screen == Screen::Chat {
-                    let at = [to_f32(position.x), to_f32(position.y)];
-                    let conversation = &mut self.sessions.active_mut().conversation;
-                    conversation.select_drag(at, &layout, now);
-                }
+                self.point_in_chat([to_f32(position.x), to_f32(position.y)], &layout, now);
             }
             WindowAction::Press if self.press_fan(now) => {}
             WindowAction::Press => {
@@ -84,7 +81,13 @@ impl<P: Parts> DesktopApp<'_, P> {
             }
             WindowAction::Release => {
                 self.window.pressing = false;
-                self.sessions.active_mut().conversation.select_release(now);
+                let conversation = &mut self.sessions.active_mut().conversation;
+                let selecting = conversation.is_dragging();
+                conversation.select_release(now);
+                if selecting && conversation.selected_text().is_some() {
+                    let x = self.pointer().map_or(0.0, |[x, _]| x);
+                    self.cue_at(Cue::BoxCreate, x, now);
+                }
             }
             WindowAction::PressRight => self.press_right(&layout, now),
             WindowAction::ReleaseRight => self.release_right(now),
@@ -106,7 +109,8 @@ impl<P: Parts> DesktopApp<'_, P> {
                     if !self.sessions.wheel_rail(wheel, at, (&stage, now)) {
                         let translator = self.translator;
                         let conversation = &mut self.sessions.active_mut().conversation;
-                        conversation.scroll(wheel, (cursor, &layout), now, translator);
+                        let rows = conversation.scroll(wheel, (cursor, &layout), now, translator);
+                        self.tick_scrolled(rows, now);
                     }
                 }
             }
@@ -116,7 +120,7 @@ impl<P: Parts> DesktopApp<'_, P> {
     }
 
     fn type_key(&mut self, keystroke: &Keystroke, now: Instant) {
-        if self.fan_key(keystroke) || self.rename_key(keystroke, now) {
+        if self.fan_key(keystroke, now) || self.rename_key(keystroke, now) {
             return;
         }
         if self.screen == Screen::Chat && self.settings_screen.is_open() {
@@ -248,8 +252,11 @@ impl<P: Parts> DesktopApp<'_, P> {
         }
         if let Some(ribbon) = self.ribbon(layout, now).filter(|ribbon| ribbon.covers(at)) {
             match ribbon.hit(at) {
-                Some(Hit::Switch(index)) => self.sessions.switch_to(index, self.translator),
-                Some(Hit::Open) => self.open_session(),
+                Some(Hit::Switch(index)) => self.switch_session(index, at, now),
+                Some(Hit::Open) => {
+                    self.open_session();
+                    self.cue_at(Cue::Spawn, at[0], now);
+                }
                 _ => {}
             }
             return;
@@ -259,13 +266,19 @@ impl<P: Parts> DesktopApp<'_, P> {
             return;
         }
         match hit {
-            Some(Hit::Switch(index)) => self.sessions.switch_to(index, self.translator),
-            Some(Hit::Close(index)) => self.sessions.close(index, self.translator),
-            Some(Hit::Open) => self.open_session(),
+            Some(Hit::Switch(index)) => self.switch_session(index, at, now),
+            Some(Hit::Close(index)) => {
+                self.sessions.close(index, self.translator);
+                self.cue_at(Cue::Remove, at[0], now);
+            }
+            Some(Hit::Open) => {
+                self.open_session();
+                self.cue_at(Cue::Spawn, at[0], now);
+            }
             Some(Hit::Name(_)) | None if self.questioning() => {
                 let conversation = &mut self.sessions.active_mut().conversation;
                 if let Some(answers) = conversation.press_questions(cursor, layout, now) {
-                    self.hand_answers(answers);
+                    self.hand_answers(answers, now);
                 }
             }
             Some(Hit::Name(_)) | None => {
@@ -275,12 +288,34 @@ impl<P: Parts> DesktopApp<'_, P> {
                     return;
                 }
                 match conversation.file_under(cursor, layout, now) {
-                    Some(path) => self.open_file(path),
+                    Some(path) => {
+                        self.open_file(path);
+                        self.cue_at(Cue::Spawn, at[0], now);
+                    }
                     None if conversation.select_press(at, clicks, layout, now) => {}
                     None => conversation.press(cursor, layout, now),
                 }
             }
         }
+    }
+
+    fn point_in_chat(&mut self, at: [f32; 2], layout: &Layout, now: Instant) {
+        if self.window.pressing && self.settings_screen.is_open() {
+            self.settings_slide(at, layout, now);
+            return;
+        }
+        self.hover_sound(at, layout, now);
+        if self.window.pressing && self.screen == Screen::Chat {
+            let conversation = &mut self.sessions.active_mut().conversation;
+            conversation.select_drag(at, layout, now);
+        }
+    }
+
+    pub(in crate::app) fn switch_session(&mut self, index: usize, at: [f32; 2], now: Instant) {
+        if index != self.sessions.active_index() {
+            self.cue_at(Cue::BoxHop, at[0], now);
+        }
+        self.sessions.switch_to(index, self.translator);
     }
 
     fn questioning(&self) -> bool {

@@ -68,7 +68,7 @@ fn chatting_with(read: Option<Result<Vec<Skill>, CatalogFailure>>) -> Opened {
         connected(),
         opener(chat),
         (choices_with(preferences), test_keep()),
-        (sender, Arc::default(), Arc::default()),
+        (sender, Arc::default(), Arc::default(), Vec::new()),
     );
     app.canvas = Some(RecordingCanvas::default());
     app.window.size = crate::app::tests::RETINA_SIZE;

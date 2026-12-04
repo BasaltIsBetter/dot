@@ -42,6 +42,21 @@ pub(crate) struct SkillsPage {
 }
 
 impl SkillsPage {
+    pub(crate) fn is_dragging(&self) -> bool {
+        self.drag.as_ref().is_some_and(|drag| drag.moved)
+    }
+
+    pub(crate) fn held(&self) -> Option<&str> {
+        match &self.drag.as_ref()?.held {
+            Held::Candidate(name) | Held::Loaded(name) => Some(name),
+            Held::Conversation => None,
+        }
+    }
+
+    pub(crate) const fn hovered(&self) -> usize {
+        self.index
+    }
+
     pub(crate) fn open(&mut self, now: Instant) {
         *self = Self {
             opened_at: Some(now),

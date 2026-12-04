@@ -14,6 +14,7 @@ use crate::settings::{
 use crate::shell::pasted_text;
 use crate::shell::translate_menu;
 use crate::sign_in::LONGEST_KEY;
+use crate::sound::Cue;
 use crate::status_bar::Searching;
 
 const OPEN_KEY: &str = ",";
@@ -43,11 +44,17 @@ impl<P: Parts> DesktopApp<'_, P> {
         self.settings.tuning.model = shown.model;
         self.settings.tuning.effort = shown.effort;
         self.settings.color = self.sessions.hue();
+        if !self.settings_screen.is_open() {
+            self.cue(Cue::KnobGrab, now);
+        }
         self.settings_screen.open(focus, by_wheel, now);
     }
 
     pub(super) fn close_settings(&mut self, now: Instant) {
         let before = self.settings;
+        if self.settings_screen.is_open() {
+            self.cue(Cue::KnobRelease, now);
+        }
         let outcome = self.settings_screen.close(now);
         self.follow(before, outcome, now);
     }
@@ -69,6 +76,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         };
         let before = self.settings;
         let defaults = *self.keeper.defaults();
+        let place = self.settings_screen.place();
         let outcome = self.settings_screen.gesture(
             gesture,
             (&mut self.settings, &defaults),
@@ -76,10 +84,41 @@ impl<P: Parts> DesktopApp<'_, P> {
             now,
         );
         self.follow(before, outcome, now);
+        self.tick_settings_from(place, now);
     }
 
     pub(super) fn settings_wheel(&mut self, pixels: f32, now: Instant) {
+        let place = self.settings_screen.place();
         self.settings_screen.wheel(pixels, self.translator, now);
+        self.tick_settings_from(place, now);
+    }
+
+    pub(super) fn settings_slide(&mut self, at: [f32; 2], layout: &Layout, now: Instant) {
+        let before = self.settings;
+        let defaults = *self.keeper.defaults();
+        let frame = settings_frame(layout);
+        let actions = self.actions();
+        let look = Look {
+            settings: &before,
+            defaults: &defaults,
+            translator: self.translator,
+            hover: None,
+            changed: None,
+            actions: &actions,
+            waiting: Waiting::Nothing,
+        };
+        let outcome =
+            self.settings_screen
+                .slide(at, (&look, &mut self.settings), (layout, &frame), now);
+        self.follow(before, outcome, now);
+    }
+
+    fn tick_settings_from(&mut self, place: usize, now: Instant) {
+        let moved = self.settings_screen.place();
+        if moved != place {
+            let direction = if moved > place { 1.0 } else { -1.0 };
+            self.tick_rows(direction, 1, now);
+        }
     }
 
     pub(super) fn settings_press(&mut self, at: [f32; 2], layout: &Layout, now: Instant) {
@@ -96,10 +135,12 @@ impl<P: Parts> DesktopApp<'_, P> {
             actions: &actions,
             waiting: Waiting::Nothing,
         };
+        let place = self.settings_screen.place();
         let outcome =
             self.settings_screen
                 .press(at, (&look, &mut self.settings), (layout, &frame), now);
         self.follow(before, outcome, now);
+        self.tick_settings_from(place, now);
     }
 
     pub(super) fn strip_target(&mut self, target: Target, now: Instant) {
@@ -193,7 +234,10 @@ impl<P: Parts> DesktopApp<'_, P> {
     fn follow(&mut self, before: Settings, outcome: Outcome, now: Instant) {
         match outcome {
             Outcome::Nothing => {}
-            Outcome::Changed(_) => self.apply(&before, now),
+            Outcome::Changed(setting) => {
+                self.apply(&before, now);
+                self.sound_setting(setting, now);
+            }
             Outcome::Closed(changed) => {
                 let shown = self.sessions.active().key;
                 if changed.contains(&Setting::Model) {
@@ -230,6 +274,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         if settings.reading_line != before.reading_line {
             self.reading.toward(settings.reading_line.share(), now);
         }
+        self.tune_sounds(before);
         self.keeper.keep(settings);
     }
 }

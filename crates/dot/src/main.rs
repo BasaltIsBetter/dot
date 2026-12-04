@@ -13,7 +13,7 @@ use std::thread;
 use dot_api::{
     CaretBlink, Column, Effort, Hue, Instructions, InterfaceSize, Language, Listing, Model,
     OutputCompaction, PermissionMode, Preferences, Reading, ReadingLine, SessionsColumn, Settings,
-    Summaries, Toggle, Tuning,
+    Summaries, Toggle, Tuning, Volume,
 };
 use dot_auth::{anthropic_connector, locate_ant, locate_claude_code};
 use dot_compact::ShapeCompactor;
@@ -39,6 +39,10 @@ const TUNING: Tuning = Tuning {
     agents: Listing::Always,
 };
 const PERMISSIONS: PermissionMode = PermissionMode::Bypass;
+const DEFAULT_VOLUME: Volume = match Volume::new(70) {
+    Some(volume) => volume,
+    None => Volume::LOUDEST,
+};
 const READING: Reading = Reading::ByClaude;
 const INSTRUCTIONS: Instructions = Instructions::HandedByDot;
 
@@ -152,6 +156,8 @@ const fn defaults(language: Language) -> Settings {
         sessions_column: SessionsColumn::Auto,
         status_bar: Toggle::On,
         skill_sprites: Toggle::On,
+        sound: Toggle::On,
+        volume: DEFAULT_VOLUME,
     }
 }
 

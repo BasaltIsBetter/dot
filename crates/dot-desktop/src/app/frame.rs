@@ -134,6 +134,7 @@ impl<P: Parts> DesktopApp<'_, P> {
                 opened.unread = Some(now);
             }
         }
+        self.listen(now);
     }
 
     pub(super) fn dress(&mut self, activity: &mut Activity, context_tokens: u64, now: Instant) {

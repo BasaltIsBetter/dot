@@ -108,6 +108,7 @@ impl Parts for TestParts {
     type Wakefulness = RecordingWakefulness;
     type Mailbox = Sender<Delivery>;
     type Canvas = RecordingCanvas;
+    type Output = Vec<crate::sound::Command>;
 }
 
 pub(crate) type TestApp = DesktopApp<'static, TestParts>;
@@ -158,7 +159,12 @@ pub(crate) fn app_choosing(
         connector,
         opener(chat),
         (choices, test_keep()),
-        (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
+        (
+            sender,
+            Arc::new(MemoryWorkspace::default()),
+            Arc::default(),
+            Vec::new(),
+        ),
     );
     app.canvas = Some(RecordingCanvas::default());
     app.window.size = RETINA_SIZE;
@@ -359,7 +365,12 @@ fn events_before_the_window_opens_change_nothing() {
         FakeConnector::default(),
         opener(ScriptedChat::default()),
         (choices_with(MemoryPreferences::default()), test_keep()),
-        (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
+        (
+            sender,
+            Arc::new(MemoryWorkspace::default()),
+            Arc::default(),
+            Vec::new(),
+        ),
     );
 
     assert_eq!(act(&mut app, WindowAction::Paint), Flow::Continue);

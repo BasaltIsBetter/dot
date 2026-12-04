@@ -1,4 +1,5 @@
 mod activity;
+mod audible;
 mod below;
 mod frame;
 mod inquiry;
@@ -12,6 +13,7 @@ mod reveal;
 mod running;
 mod select;
 
+pub(crate) use self::audible::Heard;
 pub(crate) use self::recall::{Recall, Recalling};
 pub(in crate::conversation) use self::reply::{name_of, summary};
 pub(crate) use self::reveal::revealed;
@@ -21,6 +23,7 @@ use std::time::Instant;
 use dot_api::{Effort, Image, ImageError, ImageLabel, Opening, Prompt, Text, Translator};
 use winit::dpi::PhysicalPosition;
 
+use self::audible::Audible;
 use self::loaded::LoadedSkills;
 use self::reply::Pacer;
 use self::running::Marker;
@@ -82,6 +85,7 @@ pub(crate) struct Conversation {
     opened: Option<Opened>,
     recalling: Option<Recalling>,
     loaded: LoadedSkills,
+    audible: Audible,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -203,10 +207,10 @@ impl Conversation {
         (at, layout): (PhysicalPosition<f64>, &Layout),
         now: Instant,
         translator: &impl Translator,
-    ) {
+    ) -> f64 {
         let stage = Stage::of(layout);
         if to_f32(at.y) >= stage.floor {
-            return;
+            return 0.0;
         }
         let rows_up = match wheel {
             Wheel::Lines(lines) => f64::from(lines) * ROWS_PER_WHEEL_LINE,
@@ -214,10 +218,11 @@ impl Conversation {
         };
         if self.agent_view.is_some() {
             self.scroll_agent(rows_up, now, translator);
-            return;
+            return rows_up;
         }
         self.reader.scroll_by(-rows_up);
         self.help.stir(now);
+        rows_up
     }
 
     pub(crate) const fn point(&mut self, at: Option<[f32; 2]>) {

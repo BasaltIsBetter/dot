@@ -130,8 +130,9 @@ fn meter<T: Translator>(
                     Paint::shaded(ink, 0, opacity(shown))
                 }
                 Kind::Choice if option == chosen => Paint::shaded(ON_INK, flash, u8::MAX),
-                Kind::Choice if option == default => Paint::ink(DEFAULT_INK),
-                Kind::Choice | Kind::Action => Paint::ink(OFF_INK),
+                Kind::Level if option <= chosen => Paint::shaded(ON_INK, flash, u8::MAX),
+                Kind::Choice | Kind::Level if option == default => Paint::ink(DEFAULT_INK),
+                Kind::Choice | Kind::Level | Kind::Action => Paint::ink(OFF_INK),
             };
             let x = left + to_f32(rows(option)) * (width + gap);
             rectangle([x, top, width, layout.scaled(BLOCK_HEIGHT)], paint)

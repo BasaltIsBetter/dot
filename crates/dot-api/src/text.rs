@@ -782,6 +782,18 @@ texts! {
     SettingSkillSprites = "setting-skill-sprites",
     /// Setting: what the skill drawings setting does.
     SettingSkillSpritesHint = "setting-skill-sprites-hint",
+    /// Settings: the section about Dot's sounds.
+    SettingsSound = "settings-sound",
+    /// Setting: whether Dot makes its sounds.
+    SettingSound = "setting-sound",
+    /// Setting: what the sound setting does.
+    SettingSoundHint = "setting-sound-hint",
+    /// Setting: how loud Dot's sounds are.
+    SettingVolume = "setting-volume",
+    /// Setting: what the volume setting does.
+    SettingVolumeHint = "setting-volume-hint",
+    /// Volume: a percentage, `{ $value }` the number.
+    VolumePercent = "volume-percent",
 }
 
 /// Translates [`Text`]s into the user's language.

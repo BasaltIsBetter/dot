@@ -76,6 +76,7 @@ impl Conversation {
         if self.transcript.is_live() {
             self.end_reply(Some(&stopped), None, stopped_at.unwrap_or(now));
         }
+        self.audible.forget();
         self.reader.come_back();
     }
 

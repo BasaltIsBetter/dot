@@ -1,6 +1,6 @@
 use dot_api::{
     CaretBlink, Column, CutLevel, Effort, Hue, InterfaceSize, Language, Listing, Model,
-    PermissionMode, ReadingLine, SessionsColumn, Settings, Summaries, Toggle,
+    PermissionMode, ReadingLine, SessionsColumn, Settings, Summaries, Toggle, Volume,
 };
 use serde_json::{Map, Value};
 
@@ -46,6 +46,11 @@ const SESSIONS_COLUMNS: [(SessionsColumn, &str); 2] = [
     (SessionsColumn::Never, "never"),
 ];
 
+const VOLUMES: [&str; 21] = [
+    "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75",
+    "80", "85", "90", "95", "100",
+];
+
 const CUT_LEVELS: [(CutLevel, &str); 4] = [
     (CutLevel::Never, "never"),
     (CutLevel::Late, "late"),
@@ -67,7 +72,7 @@ struct Field {
     set: fn(&mut Settings, &str) -> Option<()>,
 }
 
-const FIELDS: [Field; 22] = [
+const FIELDS: [Field; 24] = [
     Field {
         key: "model",
         name: |settings| settings.tuning.model.id,
@@ -244,6 +249,22 @@ const FIELDS: [Field; 22] = [
             Some(())
         },
     },
+    Field {
+        key: "sound",
+        name: |settings| named(&TOGGLES, settings.sound),
+        set: |settings, name| {
+            settings.sound = by_name(&TOGGLES, name)?;
+            Some(())
+        },
+    },
+    Field {
+        key: "volume",
+        name: |settings| volume_name(settings.volume),
+        set: |settings, name| {
+            settings.volume = volume_named(name)?;
+            Some(())
+        },
+    },
 ];
 
 pub(crate) fn read(written: &[u8], defaults: &Settings) -> Settings {
@@ -296,6 +317,18 @@ pub(crate) fn hue_name(hue: Hue) -> &'static str {
 
 pub(crate) fn hue_named(name: &str) -> Option<Hue> {
     by_name(&HUES, name)
+}
+
+fn volume_name(volume: Volume) -> &'static str {
+    VOLUMES
+        .get(usize::from(volume.percent() / Volume::STEP))
+        .copied()
+        .unwrap_or_default()
+}
+
+fn volume_named(name: &str) -> Option<Volume> {
+    let steps = VOLUMES.iter().position(|each| *each == name)?;
+    Volume::new(u8::try_from(steps).ok()?.checked_mul(Volume::STEP)?)
 }
 
 fn named<T: Copy + PartialEq>(table: &[(T, &'static str)], value: T) -> &'static str {

@@ -44,3 +44,17 @@ fn gives_each_size_its_percentage_from_the_former_one_up() {
 
     assert_eq!(percents, [80, 90, 100, 115, 130]);
 }
+
+#[test]
+fn a_volume_is_a_step_of_five_from_zero_to_a_hundred() {
+    assert_eq!(Volume::new(0).map(Volume::percent), Some(0));
+    assert_eq!(Volume::new(70).map(Volume::percent), Some(70));
+    assert_eq!(Volume::new(100), Some(Volume::LOUDEST));
+}
+
+#[test]
+fn a_volume_off_the_steps_or_above_a_hundred_is_refused() {
+    assert_eq!(Volume::new(72), None);
+    assert_eq!(Volume::new(105), None);
+    assert_eq!(Volume::new(u8::MAX), None);
+}

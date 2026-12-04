@@ -13,6 +13,7 @@ publish = false
 arboard = { version = "3.7.0", default-features = false, features = ["image-data", "wayland-data-control"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 cap = "0.1.2"
+cpal = { version = "0.18.2", default-features = false }
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 dot-api = { path = "crates/dot-api" }
 dot-auth = { path = "crates/dot-auth" }

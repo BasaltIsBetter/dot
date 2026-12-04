@@ -10,7 +10,9 @@ use crate::text::Text;
 use crate::tool::PermissionMode;
 
 pub use self::language::Language;
-pub use self::look::{CaretBlink, Column, Hue, InterfaceSize, ReadingLine, SessionsColumn, Toggle};
+pub use self::look::{
+    CaretBlink, Column, Hue, InterfaceSize, ReadingLine, SessionsColumn, Toggle, Volume,
+};
 pub use self::outputs::{COMPACTION_VARIABLE, CutBounds, CutLevel, OutputCompaction};
 pub use self::tuning::{Effort, Listing, Model, Summaries, Tuning};
 
@@ -54,6 +56,10 @@ pub struct Settings {
     /// Whether each skill of the skills page wears a small drawing of its own, besides the
     /// colour of its family.
     pub skill_sprites: Toggle,
+    /// Whether Dot makes its sounds: clicks for the user's hand, tones for Claude.
+    pub sound: Toggle,
+    /// How loud Dot's sounds are, while [`sound`](Self::sound) is on.
+    pub volume: Volume,
 }
 
 /// The system refused to keep the settings, with its own words.

@@ -4,7 +4,7 @@ use super::*;
 use crate::app::tests::IdTranslator;
 use crate::settings::tests::test_settings;
 
-const EVERY_SETTING: [Setting; 26] = [
+const EVERY_SETTING: [Setting; 28] = [
     Setting::Model,
     Setting::Effort,
     Setting::Summaries,
@@ -23,6 +23,8 @@ const EVERY_SETTING: [Setting; 26] = [
     Setting::SessionsColumn,
     Setting::StatusBar,
     Setting::SkillSprites,
+    Setting::Sound,
+    Setting::Volume,
     Setting::Output(OutputPart::Cleaning),
     Setting::Output(OutputPart::Rewriting),
     Setting::Output(OutputPart::Progress),
@@ -46,8 +48,9 @@ fn lists_every_setting_once_under_its_section() {
     assert_eq!(listed, EVERY_SETTING);
     assert_eq!(ENTRIES[0], Entry::Section(Text::SettingsConversation));
     assert_eq!(ENTRIES[8], Entry::Section(Text::SettingsDisplay));
-    assert_eq!(ENTRIES[20], Entry::Section(Text::SettingsOutputs));
-    assert_eq!(ENTRIES[26], Entry::Section(Text::SettingsConnection));
+    assert_eq!(ENTRIES[20], Entry::Section(Text::SettingsSound));
+    assert_eq!(ENTRIES[23], Entry::Section(Text::SettingsOutputs));
+    assert_eq!(ENTRIES[29], Entry::Section(Text::SettingsConnection));
 }
 
 #[test]

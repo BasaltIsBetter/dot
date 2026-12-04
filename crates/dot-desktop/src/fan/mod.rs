@@ -108,6 +108,17 @@ impl Fan {
         self.commit()
     }
 
+    pub(crate) fn pointed(&self) -> Option<usize> {
+        let aim = self.aim();
+        aim.sector
+            .filter(|_| self.menu.is_none() && aim.distance >= DEAD_ZONE * self.scale)
+    }
+
+    pub(crate) fn dialled(&self) -> Option<(usize, usize)> {
+        self.menu
+            .map(|(scale, _)| (scale.visual_of(scale.picked(self.hand)), scale.dial.count()))
+    }
+
     pub(crate) fn is_moving(&self, now: Instant) -> bool {
         let since = |at: Instant| now.saturating_duration_since(at) < FADE;
         since(self.opened_at) || self.menu.is_some_and(|(_, at)| since(at))
@@ -129,7 +140,7 @@ impl Fan {
         aim(&self.sectors, self.origin, self.hand, self.scale)
     }
 
-    fn is_clearing(&self) -> bool {
+    pub(crate) fn is_clearing(&self) -> bool {
         let aim = self.aim();
         aim.passed
             && aim

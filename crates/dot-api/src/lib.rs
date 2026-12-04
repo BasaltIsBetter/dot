@@ -39,7 +39,7 @@ pub use crate::session::{
 pub use crate::settings::{
     COMPACTION_VARIABLE, CaretBlink, Column, CutBounds, CutLevel, Effort, Hue, InterfaceSize,
     Language, Listing, Model, OutputCompaction, Preferences, PreferencesError, ReadingLine,
-    SessionsColumn, Settings, Summaries, Toggle, Tuning,
+    SessionsColumn, Settings, Summaries, Toggle, Tuning, Volume,
 };
 pub use crate::text::{Text, Translator};
 pub use crate::tool::{

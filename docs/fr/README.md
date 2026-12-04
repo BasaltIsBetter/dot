@@ -142,6 +142,7 @@ Sous licence [Apache 2.0](../../LICENSE) ; les crédits sont dans [`NOTICE`](../
 
 - Une partie des règles de `dot-compact` est adaptée de [RTK](https://github.com/rtk-ai/rtk)
   (Apache 2.0) : voir [`crates/dot-compact/third-party/rtk/`](../../crates/dot-compact/third-party/rtk/).
-- Le design de l'interface s'inspire de [Spaceship](https://github.com/chuanqisun/spaceship), de Sun
-  (MIT) ; aucun code n'en est repris.
+- Le design de l'interface s'inspire de [Spaceship](https://github.com/chuanqisun/spaceship), de
+  Chuanqi Sun (MIT) ; ses sons sont portés du moteur de son de Spaceship : voir
+  [`crates/dot-desktop/third-party/spaceship/`](../../crates/dot-desktop/third-party/spaceship/).
 - La police JetBrains Mono embarquée est sous licence SIL Open Font License 1.1.

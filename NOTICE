@@ -12,6 +12,9 @@ This product embeds the JetBrains Mono font, Copyright 2020 The JetBrains Mono
 Project Authors, licensed under the SIL Open Font License 1.1
 (crates/dot-desktop/assets/OFL.txt).
 
-The design of Dot's interface is inspired by Spaceship by Sun
+The design of Dot's interface is inspired by Spaceship by Chuanqi Sun
 (https://github.com/chuanqisun/spaceship), licensed under the MIT License.
-No source code of Spaceship is included.
+Dot's sounds (crates/dot-desktop/src/sound) are ported from Spaceship's sound
+engine and sound table, Copyright (c) 2026 Sun, licensed under the MIT License
+(crates/dot-desktop/third-party/spaceship/LICENSE): the same voices,
+frequencies, gains, times, scale, reverb and limiter, synthesized natively.

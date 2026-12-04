@@ -261,6 +261,9 @@ impl<P: Parts> DesktopApp<'_, P> {
 
     fn close_editor(&mut self, now: Instant) {
         let closed = self.editing.editor.take();
+        if closed.is_some() {
+            self.cue(crate::sound::Cue::KnobRelease, now);
+        }
         self.editing.left = Some(now);
         if let Some(editor) = closed.filter(|editor| matches!(editor.saving(), Saving::Failed(_))) {
             self.tell_lost(editor.path(), now);

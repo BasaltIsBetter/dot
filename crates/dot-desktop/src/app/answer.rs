@@ -2,6 +2,8 @@ use std::time::Instant;
 
 use dot_api::{Action, Answers, ReplyFailure, Text, Translator};
 
+use crate::sound::Cue;
+
 use crate::app::{DesktopApp, Parts};
 use crate::conversation::Command;
 use crate::event::Keystroke;
@@ -57,8 +59,14 @@ impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn run(&mut self, command: Command, now: Instant) {
         let opened = self.sessions.active_mut();
         match command {
-            Command::Ask(prompt) => opened.ask(prompt, &mut self.recall),
-            Command::Redirect(prompt) => opened.redirect(prompt, &mut self.recall),
+            Command::Ask(prompt) => {
+                opened.ask(prompt, &mut self.recall);
+                self.cue(Cue::HandOff, now);
+            }
+            Command::Redirect(prompt) => {
+                opened.redirect(prompt, &mut self.recall);
+                self.cue(Cue::HandOff, now);
+            }
             Command::Stop => self.stop_reply(now),
             Command::StartOver => self.start_over(now),
         }
@@ -70,7 +78,7 @@ impl<P: Parts> DesktopApp<'_, P> {
         if conversation.is_questioning() {
             let typed = (keystroke.text.as_deref(), keystroke.modifiers);
             if let Some(answers) = conversation.answer_questions(&keystroke.key, typed, now) {
-                self.hand_answers(answers);
+                self.hand_answers(answers, now);
             }
             return;
         }
@@ -84,12 +92,27 @@ impl<P: Parts> DesktopApp<'_, P> {
                 .is_some_and(|asked| matches!(asked.action, Action::TrustProject { .. }));
         opened.replies.answer(answer);
         conversation.close_question();
+        let refused = answer == Answer::Deny;
+        self.cue(
+            if refused {
+                Cue::Remove
+            } else {
+                Cue::Sector { index: 0 }
+            },
+            now,
+        );
         if trusting {
             self.keeper.keep_trusted(self.sessions.trusted().folders());
         }
     }
 
-    pub(super) fn hand_answers(&mut self, answers: Answers) {
+    pub(super) fn hand_answers(&mut self, answers: Answers, now: Instant) {
+        let cue = if matches!(answers, Answers::Closed) {
+            Cue::Remove
+        } else {
+            Cue::Sector { index: 0 }
+        };
+        self.cue(cue, now);
         let opened = self.sessions.active_mut();
         opened.replies.answer_questions(answers);
         opened.conversation.close_inquiry();
@@ -102,11 +125,14 @@ impl<P: Parts> DesktopApp<'_, P> {
             if let Some(prompt) = ended.next {
                 opened.ask(prompt, &mut self.recall);
             }
+            self.cue(Cue::Collapse, now);
             return;
         }
         if !opened.replies.stop() {
             return;
         }
+        self.cue(Cue::Collapse, now);
+        let opened = self.sessions.active_mut();
         let notice = translator.translate(ReplyFailure::Stopped.text());
         if let Some(prompt) = opened.conversation.end_reply(Some(&notice), None, now) {
             opened.ask(prompt, &mut self.recall);
@@ -115,6 +141,7 @@ impl<P: Parts> DesktopApp<'_, P> {
 
     pub(super) fn start_over(&mut self, now: Instant) {
         let notice = self.translator.translate(Text::ConversationRestarted);
+        self.cue(Cue::Remove, now);
         let opened = self.sessions.active_mut();
         opened.conversation.flush(now, self.translator);
         opened.replies.start_over();

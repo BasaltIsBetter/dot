@@ -35,7 +35,8 @@ cp "$target_dir/release/$AGENTS" "$app/Contents/MacOS/$AGENTS"
 cp -RL "$target_dir/release/$PACKAGE.dSYM" "$target_dir/release/$SHELL_STAND_IN.dSYM" \
   "$target_dir/release/$AGENTS.dSYM" "$app.dSYM/"
 python3 -I "$macos_dir/licenses.py" "$manifest" "$app/Contents/Resources/ThirdPartyLicenses.txt" \
-  "$macos_dir/../../dot-desktop/assets/OFL.txt" "$macos_dir/../../dot-compact/third-party/rtk/LICENSE"
+  "$macos_dir/../../dot-desktop/assets/OFL.txt" "$macos_dir/../../dot-compact/third-party/rtk/LICENSE" \
+  "$macos_dir/../../dot-desktop/third-party/spaceship/LICENSE"
 [[ -s "$app/Contents/Resources/ThirdPartyLicenses.txt" ]] || { echo "bundle: ThirdPartyLicenses.txt is empty" >&2; exit 1; }
 for notice in "${NOTICES[@]}"; do
   cp "$workspace/$notice" "$app/Contents/Resources/"

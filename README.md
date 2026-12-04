@@ -139,5 +139,6 @@ Licensed under [Apache 2.0](LICENSE); the credits are in [`NOTICE`](NOTICE).
 - Part of the rules of `dot-compact` is adapted from [RTK](https://github.com/rtk-ai/rtk)
   (Apache 2.0): see [`crates/dot-compact/third-party/rtk/`](crates/dot-compact/third-party/rtk/).
 - The design of the interface is inspired by [Spaceship](https://github.com/chuanqisun/spaceship),
-  by Sun (MIT); no code is taken from it.
+  by Chuanqi Sun (MIT); its sounds are ported from Spaceship's sound engine: see
+  [`crates/dot-desktop/third-party/spaceship/`](crates/dot-desktop/third-party/spaceship/).
 - The embedded JetBrains Mono font is licensed under the SIL Open Font License 1.1.

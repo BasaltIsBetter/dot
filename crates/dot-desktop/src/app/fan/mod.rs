@@ -9,6 +9,7 @@ use crate::canvas::{Layout, Pointer, Scene};
 use crate::conversation::Stage;
 use crate::event::Keystroke;
 use crate::fan::{Fan, Look, Opening, Outcome};
+use crate::sound::Cue;
 
 impl<P: Parts> DesktopApp<'_, P> {
     pub(super) fn press_right(&mut self, layout: &Layout, now: Instant) {
@@ -38,6 +39,10 @@ impl<P: Parts> DesktopApp<'_, P> {
             clearing,
         };
         self.fan = Some(Fan::open(opening, now));
+        self.heeded.sector = None;
+        self.heeded.dial = None;
+        self.heeded.clearing = false;
+        self.cue_at(Cue::KnobGrab, at[0], now);
     }
 
     pub(super) fn release_right(&mut self, now: Instant) {
@@ -59,18 +64,20 @@ impl<P: Parts> DesktopApp<'_, P> {
             return false;
         };
         let outcome = fan.move_to(at, now);
+        self.hear_the_fan(at[0], now);
         if outcome != Outcome::Kept {
             self.follow_fan(outcome, now);
         }
         true
     }
 
-    pub(super) fn fan_key(&mut self, keystroke: &Keystroke) -> bool {
+    pub(super) fn fan_key(&mut self, keystroke: &Keystroke, now: Instant) -> bool {
         if self.fan.is_none() {
             return false;
         }
         if keystroke.key == Key::Named(NamedKey::Escape) {
             self.fan = None;
+            self.cue(Cue::KnobRelease, now);
         }
         true
     }
@@ -131,20 +138,58 @@ impl<P: Parts> DesktopApp<'_, P> {
     fn follow_fan(&mut self, outcome: Outcome, now: Instant) {
         match outcome {
             Outcome::Kept => return,
-            Outcome::Closed => {}
+            Outcome::Closed => {
+                self.cue(Cue::KnobRelease, now);
+            }
             Outcome::Clear => {
                 let opened = self.sessions.active_mut();
                 opened.conversation.clear(now);
                 opened.replies.clear();
+                self.cue(Cue::Remove, now);
             }
-            Outcome::Model(_) | Outcome::Effort(_) => self.tune_from_fan(outcome, now),
+            Outcome::Model(_) | Outcome::Effort(_) => {
+                self.cue(Cue::KnobRelease, now);
+                self.tune_from_fan(outcome, now);
+            }
             Outcome::Skills => {
+                self.cue(Cue::Take, now);
                 self.fan = None;
                 self.open_skills(now);
                 return;
             }
         }
         self.fan = None;
+    }
+
+    fn hear_the_fan(&mut self, x: f32, now: Instant) {
+        let Some(fan) = self.fan.as_ref() else {
+            return;
+        };
+        let (pointed, dialled, clearing) = (fan.pointed(), fan.dialled(), fan.is_clearing());
+        if clearing && !self.heeded.clearing {
+            let exchanges = self.sessions.active().conversation.exchanges();
+            let steps = u32::try_from(exchanges).unwrap_or(u32::MAX).max(1);
+            self.cue_at(Cue::Ruler { step: steps, steps }, x, now);
+        }
+        self.heeded.clearing = clearing;
+        if let Some(index) = pointed.filter(|_| pointed != self.heeded.sector) {
+            self.cue_at(Cue::Candidate { index }, x, now);
+        }
+        self.heeded.sector = pointed;
+        let visual = dialled.map(|(visual, _)| visual);
+        match (dialled, self.heeded.dial) {
+            (Some(_), None) => {
+                self.cue_at(Cue::Take, x, now);
+            }
+            (Some((visual, count)), Some(heard)) if visual != heard => {
+                let last = count.saturating_sub(1).max(1);
+                let fraction = dot_transcript::rows(visual) / dot_transcript::rows(last);
+                let is_major = visual == 0 || visual == last;
+                self.cue_at(Cue::Graduation { fraction, is_major }, x, now);
+            }
+            _ => {}
+        }
+        self.heeded.dial = visual;
     }
 
     fn tune_from_fan(&mut self, outcome: Outcome, now: Instant) {

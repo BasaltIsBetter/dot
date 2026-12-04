@@ -1,6 +1,7 @@
 mod action;
 mod draw;
 mod instrument;
+mod level;
 
 use std::time::{Duration, Instant};
 
@@ -20,6 +21,7 @@ use self::draw::{
 pub(crate) use self::action::Actions;
 pub(crate) use self::draw::{Frame, inside};
 pub(crate) use self::instrument::{band, hint, instrument};
+pub(crate) use self::level::option_at;
 
 const OPTION_GAP: &str = "  ";
 const UNDERLINE_FROM_BOTTOM: f32 = 6.0;
@@ -42,10 +44,11 @@ const SECTION_INK: Ink = Ink::Receding;
 const RULE_INK: Ink = Ink::Trace;
 const MARK_INK: Ink = Ink::Secondary;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Hit {
     Focus(usize),
     Choose(Setting, usize),
+    Slide(Setting, [f32; 2]),
 }
 
 #[derive(Debug, Default)]
@@ -179,6 +182,7 @@ fn setting_row<T: Translator>(
     match setting.kind() {
         Kind::Choice => choices(drawn, setting, (&options, focused), look, row),
         Kind::Colour => colours(drawn, setting, (&options, focused), look, row),
+        Kind::Level => level::level(drawn, setting, look, row),
         Kind::Action => action::action(drawn, (setting, focused), look, row),
     }
 

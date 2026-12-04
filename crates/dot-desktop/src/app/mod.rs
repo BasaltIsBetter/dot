@@ -6,6 +6,7 @@ mod input;
 mod kept;
 mod settings;
 mod skills;
+mod sound;
 
 use std::marker::PhantomData;
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::EventLoopProxy;
 use winit::keyboard::ModifiersState;
 
+use self::sound::Heeded;
 use crate::app::input::Editing;
 use crate::canvas::{Canvas, GpuCanvas, Layout, Strip};
 use crate::conversation::{Pulse, Recall};
@@ -33,6 +35,7 @@ use crate::settings::{Keeper, SettingsNews, SettingsScreen};
 use crate::shell::ChosenFolder;
 use crate::sign_in::{Report, SignIn};
 use crate::skills::{SkillsNews, SkillsPage};
+use crate::sound::{Output, Sounds, Speaker};
 use crate::status_bar::{StatusBar, StatusNews};
 use crate::worker::{Mailbox, Workers};
 use crate::{Choices, Keep};
@@ -57,6 +60,7 @@ pub(crate) trait Parts {
         + Mailbox<KeptNews>
         + Mailbox<SkillsNews>;
     type Canvas: Canvas;
+    type Output: Output;
 }
 
 type Talking<T, K, S, H> = fn() -> (T, K, S, H);
@@ -70,6 +74,13 @@ pub(crate) struct OnDesktop<T, K, S, H, W, F, A, R>(
 pub(crate) type Starting<P> = (
     Choices<<P as Parts>::Preferences>,
     Keep<<P as Parts>::Archive, <P as Parts>::Prompts>,
+);
+
+pub(crate) type Wiring<P> = (
+    <P as Parts>::Mailbox,
+    Arc<<P as Parts>::Workspace>,
+    Arc<<P as Parts>::Wakefulness>,
+    <P as Parts>::Output,
 );
 
 pub(crate) type Opener<P> =
@@ -107,6 +118,8 @@ pub(crate) struct DesktopApp<'a, P: Parts> {
     wake_at: Option<Instant>,
     ribbon_pulse: Pulse,
     title_mark: Option<&'static str>,
+    sounds: Sounds<P::Output>,
+    heeded: Heeded,
     entitled: bool,
     failure: Option<DesktopError>,
 }
@@ -151,6 +164,7 @@ where
     type Wakefulness = SystemWakefulness;
     type Mailbox = Arc<EventLoopProxy<Delivery>>;
     type Canvas = GpuCanvas;
+    type Output = Speaker;
 }
 
 impl<'a, P: Parts> DesktopApp<'a, P> {
@@ -159,7 +173,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
         connector: P::Connector,
         mut open: Opener<P>,
         (choices, keep): Starting<P>,
-        (mailbox, workspace, wakefulness): (P::Mailbox, Arc<P::Workspace>, Arc<P::Wakefulness>),
+        (mailbox, workspace, wakefulness, output): Wiring<P>,
     ) -> Self {
         let connector = Arc::new(connector);
         let archive = Arc::new(keep.archive);
@@ -215,6 +229,8 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             wake_at: None,
             ribbon_pulse: Pulse::default(),
             title_mark: None,
+            sounds: Sounds::new(output, (settings.sound, settings.volume)),
+            heeded: Heeded::default(),
             entitled: false,
             failure: None,
         }
@@ -253,6 +269,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             }
             other => {
                 self.follow_input(other, now);
+                self.listen(now);
                 self.keep_what_changed(now);
                 Ok(())
             }
@@ -273,6 +290,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             }
             Delivery::Folder(ChosenFolder(folder)) => {
                 self.open_session_in(Some(folder));
+                self.cue(crate::sound::Cue::Spawn, now);
                 self.keep_what_changed(now);
             }
             Delivery::Session(status) => self.status_bar.report(status),
@@ -295,6 +313,7 @@ impl<'a, P: Parts> DesktopApp<'a, P> {
             }
             Delivery::Skills(news) => self.skills_news(news),
         }
+        self.listen(now);
         self.request_frame();
     }
 

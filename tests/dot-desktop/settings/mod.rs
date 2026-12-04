@@ -85,6 +85,11 @@ pub(crate) const fn test_settings() -> Settings {
         sessions_column: SessionsColumn::Auto,
         status_bar: Toggle::On,
         skill_sprites: Toggle::On,
+        sound: Toggle::On,
+        volume: match dot_api::Volume::new(70) {
+            Some(volume) => volume,
+            None => dot_api::Volume::LOUDEST,
+        },
     }
 }
 
@@ -529,7 +534,7 @@ fn counts_every_setting_found_by_a_search() {
     let mut screen = opened(now);
     let mut settings = test_settings();
 
-    assert_eq!(screen.matching(&IdTranslator), 26);
+    assert_eq!(screen.matching(&IdTranslator), 28);
     press(
         &mut screen,
         Gesture::Type("zzz".to_owned()),

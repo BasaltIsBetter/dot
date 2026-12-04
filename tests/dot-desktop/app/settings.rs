@@ -37,7 +37,12 @@ fn keeping_in(preferences: MemoryPreferences, chat: ScriptedChat) -> (TestApp, R
         connected(),
         opener(chat),
         (choices_with(preferences), test_keep()),
-        (sender, Arc::new(MemoryWorkspace::default()), Arc::default()),
+        (
+            sender,
+            Arc::new(MemoryWorkspace::default()),
+            Arc::default(),
+            Vec::new(),
+        ),
     );
     app.canvas = Some(RecordingCanvas::default());
     app.window.size = RETINA_SIZE;
@@ -665,7 +670,7 @@ fn hands_every_conversation_the_compaction_chosen_and_keeps_it() {
     let tunings = Arc::clone(&chat.tunings);
     let (mut app, _receiver) = keeping_in(preferences.clone(), chat);
     act(&mut app, command(","));
-    for _ in 0..21 {
+    for _ in 0..23 {
         act(&mut app, named(NamedKey::ArrowDown));
     }
     assert!(matches!(app.settings_screen.focus(), Setting::Output(_)));

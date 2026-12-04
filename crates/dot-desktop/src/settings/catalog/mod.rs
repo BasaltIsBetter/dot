@@ -3,7 +3,7 @@ mod outputs;
 
 use dot_api::{
     CaretBlink, Column, Effort, Hue, InterfaceSize, Language, Model, PermissionMode, ReadingLine,
-    SessionsColumn, Settings, Summaries, Text, Toggle, Translator,
+    SessionsColumn, Settings, Summaries, Text, Toggle, Translator, Volume,
 };
 
 pub(crate) use self::listing::Listed;
@@ -34,6 +34,8 @@ pub(crate) enum Setting {
     SessionsColumn,
     StatusBar,
     SkillSprites,
+    Sound,
+    Volume,
     Output(OutputPart),
     Account,
     ApiKey,
@@ -44,10 +46,11 @@ pub(crate) enum Setting {
 pub(crate) enum Kind {
     Choice,
     Colour,
+    Level,
     Action,
 }
 
-pub(crate) const ENTRIES: [Entry; 30] = [
+pub(crate) const ENTRIES: [Entry; 33] = [
     Entry::Section(Text::SettingsConversation),
     Entry::Setting(Setting::Model),
     Entry::Setting(Setting::Effort),
@@ -68,6 +71,9 @@ pub(crate) const ENTRIES: [Entry; 30] = [
     Entry::Setting(Setting::SessionsColumn),
     Entry::Setting(Setting::StatusBar),
     Entry::Setting(Setting::SkillSprites),
+    Entry::Section(Text::SettingsSound),
+    Entry::Setting(Setting::Sound),
+    Entry::Setting(Setting::Volume),
     Entry::Section(Text::SettingsOutputs),
     Entry::Setting(Setting::Output(OutputPart::Cleaning)),
     Entry::Setting(Setting::Output(OutputPart::Rewriting)),
@@ -85,6 +91,7 @@ const TOGGLES: [Toggle; 2] = [Toggle::On, Toggle::Off];
 const COLUMNS: [Column; 3] = [Column::Narrow, Column::Medium, Column::Wide];
 const READING_LINES: [ReadingLine; 2] = [ReadingLine::Middle, ReadingLine::Third];
 const CARETS: [CaretBlink; 2] = [CaretBlink::Blinking, CaretBlink::Steady];
+const VOLUMES: usize = 21;
 const SESSIONS_COLUMNS: [SessionsColumn; 2] = [SessionsColumn::Auto, SessionsColumn::Never];
 
 impl Setting {
@@ -106,6 +113,8 @@ impl Setting {
             Self::SessionsColumn => Text::SettingSessionsColumn,
             Self::StatusBar => Text::SettingStatusBar,
             Self::SkillSprites => Text::SettingSkillSprites,
+            Self::Sound => Text::SettingSound,
+            Self::Volume => Text::SettingVolume,
             Self::Output(part) => part.label(),
             Self::Folder => Text::SettingFolder,
             Self::Account => Text::SettingAccount,
@@ -132,6 +141,8 @@ impl Setting {
             Self::SessionsColumn => Text::SettingSessionsColumnHint,
             Self::StatusBar => Text::SettingStatusBarHint,
             Self::SkillSprites => Text::SettingSkillSpritesHint,
+            Self::Sound => Text::SettingSoundHint,
+            Self::Volume => Text::SettingVolumeHint,
             Self::Output(part) => part.hint(),
             Self::Folder => Text::SettingFolderHint,
             Self::Account => Text::SettingAccountHint,
@@ -143,6 +154,7 @@ impl Setting {
     pub(crate) const fn kind(self) -> Kind {
         match self {
             Self::Color => Kind::Colour,
+            Self::Volume => Kind::Level,
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => Kind::Action,
             _ => Kind::Choice,
         }
@@ -156,9 +168,12 @@ impl Setting {
             Self::Listed(_) => Listed::options(),
             Self::Permissions => PERMISSIONS.len(),
             Self::Color => Hue::ALL.len(),
-            Self::StateColors | Self::ToolColors | Self::StatusBar | Self::SkillSprites => {
-                TOGGLES.len()
-            }
+            Self::StateColors
+            | Self::ToolColors
+            | Self::StatusBar
+            | Self::SkillSprites
+            | Self::Sound => TOGGLES.len(),
+            Self::Volume => VOLUMES,
             Self::Language => Language::ALL.len(),
             Self::Size => InterfaceSize::ALL.len(),
             Self::Column => COLUMNS.len(),
@@ -188,6 +203,8 @@ impl Setting {
             Self::SessionsColumn => position(&SESSIONS_COLUMNS, &settings.sessions_column),
             Self::StatusBar => position(&TOGGLES, &settings.status_bar),
             Self::SkillSprites => position(&TOGGLES, &settings.skill_sprites),
+            Self::Sound => position(&TOGGLES, &settings.sound),
+            Self::Volume => usize::from(settings.volume.percent() / Volume::STEP),
             Self::Output(part) => part.chosen(settings.tuning.compaction),
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => 0,
         }
@@ -214,6 +231,12 @@ impl Setting {
             Self::SessionsColumn => settings.sessions_column = SESSIONS_COLUMNS[option],
             Self::StatusBar => settings.status_bar = TOGGLES[option],
             Self::SkillSprites => settings.skill_sprites = TOGGLES[option],
+            Self::Sound => settings.sound = TOGGLES[option],
+            Self::Volume => {
+                if let Some(volume) = volume_at(option) {
+                    settings.volume = volume;
+                }
+            }
             Self::Output(part) => part.choose(option, &mut settings.tuning.compaction),
             Self::Folder | Self::Account | Self::ApiKey | Self::SignOut => {}
         }
@@ -247,6 +270,12 @@ impl Setting {
                         .into_owned()
                 });
             }
+            Self::Volume => {
+                return volume_at(option).map_or_default(|volume| {
+                    let percent = volume.percent().to_string();
+                    translator.with(Text::VolumePercent, &percent).into_owned()
+                });
+            }
             Self::Output(part) => return part.option_name(option, translator),
             Self::Listed(_) => return Listed::option_name(option, translator),
             Self::Effort => Effort::ALL.get(option).map(|effort| effort.text()),
@@ -259,12 +288,14 @@ impl Setting {
                 PermissionMode::Ask => Text::PermissionsAsk,
             }),
             Self::Color => Hue::ALL.get(option).map(|hue| hue_text(*hue)),
-            Self::StateColors | Self::ToolColors | Self::StatusBar | Self::SkillSprites => {
-                TOGGLES.get(option).map(|toggle| match toggle {
-                    Toggle::On => Text::ToggleOn,
-                    Toggle::Off => Text::ToggleOff,
-                })
-            }
+            Self::StateColors
+            | Self::ToolColors
+            | Self::StatusBar
+            | Self::SkillSprites
+            | Self::Sound => TOGGLES.get(option).map(|toggle| match toggle {
+                Toggle::On => Text::ToggleOn,
+                Toggle::Off => Text::ToggleOff,
+            }),
             Self::ReadingLine => READING_LINES.get(option).map(|line| match line {
                 ReadingLine::Middle => Text::ReadingLineMiddle,
                 ReadingLine::Third => Text::ReadingLineThird,
@@ -301,6 +332,10 @@ pub(crate) const fn hue_text(hue: Hue) -> Text {
         Hue::Violet => Text::HueViolet,
         Hue::Pink => Text::HuePink,
     }
+}
+
+pub(crate) fn volume_at(option: usize) -> Option<Volume> {
+    Volume::new(u8::try_from(option).ok()?.checked_mul(Volume::STEP)?)
 }
 
 fn position<T: PartialEq>(all: &[T], value: &T) -> usize {

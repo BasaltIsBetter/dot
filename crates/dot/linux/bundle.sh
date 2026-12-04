@@ -37,7 +37,8 @@ install -m 755 "$linux_dir/install.sh" "$root/install.sh"
 install -d "$root/share/doc/dot"
 DOT_TARGET="$host" python3 -I "$linux_dir/../macos/licenses.py" "$manifest" \
   "$root/share/doc/dot/ThirdPartyLicenses.txt" \
-  "$linux_dir/../../dot-desktop/assets/OFL.txt" "$linux_dir/../../dot-compact/third-party/rtk/LICENSE"
+  "$linux_dir/../../dot-desktop/assets/OFL.txt" "$linux_dir/../../dot-compact/third-party/rtk/LICENSE" \
+  "$linux_dir/../../dot-desktop/third-party/spaceship/LICENSE"
 [[ -s "$root/share/doc/dot/ThirdPartyLicenses.txt" ]] || { echo "bundle: ThirdPartyLicenses.txt is empty" >&2; exit 1; }
 for notice in "${NOTICES[@]}"; do
   install -m 644 "$workspace/$notice" "$root/share/doc/dot/"

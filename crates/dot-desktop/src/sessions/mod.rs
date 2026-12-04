@@ -148,6 +148,10 @@ impl<P: Parts> Sessions<P> {
         self.active_mut().identity.hue = hue;
     }
 
+    pub(crate) const fn active_index(&self) -> usize {
+        self.active
+    }
+
     pub(crate) fn active(&self) -> &WindowSession<P> {
         &self.opened[self.active]
     }

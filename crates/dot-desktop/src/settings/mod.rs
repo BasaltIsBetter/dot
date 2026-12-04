@@ -17,7 +17,7 @@ use crate::event::Keystroke;
 use self::action::Pending;
 use self::catalog::Kind;
 use self::reel::{Reel, Step};
-use self::view::{Drawn, Hit};
+use self::view::{Drawn, Hit, option_at};
 
 pub(crate) use self::action::Waiting;
 pub(crate) use self::catalog::Setting;
@@ -160,7 +160,11 @@ impl SettingsScreen {
             Some(Hit::Choose(setting, option)) if setting == self.reel.focus() => {
                 self.choose(setting, option, settings, now)
             }
-            Some(Hit::Choose(setting, _)) => {
+            Some(Hit::Slide(setting, bar)) if setting == self.reel.focus() => {
+                let option = option_at(at[0], bar, setting.options());
+                self.choose(setting, option, settings, now)
+            }
+            Some(Hit::Choose(setting, _) | Hit::Slide(setting, _)) => {
                 self.pending.clear();
                 self.reel.focus_on(reel::place_of(setting), now);
                 Outcome::Nothing
@@ -174,6 +178,28 @@ impl SettingsScreen {
             }
             None => Outcome::Nothing,
         }
+    }
+
+    pub(crate) fn slide<T: Translator>(
+        &mut self,
+        at: [f32; 2],
+        (look, settings): (&Look<'_, T>, &mut Settings),
+        (layout, frame): (&Layout, &Frame),
+        now: Instant,
+    ) -> Outcome {
+        let focus = self.reel.focus();
+        if focus.kind() != Kind::Level {
+            return Outcome::Nothing;
+        }
+        let drawn = view::entries(&self.reel, look, (layout, frame), now);
+        let bar = drawn.hits.iter().find_map(|(_, hit)| match hit {
+            Hit::Slide(setting, bar) if *setting == focus => Some(*bar),
+            _ => None,
+        });
+        let Some(bar) = bar else {
+            return Outcome::Nothing;
+        };
+        self.choose(focus, option_at(at[0], bar, focus.options()), settings, now)
     }
 
     pub(crate) fn draw<T: Translator>(
@@ -236,6 +262,10 @@ impl SettingsScreen {
     #[cfg(test)]
     pub(crate) const fn focus(&self) -> Setting {
         self.reel.focus()
+    }
+
+    pub(crate) fn place(&self) -> usize {
+        self.reel.focus_index()
     }
 
     pub(crate) fn matching(&self, translator: &impl Translator) -> usize {

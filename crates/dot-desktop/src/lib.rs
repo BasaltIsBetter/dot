@@ -23,6 +23,7 @@ mod settings;
 mod shell;
 mod sign_in;
 mod skills;
+mod sound;
 mod status_bar;
 mod worker;
 
@@ -37,6 +38,7 @@ use winit::event_loop::EventLoop;
 use crate::app::{DesktopApp, OnDesktop};
 use crate::event::Delivery;
 use crate::reply::SystemWakefulness;
+use crate::sound::Speaker;
 
 pub use crate::error::DesktopError;
 
@@ -137,7 +139,13 @@ where
 {
     let event_loop = EventLoop::<Delivery>::with_user_event().build()?;
     let proxy = Arc::new(event_loop.create_proxy());
-    let parts = (proxy, Arc::new(workspace), Arc::new(SystemWakefulness));
+    let speaker = Speaker::new(choices.seed);
+    let parts = (
+        proxy,
+        Arc::new(workspace),
+        Arc::new(SystemWakefulness),
+        speaker,
+    );
     let open = Box::new(open);
     let mut app = DesktopApp::<OnDesktop<T, K, S, H, W, F, A, R>>::new(
         translator,

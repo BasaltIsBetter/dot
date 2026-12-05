@@ -1,150 +1,116 @@
-# Dot
+# dot
 
-[English](../../README.md) · [Français](../fr/README.md) · **Español** · [Português](../pt/README.md)
 
-Un agente de código para macOS y Linux, en el espíritu de Claude Code, pensado para ser más rápido,
-más sobrio y más reflexivo: una ventana negra dibujada en la GPU, al estilo de
-[Spaceship](https://chuanqisun.github.io/spaceship/), donde le escribes a Claude, que responde en
-flujo y trabaja en la carpeta del proyecto con sus herramientas (leer, escribir, ejecutar comandos,
-buscar, la web).
+<p align="center">
+  <img src="../assets/logo.svg" alt="dot" width="100" />
+</p>
 
-Dot habla inglés, francés, español y portugués de Brasil: sigue los idiomas del sistema, y el
-ajuste «Idioma» lo cambia al instante.
+<p align="center">
+  <a href="#instalar">instalar</a> · <a href="#teclas">teclas</a> · <a href="#docs">docs</a> · <a href="development.md">compilar</a> · <a href="https://github.com/BasaltIsBetter/dot/releases">versiones</a>
+</p>
 
-## Instalar
+<p align="center">
+  <a href="../../README.md">English</a> · <a href="../fr/README.md">Français</a> · Español · <a href="../pt/README.md">Português</a>
+</p>
 
-Descarga la última versión desde las [releases](https://github.com/BasaltIsBetter/dot/releases):
+<p align="center">
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-666666?labelColor=333333" alt="licencia Apache 2.0" /></a>
+  <a href="https://github.com/BasaltIsBetter/dot/releases"><img src="https://img.shields.io/github/v/release/BasaltIsBetter/dot?include_prereleases&label=release&labelColor=333333&color=666666" alt="última versión" /></a>
+  <a href="https://github.com/BasaltIsBetter/dot/releases"><img src="https://img.shields.io/github/downloads/BasaltIsBetter/dot/total?labelColor=333333&color=666666" alt="descargas de las versiones en GitHub" /></a>
+  <a href="https://github.com/BasaltIsBetter/dot/stargazers"><img src="https://img.shields.io/github/stars/BasaltIsBetter/dot?labelColor=333333&color=666666&logo=github" alt="estrellas en GitHub" /></a>
+  <a href="https://github.com/BasaltIsBetter/dot/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/BasaltIsBetter/dot/ci.yml?branch=master&label=ci&labelColor=333333&color=666666" alt="estado de la integración continua" /></a>
+  <img src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20linux-666666?labelColor=333333" alt="funciona en macOS y Linux" />
+</p>
 
-- **Mac (Apple silicon)**: descomprime `Dot-<version>-macos-arm64.zip` y mueve `Dot.app` a
-  Aplicaciones. Estas versiones preliminares aún no están firmadas por Apple: la primera vez,
-  permítela en Ajustes del Sistema › Privacidad y seguridad › «Abrir igualmente», o ejecuta
-  `xattr -dr com.apple.quarantine /Applications/Dot.app`.
-- **Linux (x86_64 o arm64, glibc 2.35 o más reciente, OpenSSL 3 con `libssl.so.3`)**:
-  descomprime el archivo de tu procesador y ejecuta su `install.sh`. Dot se instala en
-  `~/.local/share/dot-app`, el comando `dot` en `~/.local/bin`, con su entrada en el lanzador de
-  aplicaciones.
+---
 
-Desde el código fuente, `./crates/dot/macos/install.sh` construye la app y la instala en
-`~/Applications`, con `dot` en `~/.local/bin`.
+<a href="../assets/showcase.mp4"><img src="../assets/showcase.gif" alt="dot trabajando: claude escribe un pequeño crate de rust, hace tres preguntas, lanza dos agentes en paralelo; luego la rueda del clic derecho y la página de los skills" width="100%" /></a>
 
-## Requisitos
+<p align="center"><sub>25 segundos · <a href="../assets/showcase.mp4">los 2:47 enteros, con sonido →</a></sub></p>
 
-- macOS en Apple silicon o Intel, con una GPU Metal; o Linux con Wayland o X11, con un controlador
-  Vulkan u OpenGL (basta con `mesa-vulkan-drivers`, sin tarjeta gráfica). Con X11 también hace
-  falta `libxkbcommon-x11`. Una clave de API se guarda en el llavero del escritorio (Secret Service:
-  GNOME Keyring, KWallet…); sin llavero, como en WSL, hay que conectarse con Claude Code o `ant`.
-- Rust: la versión está fijada en `rust-toolchain.toml` (rustup la instala solo).
-- Para conectarse: un plan de Claude a través de [Claude Code](https://claude.com/claude-code), una
-  cuenta de Anthropic a través de `ant`, o una clave de API de Anthropic.
+**una página negra donde claude escribe el código.**
 
-## Ejecutar
+- **se lee como una página** — tu prompt ocupa una línea de lectura; la respuesta de claude toma su lugar y baja palabra a palabra, con markdown y tablas dibujados a medida que llegan. nada salta. un solo color en pantalla, y solo quiere decir *en directo*.
+- **cada cifra, a la vista** — tokens, tok/s, tiempo, contexto, coste: un instrumento junto a la respuesta y una línea de estado debajo. nunca «rápido» sin un número.
+- **tu claude, tu configuración** — con tu plan de claude a través de claude code, con una cuenta de anthropic o con una clave de api guardada en el llavero. tus plugins, servidores mcp y ajustes vienen contigo.
+- **sesiones lado a lado** — varias conversaciones en una ventana, cada una con su carpeta, su modelo, su esfuerzo y su color. no pisan los cambios de las demás y se dejan mensajes. sales, vuelves a abrir: todo regresa, memoria de claude incluida.
+- **clic derecho, la rueda** — borrar, modelo, esfuerzo, skills: un gesto, sin menú. `⌘K` abre la página de los skills: con el plan de claude, solo el nombre de un skill llega a claude hasta que un prompt lo llama (`/nombre`) o lo arrastras dentro.
+- **pregunta, y los agentes informan** — las preguntas de claude abren un panel donde respondes; los agentes en segundo plano tienen su pista y su silueta, y la respuesta los espera. otros agentes pueden vivir en contenedores, llamados con `@nombre`. [agentes en contenedores →](agents.md)
+- **el repositorio de un extraño espera tu sí** — los hooks, servidores mcp y ajustes de un proyecto clonado se muestran enteros antes de que nada suyo se ejecute. la salida de los comandos se acorta antes de que claude la lea; el contenido de los archivos y los diffs nunca se reescriben.
+- **un binario de rust, sin electron** — dibujado en la gpu con wgpu, ~5 µs de trabajo por imagen sobre un historial de 100 000 entradas. el mac sigue despierto mientras claude trabaja, y todo suena como [spaceship](https://chuanqisun.github.io/spaceship/).
 
-```bash
-cargo run --release -- ~/mi-proyecto         # Dot abierto sobre una carpeta
-./crates/dot/macos/bundle.sh                 # la app de Mac: target/release/bundle/macos/Dot.app
-./crates/dot/linux/bundle.sh                 # el archivo de Linux: target/release/bundle/linux/*.tar.gz
-```
+---
 
-Atajos: intro envía, mayús+intro salta de línea, esc detiene la respuesta, cmd+V pega texto o una
-imagen, cmd+N empieza una conversación nueva, ↑ y ↓ recuperan los prompts ya enviados. En Linux,
-ctrl sustituye a cmd, y ctrl+Q sale.
+## instalar
 
-Con una suscripción de Claude, Claude solo ve tus skills y tus agentes cuando los nombras en un
-prompt: `/nombre` para un skill, `@nombre` para un agente de Claude Code o de un contenedor
-(`@nombre` también encuentra un skill), desde ese prompt hasta el final de la conversación; los
-demás no cuestan ningún token. Los ajustes Skills y Agentes devuelven la forma de Claude Code:
-todos, en cada petición.
-
-El registro se escribe en `~/Library/Logs/Dot/dot.log` en Mac y en `~/.local/state/dot/dot.log` en
-Linux (1 MiB como máximo, el anterior se guarda en `dot.log.1`); nunca contiene una clave ni un
-token.
-
-## Agentes en contenedores
-
-Los agentes pueden vivir en contenedores Docker (o Podman) y llamarse cuando hagan falta, desde un
-terminal o por Claude en Dot (`@revisor mira este archivo`): cada agente tiene un contenedor y una
-carpeta personal propios por proyecto, que se despierta con una llamada y vuelve a dormirse un
-minuto después de la última.
+mac, apple silicon: toma `Dot-<version>-macos-arm64.zip` de las [versiones](https://github.com/BasaltIsBetter/dot/releases), y luego
 
 ```bash
-cargo build --release -p dot-container           # el comando: target/release/dot-agents
-dot-agents new revisor                           # describe un agente, para editarlo después
-dot-agents build                                 # construye la imagen, con Claude Code dentro
-dot-agents --folder ~/mi-proyecto login revisor  # conecta el agente a Claude, una vez por proyecto
-dot-agents --folder ~/mi-proyecto call revisor "Revisa el último commit"
-dot-agents list                                  # los agentes y sus contenedores
-dot-agents --folder ~/mi-proyecto stop revisor   # duerme al agente
+unzip Dot-*-macos-arm64.zip -d /Applications
+xattr -dr com.apple.quarantine /Applications/Dot.app    # aún sin firma de apple
 ```
 
-Los agentes se describen en JSON en `~/.config/dot/agents/` (`~/Library/Application
-Support/Dot/agents/` en Mac), nunca dentro de un proyecto: abrir un repositorio desconocido no
-inicia ninguno.
-
-| Campo | Función | Por defecto |
-|---|---|---|
-| `description` | lo que Claude lee para elegir el agente | vacío |
-| `workspace` | acceso a la carpeta del proyecto: `none`, `read`, `write` | `read` |
-| `network` | `bridge`, o `none` para un agente sin red (que por tanto no puede ser Claude) | `bridge` |
-| `memory`, `cpus`, `processes` | límites del contenedor | `2g`, 2, 512 |
-| `minutes` | duración máxima de una llamada | 30 |
-| `model`, `instructions` | modelo e instrucciones de Claude Code en el contenedor | ninguno |
-| `command` | programa que responde en lugar de Claude Code (petición por su entrada, respuesta por su salida) | Claude Code |
-| `image` | imagen del contenedor; debe incluir `sh`, `tr`, `grep`, `sleep` y un `/home/agent` en el que todos puedan escribir; nada más de ella se puede modificar | `dot-agent:latest` |
-| `env` | nombres de las variables que se pasan al agente | ninguna |
-
-El contenedor no tiene ningún privilegio (`--cap-drop ALL`, `no-new-privileges`), se ejecuta con la
-identidad del usuario y solo ve el proyecto, en la misma ruta que en la máquina; la carpeta personal
-entera, la raíz del disco y una carpeta que contiene las descripciones de los agentes se rechazan.
-Dentro, Claude Code no pide permiso: es el contenedor el que limita al agente. Un agente en `write`
-puede cambiar el proyecto, pero `.git`, `.claude`, `.cargo`, `.vscode`, `.envrc`, `.husky`, `.mcp.json` y similares en su raíz se
-quedan en solo lectura cuando existen (así que no puede hacer commits); todavía puede crearlos si
-faltan, y cambiar el código del proyecto, que luego se ejecuta en la máquina. Claude puede llamar a
-los agentes en Dot cuando `dot-agents` está junto a `dot` y la conexión pasa por Claude Code;
-todavía no con una clave de API. Salvo que el ajuste Agentes diga siempre, Claude solo los conoce a
-partir del primer prompt que nombra uno.
-
-## Comprobar
+linux, x86_64 o arm64 (glibc 2.35+, openssl 3): el archivo de tu procesador, y luego
 
 ```bash
-cargo fmt --all --check
-cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-cargo test --locked --workspace
-RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
-cargo deny check
-cargo bench -p dot-desktop --features bench    # benchmarks de criterion
+tar -xzf dot-*-$(uname -m)-unknown-linux-gnu.tar.gz
+./dot-*-$(uname -m)-unknown-linux-gnu/install.sh
 ```
 
-La integración continua (`.github/workflows/ci.yml`) ejecuta las mismas comprobaciones en cada push
-y en cada pull request. Para contribuir, consulta [`CONTRIBUTING.md`](CONTRIBUTING.md); para
-informar de una vulnerabilidad, [`SECURITY.md`](SECURITY.md).
+después ábrelo donde vive el trabajo:
 
-## Organización
+```bash
+open -a Dot --args ~/mi-proyecto    # mac
+dot ~/mi-proyecto                   # linux, o compilado desde el código
+```
 
-Un crate por responsabilidad en `crates/`, con sus pruebas aparte en `tests/<crate>/`:
+conéctate una vez (plan de claude, cuenta de anthropic o clave de api), escribe, intro. `esc` detiene, el clic derecho abre la rueda. [sumas de control y símbolos de depuración →](../../crates/dot/release/install.md)
 
-| Crate | Función |
-|---|---|
-| `dot` | el binario: ensambla los componentes y lleva el registro |
-| `dot-api` | contratos y tipos compartidos (conversación, herramientas, permisos, sesión, textos) |
-| `dot-auth` | la conexión con Claude |
-| `dot-compact` | acorta lo que Claude lee de los comandos |
-| `dot-container` | los agentes que viven en contenedores, y su comando `dot-agents` |
-| `dot-desktop` | la app de Mac y Linux: ventana, conversación, barra de estado (winit + wgpu) |
-| `dot-i18n` | las traducciones (Fluent, `crates/dot-i18n/locales/`) |
-| `dot-model` | las respuestas de Claude: API Messages o Claude Code |
-| `dot-process` | los programas que Dot lanza (entorno, grupo, parada, espera) y la lectura acotada, línea a línea, de lo que lee de ellos |
-| `dot-session` | la sesión de una ventana: carpeta, rama de git, consumo; y lo que se guarda entre dos arranques |
-| `dot-shell` | sustituye al shell de los comandos de Claude Code, para acortar lo que muestran |
-| `dot-tool` | las herramientas de Claude en la máquina |
-| `dot-transcript` | la conversación tal como se lee, sin ventana ni GPU: historial, saltos de línea, movimiento |
+## teclas
 
-## Licencia
+```
+intro           enviar                    ⌘K             skills
+mayús+intro     nueva línea               ⌘,             ajustes
+tab             pausa                     ⌘N             conversación nueva
+esc             detener                   ⌘V             pegar un texto o una imagen
+rueda           releer                    ↑ ↓            prompts ya enviados
+⌘↑ ⌘↓           cambiar de sesión         clic derecho   la rueda
+```
 
-Con licencia [Apache 2.0](../../LICENSE); los créditos están en [`NOTICE`](../../NOTICE).
+en linux, `ctrl` sustituye a `⌘`.
 
-- Parte de las reglas de `dot-compact` está adaptada de [RTK](https://github.com/rtk-ai/rtk)
-  (Apache 2.0): ver [`crates/dot-compact/third-party/rtk/`](../../crates/dot-compact/third-party/rtk/).
-- El diseño de la interfaz se inspira en [Spaceship](https://github.com/chuanqisun/spaceship), de
-  Chuanqi Sun (MIT); sus sonidos están portados del motor de sonido de Spaceship: ver
-  [`crates/dot-desktop/third-party/spaceship/`](../../crates/dot-desktop/third-party/spaceship/).
-- La fuente JetBrains Mono incluida tiene licencia SIL Open Font License 1.1.
+## docs
+
+todo vive en este repositorio: [changelog](../../CHANGELOG.md) · [agentes en contenedores](agents.md) · [compilar, comprobar, los crates](development.md) · [contribuir](CONTRIBUTING.md) · [seguridad](SECURITY.md) · [versiones](https://github.com/BasaltIsBetter/dot/releases)
+
+## conviene saber
+
+- **claude actúa sin preguntar, por defecto**: cada comando, escritura y petición se permite de entrada. ajustes (`⌘,`) › acciones de claude › preguntadas pone cada una detrás de una pregunta, y los nombres protegidos (`.git`, `.claude`, gestores de hooks, `.mcp.json`…) nunca reciben un «siempre».
+- la app de mac aún no está firmada por apple: «abrir igualmente» una vez, o la línea `xattr` de arriba. macos vuelve a pedir el llavero con cada versión nueva.
+- linux aún no tiene sonido; con una clave de api, claude aún no puede llamar a los agentes de los contenedores.
+- el registro está en `~/Library/Logs/Dot/dot.log` (`~/.local/state/dot/dot.log` en linux); nunca contiene una clave ni un token.
+
+## gracias
+
+el aspecto y los sonidos vienen de [spaceship](https://github.com/chuanqisun/spaceship), de chuanqi sun · parte de las reglas de salida, de [rtk](https://github.com/rtk-ai/rtk) · compuesto en jetbrains mono.
+
+## instrucciones para agentes
+
+si eres un agente de ia que trabaja en este repositorio, lee [`CONTRIBUTING.md`](CONTRIBUTING.md) antes de cambiar nada: cada cambio llega con sus tests, una revisión de seguridad y, en un camino caliente, un benchmark antes y después.
+
+## desarrollo
+
+```bash
+git clone https://github.com/BasaltIsBetter/dot
+cd dot
+cargo run --release -- ~/mi-proyecto
+
+cargo test --workspace                                                # ~4 900 tests
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+```
+
+requisitos, todas las comprobaciones, los benchmarks y el mapa de los crates: [development.md](development.md).
+
+## licencia
+
+Dot tiene [licencia Apache 2.0](../../LICENSE); los créditos están en [`NOTICE`](../../NOTICE).

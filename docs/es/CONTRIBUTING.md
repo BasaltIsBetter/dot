@@ -12,7 +12,7 @@ request pequeña y centrada en una sola cosa se revisa y se fusiona mucho más r
 
 ## Construir y comprobar
 
-Los requisitos y la construcción están en el [`README`](README.md). Antes de abrir una pull
+Los requisitos y la construcción están en [`development.md`](development.md). Antes de abrir una pull
 request:
 
 ```bash

@@ -12,7 +12,7 @@ request pequena e focada em uma só coisa é revisada e integrada muito mais rá
 
 ## Compilar e verificar
 
-Os requisitos e a compilação estão no [`README`](README.md). Antes de abrir uma pull request:
+Os requisitos e a compilação estão em [`development.md`](development.md). Antes de abrir uma pull request:
 
 ```bash
 cargo fmt --all --check

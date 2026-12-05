@@ -12,7 +12,7 @@ request petite et centrée sur une seule chose se relit et se fusionne bien plus
 
 ## Construire et vérifier
 
-Les prérequis et la construction sont dans le [`README`](README.md). Avant d'ouvrir une pull
+Les prérequis et la construction sont dans [`development.md`](development.md). Avant d'ouvrir une pull
 request :
 
 ```bash

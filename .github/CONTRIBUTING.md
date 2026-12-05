@@ -12,7 +12,7 @@ one thing is reviewed and merged much faster.
 
 ## Build and check
 
-Requirements and building are in the [`README`](../README.md). Before opening a pull request:
+Requirements and building are in [`docs/development.md`](../docs/development.md). Before opening a pull request:
 
 ```bash
 cargo fmt --all --check
